@@ -204,7 +204,7 @@ The provider says files exist for games where hustle stats were logged. Event-ty
 
 ## Query Tool API
 
-Base: `https://api.nba.com/v0/api/querytool`. Query Tool combines traditional and tracking-derived statistics and supports filtering and grouping. Parameter names use the capitalization shown here, which differs from the Scores/Stats APIs. It is documented in the portal but was **not listed as approved for the James-NBA Dash application** when inspected; access must be granted separately before relying on it.
+Base: `https://api.nba.com/v0/api/querytool`. Query Tool combines traditional and tracking-derived statistics and supports filtering and grouping. Parameter names use the capitalization shown here, which differs from the Scores/Stats APIs. The James-NBA Dash application listed Query Tool API as **Approved** when checked on November 29, 2026; approval is not proof that each endpoint works.
 
 Every path below is `GET`; paths are relative to the Query Tool base. The provider's machine-readable required fields are listed. For stat queries the documentation also requires one of `Measures`/`MeasureType`; for event queries, one of `Events`/`EventType`, although those pairs are not individually marked required in the schema. Check each operation's complete parameters in the [Query Tool specification](https://developerportal.nba.com/_spec/apis/querytool/openapi.json?download).
 
@@ -225,6 +225,41 @@ Every path below is `GET`; paths are relative to the Query Tool base. The provid
 
 Many query endpoints also support `PlayerId`, `TeamId`, `GameId`, `Period`, `DateRange`, lineup and opponent filters, `ClutchTime`, `FilterGrouping`, `SortColumn`, and `MaxRowsReturned`, depending on the operation. Season queries can group data by season, league and season type; `TeamGrouping` controls split versus combined player results. Event queries support `SumScope=Season`, `Game`, or `Event`; the provider documents a maximum of 5,000 rows for event scope. Achievement filters use a `Measure|Comparison|Value` format; verify accepted values with the reference endpoints.
 
+### Game-level example and measure discovery
+
+The portal describes `Grouping=None` on `/game/player` as one row per game. `GameId` accepts comma-separated 10-character IDs; `TeamGrouping` is `Y` for team splits or `N` for combined player results. The following uses the provider's documented values and a game ID appearing in its tracking examples. It is a **request to try**, not a verified successful response:
+
+```sh
+curl --fail-with-body --silent --show-error --get \
+  'https://api.nba.com/v0/api/querytool/game/player' \
+  --data-urlencode 'LeagueId=00' \
+  --data-urlencode 'SeasonYear=2022-23' \
+  --data-urlencode 'SeasonType=Regular Season' \
+  --data-urlencode 'Grouping=None' \
+  --data-urlencode 'TeamGrouping=N' \
+  --data-urlencode 'MeasureType=Base' \
+  --data-urlencode 'GameId=0022201039' \
+  --header "X-NBA-Api-Key: ${NBA_API_KEY}" \
+  --header 'Accept: application/json'
+```
+
+The game-player docs give `Measures=BASE_PTS,ADV_NET_RATING` as an example of selecting individual measures. They describe the categories `Base`, `Advanced`, `Misc`, `Scoring`, `Opponent`, `Four Factors`, `Usage`, and `OpponentScoring`, among others; available measures vary by scope and selection. Event queries document categories including `FieldGoals`, `TrackingShots`, `TrackingPasses`, and `DefensiveEvents`, and examples such as `FG_JUMPER`, `SHOT_TRANSITION`, and `PASS_BOUNCE`. These names do not establish that particular drives, cuts, catch-and-shoot, matchup, or shot-context measures are available for a given league or season.
+
+For discovery, `GET /reference/measures` and `/reference/events` require `Scope`, `SeasonYears`, `SeasonTypes`, and `LeagueIds`. Unlike the game endpoint's `SeasonYear=2022-23`, reference endpoints use the **four-digit start year**, for example:
+
+```sh
+curl --fail-with-body --silent --show-error --get \
+  'https://api.nba.com/v0/api/querytool/reference/measures' \
+  --data-urlencode 'Scope=Player' \
+  --data-urlencode 'SeasonYears=2022' \
+  --data-urlencode 'SeasonTypes=Regular Season' \
+  --data-urlencode 'LeagueIds=00' \
+  --header "X-NBA-Api-Key: ${NBA_API_KEY}" \
+  --header 'Accept: application/json'
+```
+
+The portal lists reference scopes `Player`, `Team`, `League`, and `Lineups` for measures, and `Player`, `Team`, and `League` for events. It documents league IDs `00` (NBA), `10` (WNBA), and `20` (G League); supported IDs do not guarantee data for every measure, season, or key. James reported that `/reference/filters` works, but `/reference/measures` returned HTTP 500 with a null-reference error; the exact request parameters and current status were not independently verified here. If it fails, include all four required parameters before reporting a reproducible request to the provider, without sharing the key.
+
 ## Tracking and Tracking Feed
 
 Tracking API base: `https://api.nba.com/v0/api/tracking`. The specification uses the NBA API key header. These products were **not listed as approved for the James-NBA Dash application** when inspected.
@@ -237,6 +272,10 @@ Tracking API base: `https://api.nba.com/v0/api/tracking`. The specification uses
 | `GET /game_streams/{external_id}/retrievals/{retrieval_id}` | Required `external_id`, `retrieval_id` | Check retrieval status. |
 
 Tracking Feed base: `https://api.nba.com/v1/api/trackingfeed`. `GET /earliest/{stream_identifier}` and `GET /latest/{stream_identifier}` establish server-sent event streams from the earliest or latest offset. Obtain the actual stream URL/identifier from the Tracking API rather than constructing it from game and stream names. Earliest optionally accepts `cgid` to control a consumer-group cursor. The spec requires `Connection` and `Accept` headers and refers to the path parameter as `stream_id` even though the path placeholder is `stream_identifier`; verify the exact contract in the [Tracking Feed specification](https://developerportal.nba.com/_spec/apis/trackingfeed/openapi.json?download). See also the [Tracking API specification](https://developerportal.nba.com/_spec/apis/tracking/openapi.json?download).
+
+The Tracking API discovers streams and handles archived retrievals; consuming the returned feed URLs uses the separately provisioned Tracking Feed products. For archived streams, the portal says to wait for the retrieval to reach `processing` before consuming. Its listed statuses include `created`, `started`, `processing`, `finished`, `timed_out`, and `expired`; use the returned retrieval and stream actions rather than assuming an archive is immediately readable. The portal's status-log examples mention live and delayed streams and dribble/pass processors, but do not establish their precise latency, league coverage, completeness, or usage rights.
+
+On November 29, 2026, adding `tracking` to James-NBA Dash was attempted twice in the portal; both saves returned an upstream/invalid JSON error, so the change was not confirmed. James previously reported a 401 for `/tracking/game_streams`. Query Tool approval does not grant Tracking API or Tracking Feed access. Confirm current entitlements and retry a read-only call; consult the NBA about NBA/G League coverage, update timing, and licensing for intended uses.
 
 ## Legacy Mobile Stats Feed
 
