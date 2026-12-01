@@ -23,8 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 345
     env:
-      AUDIT_CHECKPOINT: ${{ runner.temp }}/feed-timing-cloud/checkpoint.enc
-      AUDIT_OUTPUT: ${{ runner.temp }}/feed-timing
+      AUDIT_CHECKPOINT: ${{ github.workspace }}/.audit/feed-timing-cloud/checkpoint.enc
+      AUDIT_OUTPUT: ${{ github.workspace }}/.audit/feed-timing
       AUDIT_RUN_MINUTES: ${{ inputs.minutes }}
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +34,7 @@ jobs:
         if: inputs.prior != ''
         with:
           name: feed-timing-stage-${{ inputs.prior }}
-          path: ${{ runner.temp }}/feed-timing-cloud
+          path: ${{ github.workspace }}/.audit/feed-timing-cloud
       - name: Restore encrypted evidence
         if: inputs.prior != ''
         env:
