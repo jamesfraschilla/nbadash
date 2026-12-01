@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 345
     env:
+      AUDIT_CHECKPOINT: ${{ runner.temp }}/feed-timing-cloud/checkpoint.enc
       AUDIT_OUTPUT: ${{ runner.temp }}/feed-timing
       AUDIT_RUN_MINUTES: ${{ inputs.minutes }}
     steps:
@@ -33,7 +34,15 @@ jobs:
         if: inputs.prior != ''
         with:
           name: feed-timing-stage-${{ inputs.prior }}
-          path: ${{ env.AUDIT_OUTPUT }}
+          path: ${{ runner.temp }}/feed-timing-cloud
+      - name: Restore encrypted evidence
+        if: inputs.prior != ''
+        env:
+          NBA_API_KEY: ${{ secrets.NBA_API_KEY }}
+        run: |
+          mkdir -p "$AUDIT_OUTPUT"
+          set -o pipefail
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000             -pass env:NBA_API_KEY -in "$AUDIT_CHECKPOINT" | tar -xz -C "$AUDIT_OUTPUT"
       - name: Verify API access from the runner
         if: inputs.stage == 1
         env:
@@ -41,11 +50,16 @@ jobs:
           AUDIT_SMOKE: '1'
           AUDIT_RUN_MINUTES: '1'
         run: python3 -u scripts/feed-timing-audit/collect.py
+      - name: Seal initial evidence
+        if: inputs.stage == 1
+        env:
+          NBA_API_KEY: ${{ secrets.NBA_API_KEY }}
+        run: bash scripts/feed-timing-audit/seal.sh
       - uses: actions/upload-artifact@v4
         if: inputs.stage == 1
         with:
           name: feed-timing-initial
-          path: ${{ env.AUDIT_OUTPUT }}/
+          path: ${{ env.AUDIT_CHECKPOINT }}
           retention-days: 7
       - name: Collect timing samples
         env:
@@ -54,10 +68,15 @@ jobs:
       - name: Analyze completed samples
         if: always()
         run: python3 scripts/feed-timing-audit/analyze.py
+      - name: Seal completed evidence
+        if: always()
+        env:
+          NBA_API_KEY: ${{ secrets.NBA_API_KEY }}
+        run: bash scripts/feed-timing-audit/seal.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: feed-timing-stage-${{ inputs.stage }}
-          path: ${{ env.AUDIT_OUTPUT }}/
+          path: ${{ env.AUDIT_CHECKPOINT }}
           if-no-files-found: error
           retention-days: 7
