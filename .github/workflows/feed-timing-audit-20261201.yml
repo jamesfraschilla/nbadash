@@ -1,0 +1,51 @@
+name: NBA and G League feed timing audit (Dec 1)
+on:
+  push:
+    branches: [audit/feed-timing-20261201]
+    paths:
+      - .github/workflows/feed-timing-audit-20261201.yml
+      - .github/workflows/feed-timing-audit-stage.yml
+      - scripts/feed-timing-audit/**
+permissions:
+  contents: read
+concurrency:
+  group: feed-timing-20261201
+  cancel-in-progress: false
+jobs:
+  afternoon:
+    uses: ./.github/workflows/feed-timing-audit-stage.yml
+    with:
+      stage: 1
+      minutes: 225
+    secrets:
+      NBA_API_KEY: ${{ secrets.NBA_API_KEY }}
+  evening:
+    needs: afternoon
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/feed-timing-audit-stage.yml
+    with:
+      stage: 2
+      prior: '1'
+      minutes: 295
+    secrets:
+      NBA_API_KEY: ${{ secrets.NBA_API_KEY }}
+  late_games:
+    needs: evening
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/feed-timing-audit-stage.yml
+    with:
+      stage: 3
+      prior: '2'
+      minutes: 315
+    secrets:
+      NBA_API_KEY: ${{ secrets.NBA_API_KEY }}
+  postgame:
+    needs: late_games
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/feed-timing-audit-stage.yml
+    with:
+      stage: 4
+      prior: '3'
+      minutes: 250
+    secrets:
+      NBA_API_KEY: ${{ secrets.NBA_API_KEY }}
