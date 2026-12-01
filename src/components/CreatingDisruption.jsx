@@ -60,6 +60,7 @@ export default function CreatingDisruption({
   awayStats,
   homeStats,
   creatingInferred = false,
+  hasNbaTracking = false,
   awayDisruptions,
   homeDisruptions,
   awayKills,
@@ -120,14 +121,18 @@ export default function CreatingDisruption({
         <p className={styles.note}>≥ is the minimum; deflections are unavailable from this feed.</p>
       )}
       {title === "Creating" && creatingInferred && (
-        <p className={styles.note}>Driving, cutting, and C&amp;S 3s are inferred from play-by-play descriptions.</p>
+        <p className={styles.note}>{hasNbaTracking
+          ? "Driving FG and cutting are inferred from play-by-play. C&S 3s and NBA Drives use NBA tracking."
+          : "Driving, cutting, and C&S 3s are inferred from play-by-play descriptions."}</p>
       )}
     </section>
   );
 
   return (
     <>
-      {renderSection("Creating", creatingColumns)}
+      {renderSection("Creating", hasNbaTracking
+        ? [...creatingColumns, { key: "drives", label: "NBA Drives" }]
+        : creatingColumns)}
       {renderSection("Disruption", disruptionColumns)}
     </>
   );

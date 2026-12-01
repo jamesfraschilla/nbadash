@@ -51,6 +51,10 @@ test('postgame official NBA possessions replace estimates', async ({ page }) => 
   minutes.gameStatus = 3;
   game.feedAvailability = { source: 'nba-api', limited: true, playByPlay: true, officialPossessions: true };
   game.teamStats = { home: { possessions: 96 }, away: { possessions: 96 } };
+  game.nbaTracking = {
+    home: { catchAndShoot3FGMade: 7, catchAndShoot3FGAttempted: 23, drives: 58 },
+    away: { catchAndShoot3FGMade: 12, catchAndShoot3FGAttempted: 28, drives: 62 },
+  };
   game.playByPlayActions = [
     { actionNumber: 1, orderNumber: 1, period: 1, clock: 'PT11M30S', possession: 1, teamId: 1, actionType: '2pt', shotDistance: 5, shotResult: 'Made', scoreHome: 0, scoreAway: 2 },
     { actionNumber: 2, orderNumber: 2, period: 1, clock: 'PT11M00S', possession: 2, teamId: 2, actionType: '2pt', shotDistance: 12, shotResult: 'Made', scoreHome: 2, scoreAway: 2 },
@@ -63,6 +67,13 @@ test('postgame official NBA possessions replace estimates', async ({ page }) => 
   await expect(page.getByText('Possession Game', { exact: true })).toBeVisible();
   await expect(page.getByText(/^PACE /)).toBeVisible();
   await expect(page.getByText(/^\* Possession counts, pace/)).toHaveCount(0);
+  const catchShootRow = page.getByText('C&S 3s', { exact: true }).locator('..');
+  await expect(catchShootRow).toContainText('12/28');
+  await expect(catchShootRow).toContainText('7/23');
+  await expect(page.getByText('NBA Drives', { exact: true }).locator('..')).toContainText('62');
+  await page.goto(`/#/g/${game.gameId}?segment=Q1`);
+  await expect(page.getByText('C&S 3s', { exact: true }).locator('..')).toContainText('0/0');
+  await expect(page.getByText('NBA Drives', { exact: true })).toHaveCount(0);
 });
 
 test('keyed G League play-by-play enables the detailed dashboard', async ({ page }) => {

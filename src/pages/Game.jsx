@@ -2261,8 +2261,9 @@ export default function Game({ variant = "full" }) {
     turnovers: teamTotals.turnovers ?? fallback?.turnovers ?? 0,
   });
 
-  const awayCreating = buildCreatingStats(advancedAwayTotals, teamStats?.away?.advancedStats);
-  const homeCreating = buildCreatingStats(advancedHomeTotals, teamStats?.home?.advancedStats);
+  const nbaTracking = segment === "all" ? game?.nbaTracking : null;
+  const awayCreating = { ...buildCreatingStats(advancedAwayTotals, teamStats?.away?.advancedStats), ...nbaTracking?.away };
+  const homeCreating = { ...buildCreatingStats(advancedHomeTotals, teamStats?.home?.advancedStats), ...nbaTracking?.home };
 
   const parseClock = (clock) => {
     if (!clock) return 0;
@@ -3434,6 +3435,7 @@ export default function Game({ variant = "full" }) {
               awayStats={awayCreating}
               homeStats={homeCreating}
               creatingInferred={hasKeyedNbaEvents}
+              hasNbaTracking={Boolean(nbaTracking)}
               awayDisruptions={hasKeyedNbaEvents && awayDeflections == null ? `≥${awayDisruptions}` : awayDisruptions}
               homeDisruptions={hasKeyedNbaEvents && homeDeflections == null ? `≥${homeDisruptions}` : homeDisruptions}
               disruptionsMissingDeflections={hasKeyedNbaEvents && (awayDeflections == null || homeDeflections == null)}

@@ -284,7 +284,7 @@
     {
       "name": "game-metadata",
       "entrypoint": "supabase/functions/game-metadata/index.ts",
-      "sha256": "30a520a1c100b190b18bbd078429c46ae345077d54030b45b8a0da2a6b709c4a",
+      "sha256": "776bd099576f2ab1a1223e1be2d87d60149b3b4fbcfb3bf8b90e6601967b7267",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -301,7 +301,8 @@
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
         "supabase/functions/_shared/shotZone.ts",
-        "supabase/functions/game-metadata/index.ts"
+        "supabase/functions/game-metadata/index.ts",
+        "supabase/functions/game-metadata/nbaQueryTool.js"
       ]
     },
     {

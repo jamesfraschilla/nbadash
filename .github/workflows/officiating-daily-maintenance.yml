@@ -49,6 +49,7 @@ jobs:
       - name: Recover verified challenge Clock links and retry source omissions
         if: ${{ !cancelled() }}
         env:
+          NBA_API_KEY: ${{ secrets.NBA_API_KEY }}
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/backfill-challenge-clock-links.mjs --season=2026-27 --lookback-days=7 --retry-missing --apply
