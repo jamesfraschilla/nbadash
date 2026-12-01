@@ -5,7 +5,7 @@ const rows = [
   { key: "drivingFGPercent", label: "Driving FG%", format: (v) => `${v || 0}%` },
   { key: "cuttingFGPercent", label: "Cutting FG%", format: (v) => `${v || 0}%` },
   { key: "catchAndShoot3FGPercent", label: "C&S 3P%", format: (v) => `${v || 0}%` },
-  { key: "offensiveFoulsDrawn", label: "Offensive Fouls Drawn" },
+  { key: "offensiveFoulsDrawn", label: "Offensive FD" },
 ];
 
 export default function AdvancedStatsTable({ homeTeam, awayTeam, homeStats, awayStats }) {

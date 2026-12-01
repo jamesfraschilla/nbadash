@@ -1,4 +1,4 @@
-import { fetchNbaGameTracking } from "./nbaQueryTool.js";
+import { addNbaQueryPlayerRatings, fetchNbaGameTracking } from "./nbaQueryTool.js";
 import { fetchNbaMinutes } from "../_shared/nbaMinutes.js";
 import { fetchNbaGame, fetchNbaSegmentBox, fetchNbaPlayByPlay } from "../_shared/nbaGame.js";
 import { fetchNbaLiveRecovery } from "../_shared/nbaLiveRecovery.ts";
@@ -68,7 +68,11 @@ Deno.serve(async (req) => {
       if (body.segment && Number(game.gameStatus) === 3) {
         game = await fetchNbaSegmentBox(game, String(body.segment), key);
       }
-      const nbaTracking = body.segment ? null : await fetchNbaGameTracking(game, key);
+      const [ratedGame, nbaTracking] = body.segment ? [game, null] : await Promise.all([
+        addNbaQueryPlayerRatings(game, key),
+        fetchNbaGameTracking(game, key),
+      ]);
+      game = ratedGame;
       return new Response(JSON.stringify({ game: nbaTracking ? { ...game, nbaTracking } : game }), { headers: { ...corsHeaders,
         "Content-Type": "application/json", "Cache-Control": "private, max-age=10" } });
     }

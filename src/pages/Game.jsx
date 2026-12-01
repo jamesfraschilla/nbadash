@@ -18,7 +18,7 @@ import {
 import { useGame, useMinutes } from "../queries.js";
 import { buildCustomPlaycallClipMeta, buildTimedNoteClipMeta } from "../noteClipLinks.js";
 import { eventClipUrl } from "../nbaClipsTrial.js";
-import { threePointOffensiveReboundPercent, reconcileShotZoneTotals, mergeEventDerivedTotals, mergeSegmentSnapshotTotals as mergeSegmentTotals } from "../customStatRates.js";
+import { halfCourtPPP, threePointOffensiveReboundPercent, reconcileShotZoneTotals, mergeEventDerivedTotals, mergeSegmentSnapshotTotals as mergeSegmentTotals } from "../customStatRates.js";
 import { PERIOD_SNAPSHOT_CAPTURE_VERSION } from "../periodSnapshotTotals.js";
 import { useAuth } from "../auth/useAuth.js";
 import {
@@ -1901,6 +1901,10 @@ export default function Game({ variant = "full" }) {
           minutes: formatMinutesFromSeconds(minutesSeconds),
           ortg,
           drtg,
+          offensivePossessions: (segment === "all" || officialSegment) ? player.offensivePossessions : undefined,
+          defensivePossessions: (segment === "all" || officialSegment) ? player.defensivePossessions : undefined,
+          ortgEstimated: ortg != null && !((segment === "all" || officialSegment) && Number.isFinite(player.offensiveRating)),
+          drtgEstimated: drtg != null && !((segment === "all" || officialSegment) && Number.isFinite(player.defensiveRating)),
         };
       })
       .filter((player) => (
@@ -2120,8 +2124,20 @@ export default function Game({ variant = "full" }) {
     : advancedHomeTotals;
   const awayTransitionDerived = transitionStatsDerived(awayTransitionSource, awayPossessions);
   const homeTransitionDerived = transitionStatsDerived(homeTransitionSource, homePossessions);
-  const awayTransition = awayTransitionDerived;
-  const homeTransition = homeTransitionDerived;
+  const addHalfCourtPPP = (totals, transition, possessionsCount) => ({
+    ...transition,
+    halfCourtPPP: game?.playByPlayActions?.length && (useOfficialPossessions || useTrialPossessions || hasPossessionCounts)
+      ? halfCourtPPP({
+        points: totals.points,
+        possessions: possessionsCount,
+        transitionPoints: transition.transitionPoints,
+        transitionPossessions: transition.transitionPossessions,
+        secondChancePoints: totals.pointsSecondChance ?? transition.secondChancePoints,
+      })
+      : null,
+  });
+  const awayTransition = addHalfCourtPPP(advancedAwayTotals, awayTransitionDerived, awayPossessions);
+  const homeTransition = addHalfCourtPPP(advancedHomeTotals, homeTransitionDerived, homePossessions);
 
   const awayDefReb = (advancedAwayTotals.reboundsTotal || 0) - (advancedAwayTotals.reboundsOffensive || 0);
   const homeDefReb = (advancedHomeTotals.reboundsTotal || 0) - (advancedHomeTotals.reboundsOffensive || 0);

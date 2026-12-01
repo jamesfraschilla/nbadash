@@ -2,6 +2,7 @@ import { teamLogoUrl } from "../api.js";
 import styles from "./MiscStats.module.css";
 
 const columns = [
+  { key: "halfCourtPPP", label: "HC PPP*", title: "Estimated half-court first-shot points per possession. Points exclude transition and second-chance points. Possessions exclude play-by-play transition possessions.", format: (value) => Number.isFinite(value) ? value.toFixed(2) : "—" },
   { key: "secondChancePoints", label: "2nd Chance" },
   { key: "pointsOffTurnovers", label: "Pts Off TO" },
   { key: "paintPoints", label: "Paint Pts" },

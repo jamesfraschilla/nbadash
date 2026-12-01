@@ -31,3 +31,13 @@ export function mergeEventDerivedTotals(base = {}, derived = {}) {
 export function mergeSegmentSnapshotTotals(computed = {}, snapshot) {
   return snapshot ? reconcileShotZoneTotals({ ...computed, ...snapshot }, computed) : computed;
 }
+
+// First-shot half-court efficiency uses the game's possession count and
+// excludes transition and second-chance scoring from the numerator.
+export function halfCourtPPP({ points, possessions, transitionPoints, transitionPossessions, secondChancePoints }) {
+  if (![points, possessions, transitionPoints, transitionPossessions, secondChancePoints]
+    .every((value) => Number.isFinite(value) && value >= 0)) return null;
+  const halfCourtPossessions = possessions - transitionPossessions;
+  const halfCourtPoints = points - transitionPoints - secondChancePoints;
+  return halfCourtPossessions > 0 && halfCourtPoints >= 0 ? halfCourtPoints / halfCourtPossessions : null;
+}

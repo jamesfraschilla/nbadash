@@ -227,18 +227,25 @@ export default function BoxScoreTable({
                   )}
                   <span className={styles.position}>{player.position || ""}</span>
                 </td>
-                {columns.map((col) => (
-                  <td
-                    key={col}
-                    className={`${shadedColumns.has(col) ? styles.shadedColumn : ""} ${variant === "atc" && col === "PF" ? styles.atcSeparator : ""}`}
-                  >
-                    {col === "PF"
-                      ? <span className={pfClass(stats[col], currentPeriod)}>{stats[col]}</span>
-                      : col === "MIN" && minutesClassName
-                        ? <span className={minutesClassName}>{stats[col]}</span>
-                        : stats[col]}
-                  </td>
-                ))}
+                {columns.map((col) => {
+                  const ratingEstimated = (col === "ORTG" && player.ortgEstimated) || (col === "DRTG" && player.drtgEstimated);
+                  const count = col === "ORTG" ? player.offensivePossessions : col === "DRTG" ? player.defensivePossessions : null;
+                  const title = Number.isFinite(count) ? `NBA Query Tool · ${count} on-court possessions`
+                    : ratingEstimated ? "Estimated from play-by-play possessions and on-court scoring" : undefined;
+                  return (
+                    <td
+                      title={title}
+                      key={col}
+                      className={`${shadedColumns.has(col) ? styles.shadedColumn : ""} ${variant === "atc" && col === "PF" ? styles.atcSeparator : ""}`}
+                    >
+                      {col === "PF"
+                        ? <span className={pfClass(stats[col], currentPeriod)}>{stats[col]}</span>
+                        : col === "MIN" && minutesClassName
+                          ? <span className={minutesClassName}>{stats[col]}</span>
+                          : ratingEstimated && !estimatedPossessions ? `${stats[col]}*` : stats[col]}
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}

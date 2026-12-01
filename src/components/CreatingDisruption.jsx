@@ -31,7 +31,7 @@ const creatingColumns = [
 const disruptionColumns = [
   {
     key: "offFouls",
-    label: "Offensive Fouls Drawn",
+    label: "Offensive FD",
     format: (stats) => stats.offensiveFoulsDrawn ?? 0,
   },
   {

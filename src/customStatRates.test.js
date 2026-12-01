@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { threePointOffensiveReboundPercent, reconcileShotZoneTotals, mergeEventDerivedTotals, mergeSegmentSnapshotTotals } from "./customStatRates.js";
+import { halfCourtPPP, threePointOffensiveReboundPercent, reconcileShotZoneTotals, mergeEventDerivedTotals, mergeSegmentSnapshotTotals } from "./customStatRates.js";
 
 test("full-game box totals retain creating and drawn-foul counts from play-by-play", () => {
   const merged = mergeEventDerivedTotals({ points: 140, steals: 6, blocks: 6 },
@@ -41,4 +41,11 @@ test("legacy segment snapshots cannot overwrite complete current shot-zone calcu
   assert.equal(merged.midFieldGoalsMade,3);
   assert.equal(merged.points,33);
   assert.equal(mergeSegmentSnapshotTotals({...computed,fieldGoalsAttempted:19},old).rimFieldGoalsMade,3);
+});
+
+test("half-court first-shot PPP uses half-court possessions and excludes second chance points", () => {
+  const input = { points: 116, possessions: 91, transitionPoints: 7, transitionPossessions: 9, secondChancePoints: 20 };
+  assert.equal(halfCourtPPP(input), 89 / 82);
+  assert.equal(halfCourtPPP({ ...input, transitionPossessions: 91 }), null);
+  assert.equal(halfCourtPPP({ ...input, secondChancePoints: undefined }), null);
 });
