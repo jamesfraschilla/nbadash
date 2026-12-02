@@ -47,6 +47,7 @@ const buildMinuteLabels = (periodMinutes = DEFAULT_PERIOD_MINUTES) => (
 const DEFAULT_MINUTES = buildMinuteLabels(DEFAULT_PERIOD_MINUTES);
 const POSITION_COLUMNS = [1, 2, 3, 4, 5];
 const MAX_LINEUP_HISTORY = 100;
+const DRAG_FILL_FEEDBACK_MS = 1800;
 const LONG_PRESS_DURATION_MS = 700;
 const TOUCH_FILL_MOVE_TOLERANCE_PX = 16;
 const DEPTH_OUT_PRESS_DURATION_MS = 1000;
@@ -1764,15 +1765,9 @@ export default function Rotations({ standalone = false }) {
     columnIndex: -1,
     value: "",
   });
-  const dragFillRef = useRef({
-    active: false,
-    quarter: null,
-    value: "",
-    originMinuteIndex: -1,
-    originPositionIndex: -1,
-    lastMinuteIndex: -1,
-    lastPositionIndex: -1,
-  });
+  const dragFillRef = useRef(null);
+  const dragFillFeedbackTimerRef = useRef(null);
+  const [dragFillPreview, setDragFillPreview] = useState(null);
   const touchFillRef = useRef({
     timerId: null,
     startTouchX: 0,
@@ -3010,23 +3005,27 @@ export default function Rotations({ standalone = false }) {
 
   const fillLineupRange = (quarter, startMinuteIndex, startPositionIndex, endMinuteIndex, endPositionIndex, value) => {
     const normalizedValue = normalizeName(value);
-    if (!normalizedValue) return;
     const minMinute = Math.min(startMinuteIndex, endMinuteIndex);
     const maxMinute = Math.max(startMinuteIndex, endMinuteIndex);
     const minPosition = Math.min(startPositionIndex, endPositionIndex);
     const maxPosition = Math.max(startPositionIndex, endPositionIndex);
     updateActiveVersion((currentVersion) => {
+      const rows = currentVersion.lineups[quarter];
+      const changed = rows.slice(minMinute, maxMinute + 1).some((row) => (
+        row.slice(minPosition, maxPosition + 1).some((cell) => cell !== normalizedValue)
+      ));
+      if (!changed) return currentVersion;
       lineupHistoryRef.current = [...lineupHistoryRef.current, currentVersion.lineups].slice(-MAX_LINEUP_HISTORY);
       setUndoDepth(lineupHistoryRef.current.length);
       return {
         ...currentVersion,
         lineups: {
           ...currentVersion.lineups,
-          [quarter]: currentVersion.lineups[quarter].map((row, minuteIndex) => {
-          if (minuteIndex < minMinute || minuteIndex > maxMinute) return row;
-          return row.map((cell, positionIndex) => (
-            positionIndex < minPosition || positionIndex > maxPosition ? cell : normalizedValue
-          ));
+          [quarter]: rows.map((row, minuteIndex) => {
+            if (minuteIndex < minMinute || minuteIndex > maxMinute) return row;
+            return row.map((cell, positionIndex) => (
+              positionIndex < minPosition || positionIndex > maxPosition ? cell : normalizedValue
+            ));
           }),
         },
         inheritDepthTemplate: currentVersion.inheritDepthTemplate,
@@ -3461,12 +3460,54 @@ export default function Rotations({ standalone = false }) {
     return { quarter, minuteIndex, positionIndex };
   };
 
-  const isInTouchPreviewRange = (quarter, minuteIndex, positionIndex) => {
-    if (!touchPreview || touchPreview.quarter !== quarter) return false;
-    const minMinute = Math.min(touchPreview.startMinuteIndex, touchPreview.endMinuteIndex);
-    const maxMinute = Math.max(touchPreview.startMinuteIndex, touchPreview.endMinuteIndex);
-    const minPosition = Math.min(touchPreview.startPositionIndex, touchPreview.endPositionIndex);
-    const maxPosition = Math.max(touchPreview.startPositionIndex, touchPreview.endPositionIndex);
+  const startLineupDrag = (event, quarter, minuteIndex, positionIndex, value) => {
+    if (event.pointerType === "touch" || event.button !== 0 || !event.shiftKey || dragFillRef.current) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    window.clearTimeout(dragFillFeedbackTimerRef.current);
+    const drag = {
+      pointerId: event.pointerId,
+      quarter,
+      value,
+      startMinuteIndex: minuteIndex,
+      startPositionIndex: positionIndex,
+      endMinuteIndex: minuteIndex,
+      endPositionIndex: positionIndex,
+    };
+    dragFillRef.current = drag;
+    setDragFillPreview(drag);
+  };
+
+  const moveLineupDrag = (event) => {
+    const drag = dragFillRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    // Pointer capture keeps events on the source cell, so hit-test the cell under the pointer.
+    const target = getCellMetaFromElement(document.elementFromPoint(event.clientX, event.clientY));
+    if (!target || target.quarter !== drag.quarter) return;
+    if (target.minuteIndex === drag.endMinuteIndex && target.positionIndex === drag.endPositionIndex) return;
+    const next = { ...drag, endMinuteIndex: target.minuteIndex, endPositionIndex: target.positionIndex };
+    dragFillRef.current = next;
+    setDragFillPreview(next);
+  };
+
+  const finishLineupDrag = (event, commit) => {
+    const drag = dragFillRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragFillRef.current = null;
+    if (!commit || (drag.startMinuteIndex === drag.endMinuteIndex && drag.startPositionIndex === drag.endPositionIndex)) {
+      setDragFillPreview(null);
+      return;
+    }
+    fillLineupRange(drag.quarter, drag.startMinuteIndex, drag.startPositionIndex, drag.endMinuteIndex, drag.endPositionIndex, drag.value);
+    dragFillFeedbackTimerRef.current = window.setTimeout(() => setDragFillPreview(null), DRAG_FILL_FEEDBACK_MS);
+  };
+
+  const isInFillPreviewRange = (preview, quarter, minuteIndex, positionIndex) => {
+    if (!preview || preview.quarter !== quarter) return false;
+    const minMinute = Math.min(preview.startMinuteIndex, preview.endMinuteIndex);
+    const maxMinute = Math.max(preview.startMinuteIndex, preview.endMinuteIndex);
+    const minPosition = Math.min(preview.startPositionIndex, preview.endPositionIndex);
+    const maxPosition = Math.max(preview.startPositionIndex, preview.endPositionIndex);
     return (
       minuteIndex >= minMinute
       && minuteIndex <= maxMinute
@@ -3529,7 +3570,6 @@ export default function Rotations({ standalone = false }) {
 
   useEffect(() => {
     const endDragFill = () => {
-      dragFillRef.current.active = false;
       cancelSavedLineupPress();
       if (touchFillRef.current.active) {
         commitTouchFill();
@@ -3547,6 +3587,7 @@ export default function Rotations({ standalone = false }) {
       window.removeEventListener("mouseup", endDragFill);
       window.removeEventListener("touchend", endDragFill);
       window.removeEventListener("touchcancel", endDragFill);
+      window.clearTimeout(dragFillFeedbackTimerRef.current);
       clearSavedLineupPressTimer();
       clearTouchFillTimer();
     };
@@ -4352,12 +4393,13 @@ export default function Rotations({ standalone = false }) {
                             minuteIndex,
                           });
 
+                          const showDragFeedback = isInFillPreviewRange(dragFillPreview, quarter, minuteIndex, positionIndex);
                           const cellClassName = [
                             cellState.hasDuplicate && cellState.value ? styles.duplicateCell : "",
                             !cellState.hideRowNames && cellState.isSubOut ? styles.subOutCell : "",
                             cellState.isSubIn ? styles.subInCell : "",
-                            cellState.hideRowNames && cellState.normalizedValue ? styles.hiddenNameCell : "",
-                            isInTouchPreviewRange(quarter, minuteIndex, positionIndex) ? styles.touchPreviewCell : "",
+                            cellState.hideRowNames && cellState.normalizedValue && !showDragFeedback ? styles.hiddenNameCell : "",
+                            (showDragFeedback || isInFillPreviewRange(touchPreview, quarter, minuteIndex, positionIndex)) ? styles.fillPreviewCell : "",
                           ].filter(Boolean).join(" ");
 
                           return (
@@ -4367,6 +4409,14 @@ export default function Rotations({ standalone = false }) {
                               data-quarter={quarter}
                               data-minute-index={minuteIndex}
                               data-position-index={positionIndex}
+                              onPointerDown={(event) => startLineupDrag(event, quarter, minuteIndex, positionIndex, cellState.normalizedValue)}
+                              onPointerMove={moveLineupDrag}
+                              onPointerUp={(event) => {
+                                moveLineupDrag(event);
+                                finishLineupDrag(event, true);
+                              }}
+                              onPointerCancel={(event) => finishLineupDrag(event, false)}
+                              onLostPointerCapture={(event) => finishLineupDrag(event, false)}
                               onTouchStart={(event) => {
                                 if (touchFillRef.current.active) return;
                                 if (!cellState.normalizedValue) return;
@@ -4423,34 +4473,6 @@ export default function Rotations({ standalone = false }) {
                                 className={styles.playerSelect}
                                 value={cellState.value}
                                 onChange={(event) => updateLineupCell(quarter, minuteIndex, positionIndex, event.target.value)}
-                                onMouseDown={(event) => {
-                                  if (!event.shiftKey || !cellState.normalizedValue) return;
-                                  event.preventDefault();
-                                  dragFillRef.current = {
-                                    active: true,
-                                    quarter,
-                                    value: cellState.normalizedValue,
-                                    originMinuteIndex: minuteIndex,
-                                    originPositionIndex: positionIndex,
-                                    lastMinuteIndex: minuteIndex,
-                                    lastPositionIndex: positionIndex,
-                                  };
-                                }}
-                                onMouseEnter={() => {
-                                  const drag = dragFillRef.current;
-                                  if (!drag.active || drag.quarter !== quarter) return;
-                                  if (drag.lastMinuteIndex === minuteIndex && drag.lastPositionIndex === positionIndex) return;
-                                  drag.lastMinuteIndex = minuteIndex;
-                                  drag.lastPositionIndex = positionIndex;
-                                  fillLineupRange(
-                                    quarter,
-                                    drag.originMinuteIndex,
-                                    drag.originPositionIndex,
-                                    minuteIndex,
-                                    positionIndex,
-                                    drag.value
-                                  );
-                                }}
                               >
                                 <option value=""> </option>
                                 {playerOptions.map((option) => (

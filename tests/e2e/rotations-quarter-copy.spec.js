@@ -63,3 +63,54 @@ test("filled destination requires explicit overwrite and Cancel preserves its se
   await expect(page.getByRole("button", { name: "Copy Minutes", exact: true }).first()).toHaveCSS("background-color", "rgb(22, 117, 59)");
   await expect(page.getByRole("button", { name: "Reset Q1 Minutes", exact: true })).toHaveCSS("background-color", "rgb(189, 32, 40)");
 });
+
+async function shiftDrag(page, source, target, { useCellPadding = false } = {}) {
+  await source.scrollIntoViewIfNeeded();
+  await target.scrollIntoViewIfNeeded();
+  const origin = await source.boundingBox();
+  const destination = await target.boundingBox();
+  const x = useCellPadding ? 2 : origin.width / 2;
+  await page.mouse.move(origin.x + x, origin.y + origin.height / 2);
+  await page.keyboard.down("Shift");
+  await page.mouse.down();
+  await page.mouse.move(destination.x + x, destination.y + destination.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+}
+
+test("shift-drag fills from the whole cell and shows the copied names before hiding duplicates again", async ({ page }) => {
+  await openRotations(page);
+  await selectPlayer(page, 1, 0);
+  await page.getByRole("button", { name: "Options", exact: false }).click();
+  await page.getByRole("checkbox", { name: "Hide Names on Duplicate Rows" }).check();
+  const cell = (row) => page.locator(`td[data-quarter="1"][data-minute-index="${row}"][data-position-index="0"]`);
+  const player = await cell(0).locator("select").inputValue();
+
+  await shiftDrag(page, cell(0), cell(3), { useCellPadding: true });
+  for (const row of [1, 2, 3]) {
+    await expect(cell(row).locator("select")).toHaveValue(player);
+    await expect(cell(row).locator("select")).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  }
+  await expect(cell(3).locator("select")).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(cell(0).locator("select")).toHaveValue(player);
+  for (const row of [1, 2, 3]) await expect(cell(row).locator("select")).toHaveValue("");
+});
+
+test("shift-dragging a blank clears cells above and below and preserves the neighboring position", async ({ page }) => {
+  await openRotations(page);
+  const cell = (row, position = 0) => page.locator(`td[data-quarter="1"][data-minute-index="${row}"][data-position-index="${position}"]`);
+  for (const row of [0, 1, 3, 4]) await selectPlayer(page, 1, row * 5);
+  await selectPlayer(page, 1, 6, 1);
+  const player = await cell(0).locator("select").inputValue();
+  const neighbor = await cell(1, 1).locator("select").inputValue();
+
+  await shiftDrag(page, cell(2), cell(0));
+  for (const row of [0, 1, 2]) await expect(cell(row).locator("select")).toHaveValue("");
+  await expect(cell(1, 1).locator("select")).toHaveValue(neighbor);
+  await shiftDrag(page, cell(2), cell(4));
+  for (const row of [2, 3, 4]) await expect(cell(row).locator("select")).toHaveValue("");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  for (const row of [3, 4]) await expect(cell(row).locator("select")).toHaveValue(player);
+  await expect(cell(0).locator("select")).toHaveValue("");
+});
