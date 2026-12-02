@@ -1076,25 +1076,6 @@ function getExportNextRowValues(lineups, quarter, minuteIndex, minuteLabels = DE
   return null;
 }
 
-function rowHasSubIn(rowValues, previousRowValues) {
-  return rowValues.some((value) => {
-    const normalizedValue = normalizeName(value);
-    return Boolean(
-      normalizedValue
-      && previousRowValues
-      && !previousRowValues.some((entry) => normalizeName(entry) === normalizedValue)
-    );
-  });
-}
-
-function shouldHideRowNames(hideNamesOnDuplicateRows, minuteIndex, previousRowValues, rowValues) {
-  return Boolean(
-    hideNamesOnDuplicateRows
-    && minuteIndex > 0
-    && !rowHasSubIn(rowValues, previousRowValues)
-  );
-}
-
 function getQuarterCellState({ rowValues, previousRowValues, nextRowValues, positionIndex, hideNamesOnDuplicateRows, minuteIndex }) {
   const value = rowValues[positionIndex] || "";
   const normalizedValue = normalizeName(value);
@@ -1110,7 +1091,12 @@ function getQuarterCellState({ rowValues, previousRowValues, nextRowValues, posi
       && nextRowValues
       && !nextRowValues.some((entry) => normalizeName(entry) === normalizedValue)
   );
-  const hideRowNames = shouldHideRowNames(hideNamesOnDuplicateRows, minuteIndex, previousRowValues, rowValues);
+  const hideName = Boolean(
+    hideNamesOnDuplicateRows
+    && minuteIndex > 0
+    && normalizedValue
+    && normalizedValue === normalizeName(previousRowValues?.[positionIndex])
+  );
 
   return {
     value,
@@ -1118,25 +1104,23 @@ function getQuarterCellState({ rowValues, previousRowValues, nextRowValues, posi
     hasDuplicate,
     isSubIn,
     isSubOut,
-    hideRowNames,
+    hideName,
   };
 }
 
-function getExportQuarterCellClass(lineups, quarter, minuteIndex, positionIndex, hideNamesOnDuplicateRows, minuteLabels = DEFAULT_MINUTES) {
-  const rowValues = getExportRowValues(lineups, quarter, minuteIndex);
-  const previousRowValues = getExportPreviousRowValues(lineups, quarter, minuteIndex, minuteLabels);
-  const nextRowValues = getExportNextRowValues(lineups, quarter, minuteIndex, minuteLabels);
-  const cellState = getQuarterCellState({
-    rowValues,
-    previousRowValues,
-    nextRowValues,
+function getExportQuarterCellState(lineups, quarter, minuteIndex, positionIndex, hideNamesOnDuplicateRows, minuteLabels) {
+  return getQuarterCellState({
+    rowValues: getExportRowValues(lineups, quarter, minuteIndex),
+    previousRowValues: getExportPreviousRowValues(lineups, quarter, minuteIndex, minuteLabels),
+    nextRowValues: getExportNextRowValues(lineups, quarter, minuteIndex, minuteLabels),
     positionIndex,
     hideNamesOnDuplicateRows,
     minuteIndex,
   });
+}
 
-  if (!cellState.normalizedValue) return "";
-  if (cellState.hideRowNames) return cellState.isSubIn ? "export-sub-in" : "";
+function getExportQuarterCellClass(cellState) {
+  if (!cellState.normalizedValue || cellState.hideName) return "";
   if (cellState.isSubOut) return "export-sub-out";
   if (cellState.isSubIn) return "export-sub-in";
   if (cellState.hasDuplicate) return "export-duplicate";
@@ -1162,20 +1146,14 @@ function renderExportQuarterTable(quarter, lineups, hideNamesOnDuplicateRows = f
           ${minuteLabels.map((minute, minuteIndex) => `
             <tr>
               <td>${minute}</td>
-              ${POSITION_COLUMNS.map((_, columnIndex) => `
-                <td class="export-player-cell ${getExportQuarterCellClass(lineups, quarter, minuteIndex, columnIndex, hideNamesOnDuplicateRows, minuteLabels)}">
-                  ${escapeHtml(
-    shouldHideRowNames(
-      hideNamesOnDuplicateRows,
-      minuteIndex,
-      getExportPreviousRowValues(lineups, quarter, minuteIndex, minuteLabels),
-      getExportRowValues(lineups, quarter, minuteIndex)
-    )
-      ? ""
-      : (lineups?.[quarter]?.[minuteIndex]?.[columnIndex] || "")
-  )}
-                </td>
-              `).join("")}
+              ${POSITION_COLUMNS.map((_, columnIndex) => {
+                const cellState = getExportQuarterCellState(lineups, quarter, minuteIndex, columnIndex, hideNamesOnDuplicateRows, minuteLabels);
+                return `
+                  <td class="export-player-cell ${getExportQuarterCellClass(cellState)}">
+                    ${escapeHtml(cellState.hideName ? "" : cellState.value)}
+                  </td>
+                `;
+              }).join("")}
             </tr>
           `).join("")}
         </tbody>
@@ -1294,27 +1272,10 @@ function drawPdfCell(page, {
 }
 
 function getExportCellDisplay(lineups, quarter, minuteIndex, positionIndex, hideNamesOnDuplicateRows, pdfColors, minuteLabels = DEFAULT_MINUTES) {
-  const rowValues = getExportRowValues(lineups, quarter, minuteIndex);
-  const previousRowValues = getExportPreviousRowValues(lineups, quarter, minuteIndex, minuteLabels);
-  const nextRowValues = getExportNextRowValues(lineups, quarter, minuteIndex, minuteLabels);
-  const cellState = getQuarterCellState({
-    rowValues,
-    previousRowValues,
-    nextRowValues,
-    positionIndex,
-    hideNamesOnDuplicateRows,
-    minuteIndex,
-  });
+  const cellState = getExportQuarterCellState(lineups, quarter, minuteIndex, positionIndex, hideNamesOnDuplicateRows, minuteLabels);
 
-  if (!cellState.normalizedValue) {
+  if (!cellState.normalizedValue || cellState.hideName) {
     return { text: "", fillColor: pdfColors.white };
-  }
-
-  if (cellState.hideRowNames) {
-    return {
-      text: "",
-      fillColor: cellState.isSubIn ? pdfColors.subInFill : pdfColors.white,
-    };
   }
 
   if (cellState.isSubOut) {
@@ -4396,9 +4357,9 @@ export default function Rotations({ standalone = false }) {
                           const showDragFeedback = isInFillPreviewRange(dragFillPreview, quarter, minuteIndex, positionIndex);
                           const cellClassName = [
                             cellState.hasDuplicate && cellState.value ? styles.duplicateCell : "",
-                            !cellState.hideRowNames && cellState.isSubOut ? styles.subOutCell : "",
+                            !cellState.hideName && cellState.isSubOut ? styles.subOutCell : "",
                             cellState.isSubIn ? styles.subInCell : "",
-                            cellState.hideRowNames && cellState.normalizedValue && !showDragFeedback ? styles.hiddenNameCell : "",
+                            cellState.hideName && !showDragFeedback ? styles.hiddenNameCell : "",
                             (showDragFeedback || isInFillPreviewRange(touchPreview, quarter, minuteIndex, positionIndex)) ? styles.fillPreviewCell : "",
                           ].filter(Boolean).join(" ");
 

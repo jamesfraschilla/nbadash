@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { decodePDFRawStream, PDFArray, PDFDocument, PDFRawStream } from "pdf-lib";
+import { writeFile } from "node:fs/promises";
 const cells = (page, quarter) => page.locator(`td[data-quarter="${quarter}"] select`);
 const values = (page, quarter) => cells(page, quarter).evaluateAll(nodes => nodes.map(n => n.value));
 async function openRotations(page) {
@@ -113,4 +115,70 @@ test("shift-dragging a blank clears cells above and below and preserves the neig
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   for (const row of [3, 4]) await expect(cell(row).locator("select")).toHaveValue(player);
   await expect(cell(0).locator("select")).toHaveValue("");
+});
+
+test("duplicate-name option hides repeated slots individually in the grid and PDF", async ({ page }, testInfo) => {
+  await openRotations(page);
+  const cell = (row, position) => cells(page, 1).nth(row * 5 + position);
+  const players = await cell(0, 0).locator("option").evaluateAll((options) => options.map((option) => option.value).filter(Boolean).slice(0, 6));
+  const [first, second, third, fourth, fifth, substitute] = players;
+  const lineups = [
+    [first, second, third, fourth, fifth],
+    [first, substitute, third, fourth, fifth],
+    [first, substitute, third, fourth, fifth],
+    [substitute, first, third, fourth, fifth],
+    ["", first, third, fourth, fifth],
+    [substitute, first, third, fourth, fifth],
+  ];
+  for (const [row, lineup] of lineups.entries()) {
+    for (const [position, name] of lineup.entries()) await cell(row, position).selectOption(name);
+  }
+  await cells(page, 2).nth(0).selectOption(substitute);
+  await page.getByRole("button", { name: "Options", exact: false }).click();
+  const hideNames = page.getByRole("checkbox", { name: "Hide Names on Duplicate Rows" });
+  await hideNames.check();
+
+  const hiddenColor = "rgba(0, 0, 0, 0)";
+  const displayed = [
+    lineups[0],
+    ["", substitute, "", "", ""],
+    ["", "", "", "", ""],
+    [substitute, first, "", "", ""],
+    ["", "", "", "", ""],
+    [substitute, "", "", "", ""],
+  ];
+  for (const [row, names] of displayed.entries()) {
+    for (const [position, name] of names.entries()) {
+      await expect(cell(row, position)).toHaveValue(lineups[row][position]);
+      if (name || !lineups[row][position]) await expect.soft(cell(row, position)).not.toHaveCSS("color", hiddenColor, { timeout: 500 });
+      else await expect.soft(cell(row, position)).toHaveCSS("color", hiddenColor, { timeout: 500 });
+    }
+  }
+  await expect(cells(page, 2).nth(0)).not.toHaveCSS("color", hiddenColor);
+
+  await page.evaluate(() => {
+    window.open = () => null;
+    const createObjectURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      if (blob.type === "application/pdf") window.rotationsTestPdf = blob;
+      return createObjectURL(blob);
+    };
+  });
+  await page.getByRole("button", { name: "Export PDF", exact: true }).click();
+  await page.getByRole("dialog", { name: "Export PDF" }).getByRole("button", { name: "Single Card" }).click();
+  await page.waitForFunction(() => Boolean(window.rotationsTestPdf));
+  const bytes = Uint8Array.from(await page.evaluate(async () => [...new Uint8Array(await window.rotationsTestPdf.arrayBuffer())]));
+  await writeFile(testInfo.outputPath("rotations-duplicate-names.pdf"), bytes);
+  const pdf = await PDFDocument.load(bytes);
+  const firstPage = pdf.getPages()[0];
+  const contents = firstPage.node.Contents();
+  const streams = contents instanceof PDFArray ? contents.asArray() : [contents];
+  const text = streams.flatMap((ref) => {
+    const stream = pdf.context.lookup(ref, PDFRawStream);
+    const operators = new TextDecoder().decode(decodePDFRawStream(stream).decode());
+    return [...operators.matchAll(/<([0-9a-f]+)>\s*Tj/gi)].map((match) => Buffer.from(match[1], "hex").toString("ascii"));
+  });
+  expect(text.filter((value) => players.includes(value))).toEqual([...displayed.flat().filter(Boolean), substitute]);
+  await hideNames.uncheck();
+  await expect(cell(1, 0)).not.toHaveCSS("color", hiddenColor);
 });
