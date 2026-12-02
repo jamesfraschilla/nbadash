@@ -3603,6 +3603,14 @@
       "position": "C-F"
     },
     {
+      "personId": "1643265",
+      "firstName": "Jonas",
+      "familyName": "Aidoo",
+      "fullName": "Jonas Aidoo",
+      "jerseyNum": "13",
+      "position": "C"
+    },
+    {
       "personId": "1642846",
       "firstName": "Ace",
       "familyName": "Bailey",
@@ -3649,14 +3657,6 @@
       "fullName": "Cam Thomas",
       "jerseyNum": "24",
       "position": "G"
-    },
-    {
-      "personId": "1643265",
-      "firstName": "Jonas",
-      "familyName": "Aidoo",
-      "fullName": "Jonas Aidoo",
-      "jerseyNum": "25",
-      "position": "C"
     },
     {
       "personId": "1641729",
