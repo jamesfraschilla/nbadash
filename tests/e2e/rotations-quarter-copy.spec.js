@@ -117,7 +117,7 @@ test("shift-dragging a blank clears cells above and below and preserves the neig
   await expect(cell(0).locator("select")).toHaveValue("");
 });
 
-test("duplicate-name option hides repeated slots individually in the grid and PDF", async ({ page }, testInfo) => {
+test("duplicate-name option shows stints in the grid and PDF", async ({ page }, testInfo) => {
   await openRotations(page);
   const cell = (row, position) => cells(page, 1).nth(row * 5 + position);
   const players = await cell(0, 0).locator("option").evaluateAll((options) => options.map((option) => option.value).filter(Boolean).slice(0, 6));
@@ -155,6 +155,14 @@ test("duplicate-name option hides repeated slots individually in the grid and PD
     }
   }
   await expect(cells(page, 2).nth(0)).not.toHaveCSS("color", hiddenColor);
+  await expect(cell(1, 0).locator("..")).toHaveCSS("border-top-style", "hidden");
+  await expect(cell(1, 1).locator("..")).toHaveCSS("border-top-style", "solid");
+  await expect(cell(2, 1).locator("..")).toHaveCSS("border-top-style", "hidden");
+  await expect(cell(4, 0).locator("..")).toHaveCSS("border-top-style", "solid");
+  await expect(cell(5, 0).locator("..")).toHaveCSS("border-top-style", "solid");
+  await expect(cell(1, 0).locator("../..").locator("td").first()).toHaveCSS("border-top-style", "solid");
+  await expect(cells(page, 2).nth(0).locator("..")).toHaveCSS("border-top-style", "solid");
+  await cell(0, 0).locator("xpath=ancestor::table").screenshot({ path: testInfo.outputPath("rotations-stint-grid.png") });
 
   await page.evaluate(() => {
     window.open = () => null;
@@ -181,4 +189,5 @@ test("duplicate-name option hides repeated slots individually in the grid and PD
   expect(text.filter((value) => players.includes(value))).toEqual([...displayed.flat().filter(Boolean), substitute]);
   await hideNames.uncheck();
   await expect(cell(1, 0)).not.toHaveCSS("color", hiddenColor);
+  await expect(cell(1, 0).locator("..")).toHaveCSS("border-top-style", "solid");
 });

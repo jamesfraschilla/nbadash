@@ -1076,7 +1076,7 @@ function getExportNextRowValues(lineups, quarter, minuteIndex, minuteLabels = DE
   return null;
 }
 
-function getQuarterCellState({ rowValues, previousRowValues, nextRowValues, positionIndex, hideNamesOnDuplicateRows, minuteIndex }) {
+function getQuarterCellState({ rowValues, previousRowValues, nextRowValues, positionIndex, hideNamesOnDuplicateRows, minuteIndex, minuteCount }) {
   const value = rowValues[positionIndex] || "";
   const normalizedValue = normalizeName(value);
   const nonBlank = rowValues.filter((entry) => normalizeName(entry));
@@ -1091,11 +1091,16 @@ function getQuarterCellState({ rowValues, previousRowValues, nextRowValues, posi
       && nextRowValues
       && !nextRowValues.some((entry) => normalizeName(entry) === normalizedValue)
   );
+  const showStints = hideNamesOnDuplicateRows && Boolean(normalizedValue);
   const hideName = Boolean(
-    hideNamesOnDuplicateRows
+    showStints
     && minuteIndex > 0
-    && normalizedValue
     && normalizedValue === normalizeName(previousRowValues?.[positionIndex])
+  );
+  const continuesNextMinute = Boolean(
+    showStints
+    && minuteIndex < minuteCount - 1
+    && normalizedValue === normalizeName(nextRowValues?.[positionIndex])
   );
 
   return {
@@ -1105,6 +1110,7 @@ function getQuarterCellState({ rowValues, previousRowValues, nextRowValues, posi
     isSubIn,
     isSubOut,
     hideName,
+    continuesNextMinute,
   };
 }
 
@@ -1116,11 +1122,13 @@ function getExportQuarterCellState(lineups, quarter, minuteIndex, positionIndex,
     positionIndex,
     hideNamesOnDuplicateRows,
     minuteIndex,
+    minuteCount: minuteLabels.length,
   });
 }
 
 function getExportQuarterCellClass(cellState) {
-  if (!cellState.normalizedValue || cellState.hideName) return "";
+  if (cellState.hideName) return "export-stint-continuation";
+  if (!cellState.normalizedValue) return "";
   if (cellState.isSubOut) return "export-sub-out";
   if (cellState.isSubIn) return "export-sub-in";
   if (cellState.hasDuplicate) return "export-duplicate";
@@ -1236,17 +1244,32 @@ function drawPdfCell(page, {
   fillColor,
   textColor,
   borderColor,
+  drawTopBorder = true,
+  drawBottomBorder = true,
   strikeThrough = false,
 }) {
+  const drawFullBorder = drawTopBorder && drawBottomBorder;
   page.drawRectangle({
     x,
     y,
     width,
     height,
     color: fillColor,
-    borderColor,
-    borderWidth: 1,
+    borderColor: drawFullBorder ? borderColor : undefined,
+    borderWidth: drawFullBorder ? 1 : 0,
   });
+  if (!drawFullBorder) {
+    const drawBorder = (startX, startY, endX, endY) => page.drawLine({
+      start: { x: startX, y: startY },
+      end: { x: endX, y: endY },
+      thickness: 1,
+      color: borderColor,
+    });
+    drawBorder(x, y, x, y + height);
+    drawBorder(x + width, y, x + width, y + height);
+    if (drawTopBorder) drawBorder(x, y + height, x + width, y + height);
+    if (drawBottomBorder) drawBorder(x, y, x + width, y);
+  }
 
   if (text) {
     const textWidth = font.widthOfTextAtSize(text, fontSize);
@@ -1271,9 +1294,7 @@ function drawPdfCell(page, {
   }
 }
 
-function getExportCellDisplay(lineups, quarter, minuteIndex, positionIndex, hideNamesOnDuplicateRows, pdfColors, minuteLabels = DEFAULT_MINUTES) {
-  const cellState = getExportQuarterCellState(lineups, quarter, minuteIndex, positionIndex, hideNamesOnDuplicateRows, minuteLabels);
-
+function getExportCellDisplay(cellState, pdfColors) {
   if (!cellState.normalizedValue || cellState.hideName) {
     return { text: "", fillColor: pdfColors.white };
   }
@@ -1357,7 +1378,8 @@ function drawPdfQuarterTable(page, font, x, topY, width, quarter, lineups, hideN
     });
 
     POSITION_COLUMNS.forEach((_, index) => {
-      const display = getExportCellDisplay(lineups, quarter, minuteIndex, index, hideNamesOnDuplicateRows, pdfColors, minuteLabels);
+      const cellState = getExportQuarterCellState(lineups, quarter, minuteIndex, index, hideNamesOnDuplicateRows, minuteLabels);
+      const display = getExportCellDisplay(cellState, pdfColors);
       drawPdfCell(page, {
         x: x + timeColWidth + (index * playerColWidth),
         y: rowY,
@@ -1369,6 +1391,8 @@ function drawPdfQuarterTable(page, font, x, topY, width, quarter, lineups, hideN
         fillColor: display.fillColor,
         textColor: pdfColors.bodyText,
         borderColor: pdfColors.border,
+        drawTopBorder: !cellState.hideName,
+        drawBottomBorder: !cellState.continuesNextMinute,
       });
     });
   });
@@ -1584,6 +1608,9 @@ function buildRotationsPdfHtml({
 
           .export-player-cell {
             font-size: ${playerFontSize}px;
+          }
+          .export-table td.export-stint-continuation {
+            border-top-style: hidden;
           }
 
           .export-duplicate {
@@ -4352,6 +4379,7 @@ export default function Rotations({ standalone = false }) {
                             positionIndex,
                             hideNamesOnDuplicateRows: versionDisplayOptions.hideNamesOnDuplicateRows,
                             minuteIndex,
+                            minuteCount: minuteLabels.length,
                           });
 
                           const showDragFeedback = isInFillPreviewRange(dragFillPreview, quarter, minuteIndex, positionIndex);
@@ -4359,6 +4387,7 @@ export default function Rotations({ standalone = false }) {
                             cellState.hasDuplicate && cellState.value ? styles.duplicateCell : "",
                             !cellState.hideName && cellState.isSubOut ? styles.subOutCell : "",
                             cellState.isSubIn ? styles.subInCell : "",
+                            cellState.hideName ? styles.stintContinuation : "",
                             cellState.hideName && !showDragFeedback ? styles.hiddenNameCell : "",
                             (showDragFeedback || isInFillPreviewRange(touchPreview, quarter, minuteIndex, positionIndex)) ? styles.fillPreviewCell : "",
                           ].filter(Boolean).join(" ");

@@ -528,6 +528,10 @@
   box-shadow: inset 0 0 0 2px #4f7cff;
 }
 
+.rotationTable td.stintContinuation {
+  border-top-style: hidden;
+}
+
 .hiddenNameCell .playerSelect {
   color: transparent;
 }
