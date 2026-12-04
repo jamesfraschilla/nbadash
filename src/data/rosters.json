@@ -455,11 +455,11 @@
       "position": "G"
     },
     {
-      "personId": "1627749",
-      "firstName": "Dejounte",
-      "familyName": "Murray",
-      "fullName": "Dejounte Murray",
-      "jerseyNum": "5",
+      "personId": "1630224",
+      "firstName": "Jalen",
+      "familyName": "Green",
+      "fullName": "Jalen Green",
+      "jerseyNum": "4",
       "position": "G"
     },
     {
@@ -2719,11 +2719,11 @@
       "position": "G-F"
     },
     {
-      "personId": "1630224",
-      "firstName": "Jalen",
-      "familyName": "Green",
-      "fullName": "Jalen Green",
-      "jerseyNum": "4",
+      "personId": "1627749",
+      "firstName": "Dejounte",
+      "familyName": "Murray",
+      "fullName": "Dejounte Murray",
+      "jerseyNum": "5",
       "position": "G"
     },
     {
@@ -2987,14 +2987,6 @@
       "position": "G"
     },
     {
-      "personId": "1629216",
-      "firstName": "Gabe",
-      "familyName": "Vincent",
-      "fullName": "Gabe Vincent",
-      "jerseyNum": "4",
-      "position": "G"
-    },
-    {
       "personId": "1643411",
       "firstName": "Darius",
       "familyName": "Acuff Jr.",
@@ -3017,6 +3009,14 @@
       "fullName": "Precious Achiuwa",
       "jerseyNum": "9",
       "position": "F"
+    },
+    {
+      "personId": "1629216",
+      "firstName": "Gabe",
+      "familyName": "Vincent",
+      "fullName": "Gabe Vincent",
+      "jerseyNum": "10",
+      "position": "G"
     },
     {
       "personId": "1627734",
