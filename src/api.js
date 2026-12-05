@@ -1777,9 +1777,8 @@ async function fetchStaticTeamSeasonGames(teamId, season) {
   return filterSeasonGamesForTeam(games, teamId);
 }
 
-export async function fetchTeamSeasonGames(teamId, opponentTeamId = "", season = currentSeasonString()) {
+export async function fetchTeamSeasonFixtures(teamId, season = currentSeasonString()) {
   const safeTeamId = String(teamId || "").trim();
-  const safeOpponentTeamId = String(opponentTeamId || "").trim();
   const safeSeason = String(season || "").trim() || currentSeasonString();
   const teamSeasonCacheKey = `${safeSeason}:${safeTeamId}`;
   let seasonGames = TEAM_SEASON_GAMES_CACHE.get(teamSeasonCacheKey) || loadTeamSeasonGamesFromStorage(safeTeamId, safeSeason);
@@ -1823,12 +1822,19 @@ export async function fetchTeamSeasonGames(teamId, opponentTeamId = "", season =
     TEAM_SEASON_GAMES_CACHE.set(teamSeasonCacheKey, seasonGames);
   }
 
+  return seasonGames;
+}
+
+export async function fetchTeamSeasonGames(teamId, opponentTeamId = "", season = currentSeasonString()) {
+  const safeTeamId = String(teamId || "").trim();
+  const safeSeason = String(season || "").trim() || currentSeasonString();
+  const seasonGames = await fetchTeamSeasonFixtures(safeTeamId, safeSeason);
   const refreshed = await refreshTeamScheduleResults(seasonGames);
   if (refreshed.some((game, index) => game !== seasonGames[index])) {
-    TEAM_SEASON_GAMES_CACHE.set(teamSeasonCacheKey, refreshed);
+    TEAM_SEASON_GAMES_CACHE.set(`${safeSeason}:${safeTeamId}`, refreshed);
     saveTeamSeasonGamesToStorage(safeTeamId, safeSeason, refreshed);
   }
-  return filterSeasonGamesForTeam(refreshed, safeTeamId, safeOpponentTeamId);
+  return filterSeasonGamesForTeam(refreshed, safeTeamId, opponentTeamId);
 }
 
 export async function fetchGame(gameId, segment = null, options = {}) {

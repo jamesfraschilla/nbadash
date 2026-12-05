@@ -123,7 +123,7 @@ function drawCoverages(context, entry, badgeImages, x, y, width, maxDiameter) {
 
 const playerKey = (player) => `${player.personId}:${player.teamId}`;
 
-function drawSubjects(context, entry, portraits, x, y, width, height) {
+function drawSubjects(context, entry, portraits, x, y, width, height, portraitSize) {
   if (entry.subject === "blank") return;
   if (entry.subject === "label") {
     label(context, entry.label.trim().toUpperCase(), x, y + height / 2, width, Math.min(64, height * 0.43));
@@ -134,12 +134,13 @@ function drawSubjects(context, entry, portraits, x, y, width, height) {
     const center = x + (index - (entry.players.length - 1) / 2) * slotWidth;
     const portrait = portraits[playerKey(player)];
     const captionHeight = entry.showNames || !portrait ? Math.min(52, height * 0.25) : 0;
-    const portraitHeight = height - captionHeight;
-    if (portrait) drawContainBottom(context, portrait, center - slotWidth * 0.47, y, slotWidth * 0.94, portraitHeight);
+    if (portrait) {
+      drawContainBottom(context, portrait, center - portraitSize.width / 2, y, portraitSize.width, portraitSize.height);
+    }
     if (captionHeight) {
       const name = player.displayName.trim().toUpperCase() || getPlayerExportLabel(player);
       const gap = Math.min(15, captionHeight * 0.28);
-      label(context, name, center, portrait ? y + portraitHeight + captionHeight / 2 + gap : y + height / 2,
+      label(context, name, center, portrait ? y + portraitSize.height + captionHeight / 2 + gap : y + height / 2,
         slotWidth * 0.95, Math.min(49, captionHeight), "#fff", EXPORT_FONT_FAMILIES.header);
     }
   });
@@ -188,24 +189,35 @@ export async function renderCoverages2(draft) {
   const weights = review && chains.length === 2 && chains[0] !== chains[1] ? chains.map((chain) => chain ? 1.24 : 1) : chains.map(() => 1);
   const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
   const reviewRowHeight = Math.min(360, 768 / Math.max(1, ...columns.map((column) => column.length)));
+  const columnWidths = weights.map((weight) => available * weight / weightSum);
+  const subjectWidths = columnWidths.map((width) => review ? width * 0.43 : width - 36);
+  const subjectHeight = review ? reviewRowHeight - 32 : 383;
+  const playerSlotWidths = columns.flatMap((column, index) => column
+    .filter(({ subject, players }) => subject === "players" && players.length)
+    .map(({ players }) => subjectWidths[index] / players.length));
+  const showAnyPlayerNames = entries.some(({ subject, players, showNames }) => subject === "players" && players.length && showNames);
+  const portraitSize = {
+    width: Math.min(subjectHeight * 1.45, ...playerSlotWidths) * 0.94,
+    height: subjectHeight - (showAnyPlayerNames ? Math.min(52, subjectHeight * 0.25) : 0),
+  };
   const hasSituationTags = entries.some((entry) => (
     entry.badges.some(({ key, situation }) => key && key !== BLANK_COVERAGE && situation.trim())
   ));
   const spotlightBadgeY = columns.length < 3 && hasSituationTags ? 851 : 835;
   let columnStart = left;
   columns.forEach((column, index) => {
-    const width = available * weights[index] / weightSum;
+    const width = columnWidths[index];
     if (index) line(context, columnStart, review ? 258 : 307, columnStart, 1016);
     const center = columnStart + width / 2;
     if (review) {
       column.forEach((entry, row) => {
         const top = 260 + row * reviewRowHeight;
-        drawSubjects(context, entry, portraits, columnStart + width * 0.24, top + 12, width * 0.43, reviewRowHeight - 32);
+        drawSubjects(context, entry, portraits, columnStart + width * 0.24, top + 12, subjectWidths[index], subjectHeight, portraitSize);
         drawCoverages(context, entry, badges, columnStart + width * 0.71,
           top + reviewRowHeight / 2 + 10, width * 0.53, Math.min(200, reviewRowHeight * 0.7));
       });
     } else {
-      drawSubjects(context, column[0], portraits, center, 265, width - 36, 383);
+      drawSubjects(context, column[0], portraits, center, 265, subjectWidths[index], subjectHeight, portraitSize);
       drawCoverages(context, column[0], badges, center, spotlightBadgeY, width - 48, columns.length === 3 ? 205 : 252);
     }
     columnStart += width;

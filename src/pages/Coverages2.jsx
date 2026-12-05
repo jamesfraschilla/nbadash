@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchCurrentGLeagueRosters, fetchCurrentNbaRosters } from "../api.js";
+import { fetchCurrentGLeagueRosters, fetchCurrentNbaRosters, fetchTeamSeasonFixtures } from "../api.js";
 import { useAuth } from "../auth/useAuth.js";
 import { GLEAGUE_TEAMS, NBA_TEAMS, getNbaTeamRoster } from "../data/nbaTeams.js";
 import { readLocalStorage, writeLocalStorage } from "../storage.js";
+import { formatDateInputInTimeZone } from "../utils.js";
 import { downloadCanvas, getPlayerExportLabel } from "./matchupGraphicExport.js";
 import {
   BLANK_COVERAGE, COVERAGE_BADGES, getVisibleCoverageColumns, renderCoverages2, ROSTER_LOGO,
@@ -44,12 +45,31 @@ function readDraft(storageKey) {
     version: DRAFT_VERSION,
     header: HEADERS[0],
     league: "nba",
-    roster: WASHINGTON,
+    roster: "",
     logo: ROSTER_LOGO,
     layout: "spotlight",
     spotlight: [[newAssignment()]],
     review: [[newAssignment()], []],
   };
+}
+
+function getNextWizardsOpponent(games, now) {
+  const today = formatDateInputInTimeZone(new Date(now), "America/New_York");
+  let next = null;
+  for (const game of games) {
+    if (Number(game.gameStatus) !== 1 || !game.gameDate || game.gameDate < today) continue;
+    const tipoff = Date.parse(game.gameTimeUTC);
+    if (Number.isFinite(tipoff) && tipoff <= now) continue;
+    const home = String(game.homeTeam?.teamId || "");
+    const away = String(game.awayTeam?.teamId || "");
+    const opponent = home === WASHINGTON ? away : away === WASHINGTON ? home : "";
+    if (!NBA_TEAMS.some(({ teamId }) => teamId === opponent)) continue;
+    const tipoffOrder = Number.isFinite(tipoff) ? tipoff : Infinity;
+    if (!next || game.gameDate < next.date || (game.gameDate === next.date && tipoffOrder < next.tipoff)) {
+      next = { date: game.gameDate, tipoff: tipoffOrder, opponent };
+    }
+  }
+  return next?.opponent;
 }
 
 function fillSavedPlayerDetails(player, rosterTeams) {
@@ -180,7 +200,7 @@ function AssignmentEditor({ entry, ordinal, roster, rosterTeams, layout, onChang
             </select>
           </label>
           <label>
-            Situation (optional)
+            Text Above (Optional)
             <input value={badge.situation} disabled={badge.key === BLANK_COVERAGE} maxLength={30} placeholder={index ? "DHO" : "Off-Ball"}
               onChange={(event) => updateBadge(index, { situation: event.target.value })} />
           </label>
@@ -208,13 +228,25 @@ function Coverages2Editor({ storageKey }) {
   const [message, setMessage] = useState("");
   const canvasRef = useRef(null);
   const editorRef = useRef(null);
-  const { layout, league, roster: rosterId } = draft;
+  const [openedAt] = useState(Date.now);
+  const { layout, league } = draft;
+  const useDefaultRoster = league === "nba" && !draft.roster;
+  const scheduleQuery = useQuery({
+    queryKey: ["coverage-2-wizards-fixtures"],
+    queryFn: () => fetchTeamSeasonFixtures(WASHINGTON),
+    enabled: useDefaultRoster,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  const awaitingDefaultRoster = useDefaultRoster && scheduleQuery.isPending;
+  const rosterId = draft.roster || getNextWizardsOpponent(scheduleQuery.data || [], openedAt) || WASHINGTON;
   const teams = league === "nba" ? NBA_TEAMS : GLEAGUE_TEAMS;
   const rosterQuery = useQuery({
     queryKey: ["coverage-2-roster", league, league === "nba" ? rosterId : "all"],
     queryFn: ({ signal }) => league === "nba"
       ? fetchCurrentNbaRosters({ teamIds: [rosterId], signal })
       : fetchCurrentGLeagueRosters({ signal }),
+    enabled: !awaitingDefaultRoster,
     staleTime: 10 * 60 * 1000,
     retry: false,
   });
@@ -224,7 +256,7 @@ function Coverages2Editor({ storageKey }) {
     ? remoteRoster.filter((player) => player.personId && player.fullName).map((player) => ({
       ...player, teamId: player.teamId || rosterId,
     }))
-    : league === "nba" ? getNbaTeamRoster(rosterId) : [];
+    : league === "nba" && !awaitingDefaultRoster ? getNbaTeamRoster(rosterId) : [];
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -242,16 +274,16 @@ function Coverages2Editor({ storageKey }) {
     const columns = draft[layout].map((column) => column.map((entry) => ({
       ...entry, players: entry.players.map((player) => fillSavedPlayerDetails(player, rosterTeams)),
     })));
-    renderCoverages2({ ...draft, [layout]: columns }).then((result) => {
+    renderCoverages2({ ...draft, roster: rosterId, [layout]: columns }).then((result) => {
       if (!active || !canvasRef.current) return;
       const canvas = canvasRef.current;
       canvas.getContext("2d").drawImage(result.canvas, 0, 0);
-      setPreview({ draft, missingPortraits: result.missingPortraits, missingLogo: result.missingLogo });
+      setPreview({ draft, rosterId, missingPortraits: result.missingPortraits, missingLogo: result.missingLogo });
     }).catch(() => {
-      if (active) setPreview({ draft, error: true });
+      if (active) setPreview({ draft, rosterId, error: true });
     });
     return () => { active = false; };
-  }, [draft, layout, rosterTeams]);
+  }, [draft, layout, rosterId, rosterTeams]);
 
   function patchDraft(patch) {
     setMessage("");
@@ -286,7 +318,8 @@ function Coverages2Editor({ storageKey }) {
   }
 
   const hasContent = getVisibleCoverageColumns(draft).length > 0;
-  const previewReady = preview?.draft === draft && !preview.error;
+  const previewCurrent = preview?.draft === draft && preview.rosterId === rosterId;
+  const previewReady = previewCurrent && !preview.error && !awaitingDefaultRoster;
 
   function exportGraphic() {
     try {
@@ -323,7 +356,7 @@ function Coverages2Editor({ storageKey }) {
           League
           <select value={league} onChange={(event) => {
             const next = event.target.value;
-            const home = next === "nba" ? WASHINGTON : CAPITAL_CITY;
+            const home = next === "nba" ? "" : CAPITAL_CITY;
             patchDraft({ league: next, roster: home, logo: ROSTER_LOGO });
           }}>
             <option value="nba">NBA</option>
@@ -332,7 +365,8 @@ function Coverages2Editor({ storageKey }) {
         </label>
         <label>
           Player roster
-          <select value={rosterId} onChange={(event) => patchDraft({ roster: event.target.value })}>
+          <select value={awaitingDefaultRoster ? "" : rosterId} onChange={(event) => patchDraft({ roster: event.target.value })}>
+            {awaitingDefaultRoster && <option value="" disabled>Checking Wizards schedule…</option>}
             {teams.map((team) => <option value={team.teamId} key={team.teamId}>{team.fullName}</option>)}
           </select>
         </label>
@@ -375,13 +409,13 @@ function Coverages2Editor({ storageKey }) {
         <aside className={styles.preview}>
           <canvas ref={canvasRef} width={1920} height={1080} role="img" aria-label="Coverage graphic preview" />
           <div className={styles.actions}>
-            <button type="button" onClick={() => {
-              setMessage(writeLocalStorage(storageKey, JSON.stringify(draft)) ? "Draft saved in this browser." : "Draft could not be saved.");
+            <button type="button" disabled={awaitingDefaultRoster} onClick={() => {
+              setMessage(writeLocalStorage(storageKey, JSON.stringify({ ...draft, roster: rosterId })) ? "Draft saved in this browser." : "Draft could not be saved.");
             }}>Save draft</button>
             <button type="button" className={styles.primary} disabled={!hasContent || !previewReady} onClick={exportGraphic}>Export PNG</button>
           </div>
           <div className={styles.status} role="status">
-            {message || (preview?.draft !== draft ? "Updating preview…" : preview.error ? "Preview could not be rendered." :
+            {message || (!previewCurrent ? "Updating preview…" : preview.error ? "Preview could not be rendered." :
               !hasContent ? "Choose a player or enter a label, then select a coverage." :
                 preview.missingPortraits.length ? `Portrait unavailable for ${preview.missingPortraits.join(", ")}. Names will be shown instead.` :
                   preview.missingLogo ? "The selected logo could not load." : "")}

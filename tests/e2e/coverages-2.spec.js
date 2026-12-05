@@ -31,8 +31,8 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
   await first.getByRole("combobox", { name: "Coverage", exact: true }).selectOption("vol-1");
   await first.getByRole("button", { name: "Add second coverage" }).click();
   await first.getByRole("combobox", { name: "Second coverage", exact: true }).selectOption("late-red");
-  await first.getByLabel("Situation (optional)").first().fill("Handling");
-  await first.getByLabel("Situation (optional)").last().fill("Late clock");
+  await first.getByLabel("Text Above (Optional)").first().fill("Handling");
+  await first.getByLabel("Text Above (Optional)").last().fill("Late clock");
   await first.getByLabel("Connect with arrow").check();
 
   await page.getByRole("button", { name: "Add column" }).click();
@@ -43,13 +43,33 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
   const canvas = page.getByRole("img", { name: "Coverage graphic preview" });
   const exportButton = page.getByRole("button", { name: "Export PNG" });
   await expect(exportButton).toBeEnabled();
-  await expect.poll(() => canvas.evaluate((element) => {
-    const data = element.getContext("2d").getImageData(0, 260, 1920, 390).data;
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i] === 66 && data[i + 1] === 191 && data[i + 2] === 255) return true;
-    }
-    return false;
-  })).toBe(true);
+  const portraitBounds = await canvas.evaluate((element) => {
+    const context = element.getContext("2d");
+    return [[64, 448], [512, 448], [960, 896]].map(([left, width]) => {
+      const { data } = context.getImageData(left, 265, width, 383);
+      let minX = width;
+      let maxX = -1;
+      let minY = 383;
+      let maxY = -1;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] !== 66 || data[i + 1] !== 191 || data[i + 2] !== 255) continue;
+        const x = (i / 4) % width;
+        const y = Math.floor(i / 4 / width);
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+      }
+      return { width: maxX - minX + 1, height: maxY - minY + 1, bottom: maxY, center: left + (minX + maxX) / 2 };
+    });
+  });
+  expect(portraitBounds[0].width).toBeGreaterThan(300);
+  for (const portrait of portraitBounds.slice(1)) {
+    expect(Math.abs(portrait.width - portraitBounds[0].width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(portrait.height - portraitBounds[0].height)).toBeLessThanOrEqual(2);
+    expect(portrait.bottom).toBe(portraitBounds[0].bottom);
+  }
+  expect(portraitBounds[2].center).toBeCloseTo(1408, -1);
   const arrowWidth = await canvas.evaluate((element) => {
     const pixels = element.getContext("2d").getImageData(470, 851, 84, 1).data;
     let white = 0;
@@ -243,4 +263,34 @@ test("Coverages 2.0 replaces selected players and exports intentional blanks in 
   await expect(choice(1, "Player")).toHaveValue(replacement.id);
   await expect(choice(1, "Coverage")).toHaveValue("blank");
   await expect(choice(2, "Subject")).toHaveValue("blank");
+});
+
+test("Coverages 2.0 starts with the next Wizards opponent and keeps saved roster choices", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-05T21:00:00-05:00"));
+  await page.route("**/functions/v1/**", (route) => route.fulfill({ status: 503, json: {} }));
+  await page.addInitScript(() => {
+    const wizards = { teamId: "1610612764" };
+    const game = (gameId, gameDate, gameTimeUTC, gameStatus, homeTeam, awayTeam) => ({
+      gameId, gameDate, gameTimeUTC, gameStatus, homeTeam, awayTeam,
+    });
+    const games = [
+      game("0022600648", "2026-12-08", "2026-12-09T00:00:00Z", 1, wizards, { teamId: "1610612738" }),
+      game("0022600640", "2026-12-05", "2026-12-06T00:00:00Z", 1, wizards, { teamId: "1610612752" }),
+      game("0022600641", "2026-12-05", "2026-12-06T03:00:00Z", 2, wizards, { teamId: "1610612761" }),
+      game("0022600644", "2026-12-06", "2026-12-06T23:00:00Z", 1, { teamId: "1610612753" }, wizards),
+    ];
+    localStorage.setItem("nba-dashboard-team-season-games:v2:2026-27:1610612764",
+      JSON.stringify({ updatedAt: Date.now(), games }));
+  });
+  await page.goto("#/graphics?graphic=coverages-2");
+  const roster = page.getByRole("combobox", { name: "Player roster", exact: true });
+  const logo = page.getByRole("combobox", { name: "Slide logo", exact: true });
+  await expect(roster).toHaveValue("1610612753");
+  await expect(logo.locator("option:checked")).toHaveText("Match player roster (Orlando Magic)");
+
+  await roster.selectOption({ label: "Washington Wizards" });
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await page.reload();
+  await expect(roster).toHaveValue("1610612764");
+  await expect(logo.locator("option:checked")).toHaveText("Match player roster (Washington Wizards)");
 });
