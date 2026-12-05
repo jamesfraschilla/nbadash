@@ -17,12 +17,21 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
   await page.route("**/functions/v1/export-image?**", portrait);
   await page.goto("#/graphics?graphic=coverages-2");
   await expect(page.getByRole("button", { name: "Coverages 2.0", exact: true })).toBeVisible();
-  const header = page.getByLabel("Graphic header", { exact: true });
-  await page.getByLabel("Header preset").selectOption("Off-Ball + DHO");
-  await expect(header).toHaveValue("Off-Ball + DHO");
+  const headerPreset = page.getByRole("combobox", { name: "Graphic Header", exact: true });
+  const header = page.getByRole("textbox", { name: "Custom header", exact: true });
+  await expect(headerPreset).toHaveValue("P/R");
+  await expect(header).toHaveCount(0);
+  await headerPreset.selectOption("Off-Ball + DHO");
+  await expect(header).toHaveCount(0);
+  await headerPreset.selectOption({ label: "Custom" });
   await header.fill("Late Clock | Matchup Plan");
+  await headerPreset.selectOption("P/R");
+  await expect(header).toHaveCount(0);
+  await headerPreset.selectOption({ label: "Custom" });
+  await expect(header).toHaveValue("Late Clock | Matchup Plan");
 
   const first = page.getByRole("group", { name: "Column 1", exact: true });
+  await expect(first.getByRole("combobox", { name: "Subject", exact: true }).locator("option:checked")).toHaveText("Player(s)");
   const playerPicker = first.getByRole("combobox", { name: "Add player", exact: true });
   await expect(playerPicker.locator("option").nth(2)).toBeAttached();
   const personIds = await playerPicker.locator("option").evaluateAll((options) => options.slice(1, 3).map(({ value }) => value));
@@ -40,6 +49,10 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
   const second = page.getByRole("group", { name: "Column 2", exact: true });
   await second.getByRole("combobox", { name: "Add player", exact: true }).selectOption(personIds[0]);
   await second.getByRole("combobox", { name: "Coverage", exact: true }).selectOption("war");
+  await expect(first.getByRole("button", { name: "Move Left", exact: true })).toBeDisabled();
+  await first.getByRole("button", { name: "Move Right", exact: true }).click();
+  await expect(first.getByRole("combobox", { name: "Coverage", exact: true })).toHaveValue("war");
+  await second.getByRole("button", { name: "Move Left", exact: true }).click();
 
   const canvas = page.getByRole("img", { name: "Coverage graphic preview" });
   const exportButton = page.getByRole("button", { name: "Export PNG" });
@@ -105,6 +118,8 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
 
   await page.getByRole("combobox", { name: "Layout", exact: true }).selectOption("review");
   const left = page.getByRole("group", { name: "Assignment 1", exact: true });
+  await expect(left.getByRole("button", { name: "Move Up", exact: true })).toBeDisabled();
+  await expect(left.getByRole("button", { name: "Move Down", exact: true })).toBeDisabled();
   await left.getByRole("combobox", { name: "Add player", exact: true }).selectOption(personIds[0]);
   await expect(left.getByLabel("Show player names")).toBeChecked();
   await left.getByRole("combobox", { name: "Subject", exact: true }).selectOption("label");
@@ -133,7 +148,7 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
 
   await page.getByRole("button", { name: "Coverage", exact: true }).click();
   await expect(page.getByLabel("Column header").first()).toHaveValue("P/R");
-  await expect(page.getByLabel("Graphic header", { exact: true })).toHaveCount(0);
+  await expect(headerPreset).toHaveCount(0);
 });
 
 test("Coverages 2.0 keeps the preview pinned and updates automatic logos and legacy player labels", async ({ page }) => {
@@ -195,6 +210,11 @@ test("Coverages 2.0 keeps the preview pinned and updates automatic logos and leg
   const preview = page.getByRole("img", { name: "Coverage graphic preview" });
   for (const width of [1280, 800]) {
     await page.setViewportSize({ width, height: 820 });
+    const setup = page.getByRole("combobox", { name: "Graphic Header", exact: true }).locator("../..");
+    const setupBounds = await setup.boundingBox();
+    const previewBounds = await preview.boundingBox();
+    expect(Math.abs(setupBounds.x - previewBounds.x)).toBeLessThan(1);
+    expect(Math.abs(setupBounds.width - previewBounds.width)).toBeLessThan(1);
     await page.evaluate(() => window.scrollTo(0, 0));
     const start = await preview.evaluate((canvas) => canvas.getBoundingClientRect().top);
     await page.evaluate((y) => window.scrollTo(0, y), start);

@@ -14,6 +14,7 @@ import styles from "./Coverages2.module.css";
 const WASHINGTON = "1610612764";
 const CAPITAL_CITY = "1612709928";
 const HEADERS = ["P/R", "Off-Ball + DHO", "Post Up", "Coverages"];
+const CUSTOM_HEADER = "custom";
 const DRAFT_VERSION = 2;
 const STORAGE_PREFIX = "nba-dashboard:coverages-2";
 
@@ -132,14 +133,14 @@ function AssignmentEditor({ entry, ordinal, roster, rosterTeams, layout, onChang
     <fieldset className={styles.assignment}>
       <legend>{ordinal}</legend>
       <div className={styles.actions}>
-        <button type="button" disabled={!canMoveUp} onClick={() => onMove(-1)}>Move earlier</button>
-        <button type="button" disabled={!canMoveDown} onClick={() => onMove(1)}>Move later</button>
+        <button type="button" disabled={!canMoveUp} onClick={() => onMove(-1)}>{layout === "spotlight" ? "Move Left" : "Move Up"}</button>
+        <button type="button" disabled={!canMoveDown} onClick={() => onMove(1)}>{layout === "spotlight" ? "Move Right" : "Move Down"}</button>
         <button type="button" onClick={onRemove}>Remove</button>
       </div>
       <label>
         Subject
         <select value={entry.subject} onChange={(event) => onChange({ subject: event.target.value })}>
-          <option value="players">Player{layout === "spotlight" ? " or pair" : ""}</option>
+          <option value="players">Player(s)</option>
           <option value="label">Text label</option>
           <option value="blank">Blank</option>
         </select>
@@ -250,6 +251,7 @@ function Coverages2Editor({ storageKey }) {
   const editorRef = useRef(null);
   const [openedAt] = useState(Date.now);
   const { layout, league } = draft;
+  const headerPreset = draft.headerPreset ?? (HEADERS.includes(draft.header) ? draft.header : CUSTOM_HEADER);
   const useDefaultRoster = league === "nba" && !draft.roster;
   const scheduleQuery = useQuery({
     queryKey: ["coverage-2-wizards-fixtures"],
@@ -352,55 +354,63 @@ function Coverages2Editor({ storageKey }) {
 
   return (
     <div className={styles.editor} ref={editorRef}>
-      <div className={styles.setup}>
-        <label>
-          Header preset
-          <select value={HEADERS.includes(draft.header) ? draft.header : ""}
-            onChange={(event) => { if (event.target.value) patchDraft({ header: event.target.value }); }}>
-            <option value="" disabled>Custom</option>
-            {HEADERS.map((header) => <option key={header}>{header}</option>)}
-          </select>
-        </label>
-        <label>
-          Graphic header
-          <input value={draft.header} onChange={(event) => patchDraft({ header: event.target.value })} maxLength={60} />
-        </label>
-        <label>
-          Layout
-          <select value={layout} onChange={(event) => patchDraft({ layout: event.target.value })}>
-            <option value="spotlight">Spotlight</option>
-            <option value="review">Coverage Review</option>
-          </select>
-        </label>
-        <label>
-          League
-          <select value={league} onChange={(event) => {
-            const next = event.target.value;
-            const home = next === "nba" ? "" : CAPITAL_CITY;
-            patchDraft({ league: next, roster: home, logo: ROSTER_LOGO });
-          }}>
-            <option value="nba">NBA</option>
-            <option value="gleague">G League</option>
-          </select>
-        </label>
-        <label>
-          Player roster
-          <select value={awaitingDefaultRoster ? "" : rosterId} onChange={(event) => patchDraft({ roster: event.target.value })}>
-            {awaitingDefaultRoster && <option value="" disabled>Checking Wizards schedule…</option>}
-            {teams.map((team) => <option value={team.teamId} key={team.teamId}>{team.fullName}</option>)}
-          </select>
-        </label>
-        <label>
-          Slide logo
-          <select value={draft.logo} onChange={(event) => patchDraft({ logo: event.target.value })}>
-            <option value={ROSTER_LOGO}>Match player roster ({teams.find(({ teamId }) => teamId === rosterId)?.fullName || "selected team"})</option>
-            <option value="">No logo</option>
-            {teams.map((team) => <option value={team.teamId} key={team.teamId}>{team.fullName}</option>)}
-          </select>
-        </label>
-      </div>
-
       <div className={styles.workspace}>
+        <div className={styles.setup}>
+          <label>
+            Graphic Header
+            <select value={headerPreset} onChange={(event) => {
+              const next = event.target.value;
+              patchDraft({
+                headerPreset: next,
+                header: next === CUSTOM_HEADER ? draft.customHeader ?? "" : next,
+                customHeader: headerPreset === CUSTOM_HEADER ? draft.header : draft.customHeader,
+              });
+            }}>
+              {HEADERS.map((header) => <option key={header}>{header}</option>)}
+              <option value={CUSTOM_HEADER}>Custom</option>
+            </select>
+          </label>
+          <label>
+            Layout
+            <select value={layout} onChange={(event) => patchDraft({ layout: event.target.value })}>
+              <option value="spotlight">Spotlight</option>
+              <option value="review">Coverage Review</option>
+            </select>
+          </label>
+          <label>
+            League
+            <select value={league} onChange={(event) => {
+              const next = event.target.value;
+              const home = next === "nba" ? "" : CAPITAL_CITY;
+              patchDraft({ league: next, roster: home, logo: ROSTER_LOGO });
+            }}>
+              <option value="nba">NBA</option>
+              <option value="gleague">G League</option>
+            </select>
+          </label>
+          <label>
+            Player roster
+            <select value={awaitingDefaultRoster ? "" : rosterId} onChange={(event) => patchDraft({ roster: event.target.value })}>
+              {awaitingDefaultRoster && <option value="" disabled>Checking Wizards schedule…</option>}
+              {teams.map((team) => <option value={team.teamId} key={team.teamId}>{team.fullName}</option>)}
+            </select>
+          </label>
+          <label>
+            Slide logo
+            <select value={draft.logo} onChange={(event) => patchDraft({ logo: event.target.value })}>
+              <option value={ROSTER_LOGO}>Match player roster ({teams.find(({ teamId }) => teamId === rosterId)?.fullName || "selected team"})</option>
+              <option value="">No logo</option>
+              {teams.map((team) => <option value={team.teamId} key={team.teamId}>{team.fullName}</option>)}
+            </select>
+          </label>
+          {headerPreset === CUSTOM_HEADER && (
+            <label className={styles.customHeader}>
+              Custom header
+              <input value={draft.header} onChange={(event) => patchDraft({ header: event.target.value })} maxLength={60} />
+            </label>
+          )}
+        </div>
+
         <div className={styles.controls}>
           {!roster.length && <p role="status">{rosterQuery.isPending ? "Loading roster…" : "Roster unavailable for this team."}</p>}
           {draft[layout].map((column, columnIndex) => (
