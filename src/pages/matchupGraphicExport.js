@@ -34,6 +34,25 @@ export const EXPORT_FONT_FAMILIES = {
   header: "\"DIN\"",
   body: "\"DINalt\", sans-serif",
 };
+export function drawLateRedBadge(context, x, y, diameter) {
+  context.save();
+  context.beginPath();
+  context.arc(x, y, diameter / 2 - 1, 0, 2 * Math.PI);
+  context.fillStyle = "#ff0808";
+  context.fill();
+  context.strokeStyle = WHITE;
+  context.lineWidth = 2;
+  context.stroke();
+
+  context.font = `700 ${diameter * 0.24}px ${EXPORT_FONT_FAMILIES.header}`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = WHITE;
+  context.fillText("LATE", x, y - diameter * 0.14, diameter * 0.72);
+  context.fillText("RED", x, y + diameter * 0.14, diameter * 0.72);
+  context.restore();
+}
+
 export const TEAM_LOGO_EXPORT_BOX = Object.freeze({
   x: 83,
   y: 53,

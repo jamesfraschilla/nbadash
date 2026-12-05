@@ -3,7 +3,7 @@ import { teamLogoUrl } from "../api.js";
 import { COVERAGE_ICON_OPTIONS } from "./coverageGraphicExport.js";
 import {
   buildPlayerHeadshotCandidates, drawBackdrop, drawContain, drawContainBottom,
-  drawLogo, ensureMatchupExportFonts, EXPORT_FONT_FAMILIES, EXPORT_HEIGHT, EXPORT_WIDTH, getPlayerExportLabel,
+  drawLateRedBadge, drawLogo, ensureMatchupExportFonts, EXPORT_FONT_FAMILIES, EXPORT_HEIGHT, EXPORT_WIDTH, getPlayerExportLabel,
   loadExportBackgroundImage, loadFirstImage, makeCanvas,
 } from "./matchupGraphicExport.js";
 
@@ -38,6 +38,10 @@ function drawBadge(context, key, image, x, y, diameter) {
     drawContain(context, image, x - diameter / 2, y - diameter / 2, diameter, diameter);
     return;
   }
+  if (key === "late-red") {
+    drawLateRedBadge(context, x, y, diameter);
+    return;
+  }
   const radius = diameter / 2;
   const triangle = key === "big-blitz";
   context.beginPath();
@@ -49,18 +53,18 @@ function drawBadge(context, key, image, x, y, diameter) {
   } else {
     context.arc(x, y, radius - 1, 0, 2 * Math.PI);
   }
-  context.fillStyle = triangle ? "#ffbf00" : key === "late-red" ? "#ff0808" : "#20242b";
+  context.fillStyle = triangle ? "#ffbf00" : "#20242b";
   context.fill();
   context.strokeStyle = "#fff";
   context.lineWidth = 2;
   context.stroke();
 
-  const words = triangle ? ["BIG", "BLITZ"] : key === "late-red" ? ["LATE", "RED"] : [
+  const words = triangle ? ["BIG", "BLITZ"] : [
     COVERAGE_BADGES.find((badge) => badge.key === key)?.label.toUpperCase() || "",
   ];
   words.forEach((word, index) => {
     const offset = triangle ? diameter * (0.01 + 0.27 * index) : diameter * (index - (words.length - 1) / 2) * 0.28;
-    label(context, word, x, y + offset, diameter * 0.72, diameter * (key === "late-red" ? 0.24 : 0.27),
+    label(context, word, x, y + offset, diameter * 0.72, diameter * 0.27,
       triangle ? "#101010" : "#fff", EXPORT_FONT_FAMILIES.header);
   });
 }

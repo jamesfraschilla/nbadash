@@ -29,6 +29,7 @@ export const PERSONNEL_TAG_OPTIONS = Object.freeze([
   Object.freeze({ key: "drives_right", label: "Drives Right" }),
   Object.freeze({ key: "drives_left", label: "Drives Left" }),
   Object.freeze({ key: "lefty", label: "Lefty" }),
+  Object.freeze({ key: "late_red", label: "Late Red" }),
   Object.freeze({ key: "hide_three_point_bar", label: "Hide 3P color bar" }),
 ]);
 
@@ -133,6 +134,7 @@ const TAG_KEY_ALIASES = new Map([
   ["cold", "cold"],
   ["ice", "cold"],
   ["lefty", "lefty"],
+  ["latered", "late_red"],
   ["drivesright", "drives_right"],
   ["driveright", "drives_right"],
   ["drivesleft", "drives_left"],

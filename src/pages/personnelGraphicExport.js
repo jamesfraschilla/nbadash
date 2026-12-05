@@ -27,6 +27,7 @@ import {
   drawCenteredText,
   drawContain,
   drawContainBottom,
+  drawLateRedBadge,
   drawLogo,
   drawNbaCupBorder,
   loadNbaCupTrophy,
@@ -189,13 +190,17 @@ function drawThreePointBar(context, stats, colorKey) {
 }
 
 function drawTags(context, tags, tagImages) {
-  const selectedTags = (Array.isArray(tags) ? tags : []).filter((tag) => tagImages[tag]);
+  const selectedTags = (Array.isArray(tags) ? tags : []).filter((tag) => tag === "late_red" || tagImages[tag]);
   if (!selectedTags.length) return;
-  const boxHeight = PERSONNEL_LAYOUT.tags.height;
+  const { y, height: boxHeight } = PERSONNEL_LAYOUT.tags;
+  const lateRedSize = 106;
+  const centerY = y + (selectedTags.includes("late_red") ? lateRedSize : boxHeight) / 2;
+  const tagTop = centerY - boxHeight / 2;
   const gap = 18;
   const tagWidths = selectedTags.map((tag) => {
-    const image = tagImages[tag];
+    if (tag === "late_red") return lateRedSize;
     if (!tag.startsWith("drives_")) return 78;
+    const image = tagImages[tag];
     const sourceWidth = image.width || image.naturalWidth || 1;
     const sourceHeight = image.height || image.naturalHeight || 1;
     return Math.round((sourceWidth / (sourceHeight * 0.76)) * boxHeight);
@@ -206,7 +211,9 @@ function drawTags(context, tags, tagImages) {
   selectedTags.forEach((tag, index) => {
     const image = tagImages[tag];
     const tagWidth = tagWidths[index];
-    if (tag.startsWith("drives_")) {
+    if (tag === "late_red") {
+      drawLateRedBadge(context, nextX + tagWidth / 2, centerY, lateRedSize);
+    } else if (tag.startsWith("drives_")) {
       const sourceWidth = image.width || image.naturalWidth;
       const sourceHeight = image.height || image.naturalHeight;
       const cropY = sourceHeight * 0.12;
@@ -217,12 +224,12 @@ function drawTags(context, tags, tagImages) {
         sourceWidth,
         sourceHeight * 0.76,
         nextX,
-        PERSONNEL_LAYOUT.tags.y,
+        tagTop,
         tagWidth,
         boxHeight
       );
     } else {
-      drawContain(context, image, nextX, PERSONNEL_LAYOUT.tags.y, tagWidth, boxHeight);
+      drawContain(context, image, nextX, tagTop, tagWidth, boxHeight);
     }
     nextX += tagWidth + gap;
   });

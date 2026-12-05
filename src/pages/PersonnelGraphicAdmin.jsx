@@ -48,6 +48,7 @@ import {
   saveToolRecordRemote,
   TOOL_RECORD_TYPES,
 } from "../toolVault.js";
+import { drawLateRedBadge, ensureMatchupExportFonts } from "./matchupGraphicExport.js";
 import { exportPersonnelGraphics } from "./personnelGraphicExport.js";
 import { createSerialTaskQueue } from "../serialTaskQueue.js";
 import styles from "./PersonnelGraphicAdmin.module.css";
@@ -65,6 +66,23 @@ const PERSONNEL_STAT_OPTIONS_BY_KEY = Object.freeze(Object.fromEntries(
 ));
 
 const STAT_COLUMN_DRAG_THRESHOLD_PX = 6;
+
+function LateRedTagPreview() {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const draw = () => {
+      const context = canvasRef.current?.getContext("2d");
+      if (!context) return;
+      context.clearRect(0, 0, 96, 96);
+      drawLateRedBadge(context, 48, 48, 94);
+    };
+    draw();
+    ensureMatchupExportFonts().then(draw, () => {});
+  }, []);
+
+  return <canvas ref={canvasRef} className={styles.tagPreview} width="96" height="96" aria-hidden="true" />;
+}
 
 function StatColumnHeader({
   option,
@@ -1284,6 +1302,7 @@ export default function PersonnelGraphicAdmin({ rosterSources, rosterMetadata })
                     checked={activeDialogRow?.tags.includes(option.key) || false}
                     onChange={() => handleToggleTag(dialog.rowIndex, option.key)}
                   />
+                  {option.key === "late_red" && <LateRedTagPreview />}
                   {TAG_IMAGE_URLS[option.key] ? <img className={styles.tagPreview} src={TAG_IMAGE_URLS[option.key]} alt="" /> : null}
                   <span>{option.label}</span>
                 </label>

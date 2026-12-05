@@ -120,6 +120,12 @@ test("personnel stat columns default, bulk-toggle, and drag in export order", as
   await page.getByRole("button", { name: "Tags (1)", exact: true }).click();
   await expect(tagsDialog.getByLabel("Hide 3P color bar", { exact: true })).toBeChecked();
   await tagsDialog.getByLabel("Hide 3P color bar", { exact: true }).uncheck();
+  const lateRed = tagsDialog.getByLabel("Late Red", { exact: true });
+  await lateRed.check();
+  await expect(lateRed.locator("..").locator("canvas")).toBeVisible();
+  await tagsDialog.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Tags (1)", exact: true }).click();
+  await expect(lateRed).toBeChecked();
   await tagsDialog.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: /^3P color:/ }).first().click();
   const colorDialog = page.getByRole("dialog");
@@ -194,6 +200,26 @@ test("fire personnel tag forces the exported 3P bar to bright green", async ({ p
     b: 0,
     a: 255,
   });
+});
+
+test("Late Red renders as a compact, centered Personnel export tag", async ({ page }) => {
+  const pixels = await page.evaluate(async () => {
+    const { renderPersonnelGraphic } = await import("/nbadash/src/pages/personnelGraphicExport.js");
+    const canvas = await renderPersonnelGraphic({
+      player: { fullName: "Test Player", headshotHidden: true },
+      stats: { threePointAttempts: 4, fieldGoalAttempts: 10 },
+      selectedStats: ["ppg", "threePointPercentage", "rpg", "apg"],
+      threePointColor: "dark_green",
+      tags: ["late_red"],
+      tagImages: {},
+    });
+    const context = canvas.getContext("2d");
+    return [[920, 959], [1000, 959], [900, 959], [600, 850]].map(([x, y]) =>
+      [...context.getImageData(x, y, 1, 1).data]);
+  });
+  expect(pixels.slice(0, 2)).toEqual([[255, 8, 8, 255], [255, 8, 8, 255]]);
+  expect(pixels[2]).not.toEqual(pixels[0]);
+  expect(pixels[3]).toEqual([0, 140, 0, 255]);
 });
 
 test("hide 3P bar removes its label and fill even with Fire while retaining stats and tags", async ({ page }) => {
