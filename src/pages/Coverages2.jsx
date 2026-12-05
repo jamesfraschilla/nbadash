@@ -1,0 +1,331 @@
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { fetchCurrentGLeagueRosters, fetchCurrentNbaRosters } from "../api.js";
+import { useAuth } from "../auth/useAuth.js";
+import { GLEAGUE_TEAMS, NBA_TEAMS, getNbaTeamRoster } from "../data/nbaTeams.js";
+import { readLocalStorage, writeLocalStorage } from "../storage.js";
+import { downloadCanvas } from "./matchupGraphicExport.js";
+import { COVERAGE_BADGES, getVisibleCoverageColumns, renderCoverages2 } from "./coverages2Export.js";
+import styles from "./Coverages2.module.css";
+
+const WASHINGTON = "1610612764";
+const CAPITAL_CITY = "1612709928";
+const HEADERS = ["P/R", "Off-Ball + DHO", "Post Up", "Coverages"];
+const DRAFT_VERSION = 1;
+const STORAGE_PREFIX = "nba-dashboard:coverages-2";
+
+function newAssignment(layout) {
+  return {
+    id: crypto.randomUUID(),
+    subject: "players",
+    players: [],
+    label: "",
+    badges: [{ key: "", situation: "" }],
+    progression: false,
+    showNames: layout === "spotlight",
+  };
+}
+
+function readDraft(storageKey) {
+  try {
+    const stored = JSON.parse(readLocalStorage(storageKey) || "null");
+    if (stored?.version === DRAFT_VERSION) return stored;
+  } catch {
+    // A corrupt local draft should not block opening the editor.
+  }
+  return {
+    version: DRAFT_VERSION,
+    header: HEADERS[0],
+    league: "nba",
+    roster: WASHINGTON,
+    logo: WASHINGTON,
+    layout: "spotlight",
+    spotlight: [[newAssignment("spotlight")]],
+    review: [[newAssignment("review")], []],
+  };
+}
+
+function AssignmentEditor({ entry, ordinal, roster, layout, onChange, onRemove, onMove, canMoveUp, canMoveDown }) {
+  const secondBadge = entry.badges.length === 2;
+  const selectedIds = new Set(entry.players.map(({ personId }) => String(personId)));
+  const playerLimit = layout === "spotlight" ? 2 : 1;
+
+  function addPlayer(personId) {
+    const player = roster.find((item) => String(item.personId) === personId);
+    if (player && !selectedIds.has(personId) && entry.players.length < playerLimit) {
+      onChange({ players: [...entry.players, {
+        personId: String(player.personId),
+        fullName: player.fullName,
+        displayName: "",
+        teamId: String(player.teamId),
+      }] });
+    }
+  }
+
+  function updateBadge(index, patch) {
+    onChange({ badges: entry.badges.map((badge, i) => i === index ? { ...badge, ...patch } : badge) });
+  }
+
+  return (
+    <fieldset className={styles.assignment}>
+      <legend>{ordinal}</legend>
+      <div className={styles.actions}>
+        <button type="button" disabled={!canMoveUp} onClick={() => onMove(-1)}>Move earlier</button>
+        <button type="button" disabled={!canMoveDown} onClick={() => onMove(1)}>Move later</button>
+        <button type="button" onClick={onRemove}>Remove</button>
+      </div>
+      <label>
+        Subject
+        <select value={entry.subject} onChange={(event) => onChange({ subject: event.target.value })}>
+          <option value="players">Player{layout === "spotlight" ? " or pair" : ""}</option>
+          <option value="label">Text label</option>
+        </select>
+      </label>
+      {entry.subject === "players" ? (
+        <>
+          {entry.players.map((player) => (
+            <div className={styles.player} key={player.personId}>
+              <label>
+                Display name
+                <input value={player.displayName} placeholder={player.fullName} maxLength={42}
+                  onChange={(event) => onChange({ players: entry.players.map((item) => item === player
+                    ? { ...item, displayName: event.target.value } : item) })} />
+              </label>
+              <button type="button" aria-label={`Remove ${player.fullName}`}
+                onClick={() => onChange({ players: entry.players.filter((item) => item !== player) })}>Remove</button>
+            </div>
+          ))}
+          {entry.players.length < playerLimit && (
+            <label>
+              {entry.players.length ? "Add second player" : "Add player"}
+              <select value="" onChange={(event) => addPlayer(event.target.value)}>
+                <option value="">Choose from roster</option>
+                {roster.filter((player) => !selectedIds.has(String(player.personId))).map((player) => (
+                  <option key={player.personId} value={player.personId}>{player.fullName}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {entry.players.length > 0 && (
+            <label className={styles.checkbox}>
+              <input type="checkbox" checked={entry.showNames} onChange={(event) => onChange({ showNames: event.target.checked })} />
+              Show player names
+            </label>
+          )}
+        </>
+      ) : (
+        <label>
+          Assignment label
+          <input value={entry.label} maxLength={42} placeholder="2–4"
+            onChange={(event) => onChange({ label: event.target.value })} />
+        </label>
+      )}
+      {entry.badges.map((badge, index) => (
+        <div className={styles.coverageFields} key={index}>
+          <label>
+            {index ? "Second coverage" : "Coverage"}
+            <select value={badge.key} onChange={(event) => updateBadge(index, { key: event.target.value })}>
+              <option value="">Choose coverage</option>
+              {COVERAGE_BADGES.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+          <label>
+            Situation (optional)
+            <input value={badge.situation} maxLength={30} placeholder={index ? "DHO" : "Off-Ball"}
+              onChange={(event) => updateBadge(index, { situation: event.target.value })} />
+          </label>
+        </div>
+      ))}
+      {secondBadge ? (
+        <div className={styles.actions}>
+          <label className={styles.checkbox}>
+            <input type="checkbox" checked={entry.progression} onChange={(event) => onChange({ progression: event.target.checked })} />
+            Connect with arrow
+          </label>
+          <button type="button" onClick={() => onChange({ badges: entry.badges.slice(0, 1), progression: false })}>Remove second coverage</button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => onChange({ badges: [...entry.badges, { key: "", situation: "" }] })}>Add second coverage</button>
+      )}
+    </fieldset>
+  );
+}
+
+function Coverages2Editor({ storageKey }) {
+  const [draft, setDraft] = useState(() => readDraft(storageKey));
+  const [preview, setPreview] = useState(null);
+  const [message, setMessage] = useState("");
+  const canvasRef = useRef(null);
+  const { layout, league, roster: rosterId } = draft;
+  const teams = league === "nba" ? NBA_TEAMS : GLEAGUE_TEAMS;
+  const rosterQuery = useQuery({
+    queryKey: ["coverage-2-roster", league, league === "nba" ? rosterId : "all"],
+    queryFn: ({ signal }) => league === "nba"
+      ? fetchCurrentNbaRosters({ teamIds: [rosterId], signal })
+      : fetchCurrentGLeagueRosters({ signal }),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+  const remoteRoster = rosterQuery.data?.teams?.[rosterId]?.players;
+  const roster = remoteRoster?.length
+    ? remoteRoster.filter((player) => player.personId && player.fullName).map((player) => ({
+      ...player, teamId: player.teamId || rosterId,
+    }))
+    : league === "nba" ? getNbaTeamRoster(rosterId) : [];
+
+  useEffect(() => {
+    let active = true;
+    renderCoverages2(draft).then((result) => {
+      if (!active || !canvasRef.current) return;
+      const canvas = canvasRef.current;
+      canvas.getContext("2d").drawImage(result.canvas, 0, 0);
+      setPreview({ draft, missingPortraits: result.missingPortraits, missingLogo: result.missingLogo });
+    }).catch(() => {
+      if (active) setPreview({ draft, error: true });
+    });
+    return () => { active = false; };
+  }, [draft]);
+
+  function patchDraft(patch) {
+    setMessage("");
+    setDraft((current) => ({ ...current, ...patch }));
+  }
+
+  function editColumns(update) {
+    setMessage("");
+    setDraft((current) => ({ ...current, [layout]: update(current[layout]) }));
+  }
+
+  function editEntry(columnIndex, entryIndex, update) {
+    editColumns((columns) => columns.map((column, i) => i === columnIndex ? update(column, entryIndex) : column));
+  }
+
+  function moveEntry(columnIndex, entryIndex, offset) {
+    const move = (list, index) => {
+      const next = [...list];
+      [next[index], next[index + offset]] = [next[index + offset], next[index]];
+      return next;
+    };
+    if (layout === "spotlight") editColumns((columns) => move(columns, columnIndex));
+    else editEntry(columnIndex, entryIndex, move);
+  }
+
+  function removeEntry(columnIndex, entryIndex) {
+    if (layout === "spotlight") {
+      editColumns((columns) => columns.length === 1 ? [[newAssignment(layout)]] : columns.filter((_, index) => index !== columnIndex));
+    } else {
+      editEntry(columnIndex, entryIndex, (column, index) => column.filter((_, i) => i !== index));
+    }
+  }
+
+  const hasContent = getVisibleCoverageColumns(draft).length > 0;
+  const previewReady = preview?.draft === draft && !preview.error;
+
+  function exportGraphic() {
+    try {
+      const fileName = draft.header.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      downloadCanvas(canvasRef.current, `${fileName || "coverages"}-2.png`);
+    } catch {
+      setMessage("The PNG could not be exported. Try replacing the missing artwork.");
+    }
+  }
+
+  return (
+    <div className={styles.editor}>
+      <div className={styles.setup}>
+        <label>
+          Header preset
+          <select value={HEADERS.includes(draft.header) ? draft.header : ""}
+            onChange={(event) => { if (event.target.value) patchDraft({ header: event.target.value }); }}>
+            <option value="" disabled>Custom</option>
+            {HEADERS.map((header) => <option key={header}>{header}</option>)}
+          </select>
+        </label>
+        <label>
+          Graphic header
+          <input value={draft.header} onChange={(event) => patchDraft({ header: event.target.value })} maxLength={60} />
+        </label>
+        <label>
+          Layout
+          <select value={layout} onChange={(event) => patchDraft({ layout: event.target.value })}>
+            <option value="spotlight">Spotlight</option>
+            <option value="review">Coverage Review</option>
+          </select>
+        </label>
+        <label>
+          League
+          <select value={league} onChange={(event) => {
+            const next = event.target.value;
+            const home = next === "nba" ? WASHINGTON : CAPITAL_CITY;
+            patchDraft({ league: next, roster: home, logo: home });
+          }}>
+            <option value="nba">NBA</option>
+            <option value="gleague">G League</option>
+          </select>
+        </label>
+        <label>
+          Player roster
+          <select value={rosterId} onChange={(event) => patchDraft({ roster: event.target.value })}>
+            {teams.map((team) => <option value={team.teamId} key={team.teamId}>{team.fullName}</option>)}
+          </select>
+        </label>
+        <label>
+          Slide logo
+          <select value={draft.logo} onChange={(event) => patchDraft({ logo: event.target.value })}>
+            <option value="">No logo</option>
+            {teams.map((team) => <option value={team.teamId} key={team.teamId}>{team.fullName}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <div className={styles.workspace}>
+        <div className={styles.controls}>
+          {!roster.length && <p role="status">{rosterQuery.isPending ? "Loading roster…" : "Roster unavailable for this team."}</p>}
+          {draft[layout].map((column, columnIndex) => (
+            <section key={layout === "spotlight" ? column[0].id : columnIndex} className={styles.column}>
+              {layout === "review" && <h3>{columnIndex ? "Right column" : "Left column"}</h3>}
+              {column.map((entry, entryIndex) => (
+                <AssignmentEditor key={entry.id} entry={entry} roster={roster} layout={layout}
+                  ordinal={layout === "spotlight" ? `Column ${columnIndex + 1}` : `Assignment ${entryIndex + 1}`}
+                  onChange={(patch) => editEntry(columnIndex, entryIndex, (list, index) => list.map((item, i) => i === index ? { ...item, ...patch } : item))}
+                  onMove={(offset) => moveEntry(columnIndex, entryIndex, offset)}
+                  onRemove={() => removeEntry(columnIndex, entryIndex)}
+                  canMoveUp={layout === "spotlight" ? columnIndex > 0 : entryIndex > 0}
+                  canMoveDown={layout === "spotlight" ? columnIndex + 1 < draft.spotlight.length : entryIndex + 1 < column.length} />
+              ))}
+              {layout === "review" && column.length < 4 && (
+                <button type="button" onClick={() => editColumns((columns) => columns.map((items, index) => (
+                  index === columnIndex ? [...items, newAssignment(layout)] : items
+                )))}>Add assignment</button>
+              )}
+            </section>
+          ))}
+          {layout === "spotlight" && draft.spotlight.length < 3 && (
+            <button type="button" onClick={() => editColumns((columns) => [...columns, [newAssignment(layout)]])}>Add column</button>
+          )}
+        </div>
+        <aside className={styles.preview}>
+          <canvas ref={canvasRef} width={1920} height={1080} role="img" aria-label="Coverage graphic preview" />
+          <div className={styles.actions}>
+            <button type="button" onClick={() => {
+              setMessage(writeLocalStorage(storageKey, JSON.stringify(draft)) ? "Draft saved in this browser." : "Draft could not be saved.");
+            }}>Save draft</button>
+            <button type="button" className={styles.primary} disabled={!hasContent || !previewReady} onClick={exportGraphic}>Export PNG</button>
+          </div>
+          <div className={styles.status} role="status">
+            {message || (preview?.draft !== draft ? "Updating preview…" : preview.error ? "Preview could not be rendered." :
+              !hasContent ? "Choose a player or enter a label, then select a coverage." :
+                preview.missingPortraits.length ? `Portrait unavailable for ${preview.missingPortraits.join(", ")}. Names will be shown instead.` :
+                  preview.missingLogo ? "The selected logo could not load." : "")}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export default function Coverages2() {
+  const { user } = useAuth();
+  const storageKey = `${STORAGE_PREFIX}:${user?.id || "guest"}`;
+  return <Coverages2Editor key={storageKey} storageKey={storageKey} />;
+}

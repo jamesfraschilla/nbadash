@@ -74,6 +74,7 @@ const PlaycallTracking = lazy(() => import("./PlaycallTracking.jsx"));
 
 const DepthChartGraphicAdmin = lazy(() => import("./DepthChartGraphicAdmin.jsx"));
 const CoverageGraphicAdmin = lazy(() => import("./CoverageGraphicAdmin.jsx"));
+const Coverages2 = lazy(() => import("./Coverages2.jsx"));
 const RefereeGraphicAdmin = lazy(() => import("./RefereeGraphicAdmin.jsx"));
 const TableGraphicAdmin = lazy(() => import("./TableGraphicAdmin.jsx"));
 const AnalyticsReport = lazy(() => import("./AnalyticsReport.jsx"));
@@ -1859,6 +1860,10 @@ export default function Tools({ section = "tools" }) {
       ) : activeTab === TOOL_TABS.GRAPHICS && activeGraphic === TOOL_TABS.COVERAGE ? (
         <section className={styles.workspace}>
           <CoverageGraphicAdmin />
+        </section>
+      ) : activeTab === TOOL_TABS.GRAPHICS && activeGraphic === TOOL_TABS.COVERAGES_2 ? (
+        <section className={styles.workspace}>
+          <Coverages2 />
         </section>
       ) : activeTab === TOOL_TABS.GRAPHICS && activeGraphic === TOOL_TABS.REFEREES ? (
         <section className={styles.workspace}>
