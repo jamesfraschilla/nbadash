@@ -48,6 +48,16 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
     }
     return false;
   })).toBe(true);
+  const arrowWidth = await canvas.evaluate((element) => {
+    const pixels = element.getContext("2d").getImageData(470, 835, 84, 1).data;
+    let white = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 245 && pixels[i + 1] > 245 && pixels[i + 2] > 245) white += 1;
+    }
+    return white;
+  });
+  expect(arrowWidth).toBeGreaterThan(34);
+  expect(arrowWidth).toBeLessThanOrEqual(46);
   await page.screenshot({ path: testInfo.outputPath("coverages-2-spotlight.png"), fullPage: true });
 
   await page.getByRole("combobox", { name: "Layout", exact: true }).selectOption("review");

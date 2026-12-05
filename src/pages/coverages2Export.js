@@ -90,7 +90,10 @@ function drawCoverages(context, entry, badgeImages, x, y, width, maxDiameter) {
     if (badge.situation.trim()) label(context, badge.situation.trim().toUpperCase(), badgeX, y - diameter / 2 - 26, step || width, 36);
     drawBadge(context, badge.key, badgeImages[badge.key], badgeX, y, diameter);
   }
-  if (entry.progression && badges.length === 2) drawArrow(context, x, y, Math.min(80, step - diameter - 8));
+  if (entry.progression && badges.length === 2) {
+    const gap = step - diameter;
+    drawArrow(context, x, y, Math.min(46, gap * 0.55));
+  }
 }
 
 const playerKey = (player) => `${player.personId}:${player.teamId}`;
