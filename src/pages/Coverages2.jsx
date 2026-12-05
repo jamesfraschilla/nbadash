@@ -84,11 +84,25 @@ function fillSavedPlayerDetails(player, rosterTeams) {
   } : player;
 }
 
+function AssignmentField({ label, missing, children }) {
+  return (
+    <label className={styles.assignmentField}>
+      <span>{label}</span>
+      {missing && <span className={styles.requiredMark} aria-hidden="true">*</span>}
+      {children}
+    </label>
+  );
+}
+
 function AssignmentEditor({ entry, ordinal, roster, rosterTeams, layout, onChange, onRemove, onMove, canMoveUp, canMoveDown }) {
   const [editingPlayerId, setEditingPlayerId] = useState(null);
+  const [showSecondPlayerPicker, setShowSecondPlayerPicker] = useState(false);
   const secondBadge = entry.badges.length === 2;
   const selectedIds = new Set(entry.players.map(({ personId }) => String(personId)));
   const playerLimit = layout === "spotlight" ? 2 : 1;
+  const needsFirstPlayer = entry.players.length === 0;
+  const canAddSecondPlayer = layout === "spotlight" && entry.players.length === 1;
+  const coverageRequired = entry.subject !== "blank";
 
   function selectPlayer(personId, replacedPlayer = null) {
     const player = roster.find((item) => String(item.personId) === personId);
@@ -102,6 +116,7 @@ function AssignmentEditor({ entry, ordinal, roster, rosterTeams, layout, onChang
       teamId: String(player.teamId),
     };
     if (replacedPlayer?.personId === editingPlayerId) setEditingPlayerId(null);
+    if (!replacedPlayer) setShowSecondPlayerPicker(false);
     onChange({
       players: replacedPlayer
         ? entry.players.map((item) => item === replacedPlayer ? selection : item)
@@ -152,6 +167,7 @@ function AssignmentEditor({ entry, ordinal, roster, rosterTeams, layout, onChang
               <button type="button" aria-label={`Remove ${player.fullName}`}
                 onClick={() => {
                   if (editingPlayerId === player.personId) setEditingPlayerId(null);
+                  setShowSecondPlayerPicker(false);
                   onChange({ players: entry.players.filter((item) => item !== player) });
                 }}>Remove</button>
               {editingPlayerId === player.personId && (
@@ -164,16 +180,21 @@ function AssignmentEditor({ entry, ordinal, roster, rosterTeams, layout, onChang
               )}
             </div>
           ))}
-          {entry.players.length < playerLimit && (
-            <label>
-              {entry.players.length ? "Add second player" : "Add player"}
-              <select value="" onChange={(event) => selectPlayer(event.target.value)}>
+          {canAddSecondPlayer && (
+            <button type="button" aria-expanded={showSecondPlayerPicker}
+              onClick={() => setShowSecondPlayerPicker((visible) => !visible)}>
+              Add second player (same column)
+            </button>
+          )}
+          {(needsFirstPlayer || (canAddSecondPlayer && showSecondPlayerPicker)) && (
+            <AssignmentField label={needsFirstPlayer ? "Add player" : "Second player"} missing={needsFirstPlayer}>
+              <select value="" required={needsFirstPlayer} onChange={(event) => selectPlayer(event.target.value)}>
                 <option value="">Choose from roster</option>
                 {roster.filter((player) => !selectedIds.has(String(player.personId))).map((player) => (
                   <option key={player.personId} value={player.personId}>{player.fullName}</option>
                 ))}
               </select>
-            </label>
+            </AssignmentField>
           )}
           {entry.players.length > 0 && (
             <label className={styles.checkbox}>
@@ -183,22 +204,21 @@ function AssignmentEditor({ entry, ordinal, roster, rosterTeams, layout, onChang
           )}
         </>
       ) : entry.subject === "label" ? (
-        <label>
-          Assignment label
-          <input value={entry.label} maxLength={42} placeholder="2–4"
+        <AssignmentField label="Assignment label" missing={!entry.label.trim()}>
+          <input value={entry.label} required maxLength={42} placeholder="2–4"
             onChange={(event) => onChange({ label: event.target.value })} />
-        </label>
+        </AssignmentField>
       ) : null}
       {entry.badges.map((badge, index) => (
         <div className={styles.coverageFields} key={index}>
-          <label>
-            {index ? "Second coverage" : "Coverage"}
-            <select value={badge.key} onChange={(event) => updateBadge(index, { key: event.target.value })}>
+          <AssignmentField label={index ? "Second coverage" : "Coverage"} missing={coverageRequired && index === 0 && !badge.key}>
+            <select value={badge.key} required={coverageRequired && index === 0}
+              onChange={(event) => updateBadge(index, { key: event.target.value })}>
               <option value="">Choose coverage</option>
               <option value={BLANK_COVERAGE}>Blank</option>
               {COVERAGE_BADGES.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
             </select>
-          </label>
+          </AssignmentField>
           <label>
             Text Above (Optional)
             <input value={badge.situation} disabled={badge.key === BLANK_COVERAGE} maxLength={30} placeholder={index ? "DHO" : "Off-Ball"}
@@ -416,7 +436,7 @@ function Coverages2Editor({ storageKey }) {
           </div>
           <div className={styles.status} role="status">
             {message || (!previewCurrent ? "Updating preview…" : preview.error ? "Preview could not be rendered." :
-              !hasContent ? "Choose a player or enter a label, then select a coverage." :
+              !hasContent ? "Choose a player or enter a label, then select a coverage or Blank." :
                 preview.missingPortraits.length ? `Portrait unavailable for ${preview.missingPortraits.join(", ")}. Names will be shown instead.` :
                   preview.missingLogo ? "The selected logo could not load." : "")}
           </div>

@@ -27,7 +27,8 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
   await expect(playerPicker.locator("option").nth(2)).toBeAttached();
   const personIds = await playerPicker.locator("option").evaluateAll((options) => options.slice(1, 3).map(({ value }) => value));
   await playerPicker.selectOption(personIds[0]);
-  await first.getByRole("combobox", { name: "Add second player", exact: true }).selectOption(personIds[1]);
+  await first.getByRole("button", { name: "Add second player (same column)", exact: true }).click();
+  await first.getByRole("combobox", { name: "Second player", exact: true }).selectOption(personIds[1]);
   await first.getByRole("combobox", { name: "Coverage", exact: true }).selectOption("vol-1");
   await first.getByRole("button", { name: "Add second coverage" }).click();
   await first.getByRole("combobox", { name: "Second coverage", exact: true }).selectOption("late-red");
@@ -217,7 +218,8 @@ test("Coverages 2.0 replaces selected players and exports intentional blanks in 
   const [first, partner, replacement] = await addPlayer.locator("option").evaluateAll((options) =>
     options.slice(1, 4).map((option) => ({ name: option.textContent, id: option.value })));
   await addPlayer.selectOption(first.id);
-  await choice(1, "Add second player").selectOption(partner.id);
+  await column(1).getByRole("button", { name: "Add second player (same column)", exact: true }).click();
+  await choice(1, "Second player").selectOption(partner.id);
 
   const playerSelect = choice(1, "Player");
   await expect(playerSelect).toHaveValue(first.id);
@@ -293,4 +295,49 @@ test("Coverages 2.0 starts with the next Wizards opponent and keeps saved roster
   await page.reload();
   await expect(roster).toHaveValue("1610612764");
   await expect(logo.locator("option:checked")).toHaveText("Match player roster (Washington Wizards)");
+});
+
+test("Coverages 2.0 marks only missing required assignment fields", async ({ page }) => {
+  await page.route("**/functions/v1/**", (route) => route.fulfill({ status: 503, json: {} }));
+  await page.route("**/headshots/**", (route) => route.fulfill({ status: 404 }));
+  await page.goto("#/graphics?graphic=coverages-2");
+  const column = page.getByRole("group", { name: "Column 1", exact: true });
+  const subject = column.getByRole("combobox", { name: "Subject", exact: true });
+  const coverage = column.getByRole("combobox", { name: "Coverage", exact: true });
+  const player = column.getByRole("combobox", { name: "Add player", exact: true });
+  const mark = (field) => field.locator("..").getByText("*", { exact: true });
+  const exportButton = page.getByRole("button", { name: "Export PNG" });
+
+  await expect(mark(player)).toBeVisible();
+  await expect(mark(coverage)).toBeVisible();
+  const markBox = await mark(coverage).boundingBox();
+  const coverageBox = await coverage.boundingBox();
+  expect(markBox.x + markBox.width).toBeLessThanOrEqual(coverageBox.x);
+  expect(markBox.y).toBeGreaterThan(coverageBox.y);
+
+  await expect(player.locator("option").nth(1)).toBeAttached();
+  await player.selectOption({ index: 1 });
+  const addSecondPlayer = column.getByRole("button", { name: "Add second player (same column)", exact: true });
+  const secondPlayer = column.getByRole("combobox", { name: "Second player", exact: true });
+  await expect(addSecondPlayer).toHaveAttribute("aria-expanded", "false");
+  await expect(secondPlayer).toHaveCount(0);
+  await addSecondPlayer.click();
+  await expect(addSecondPlayer).toHaveAttribute("aria-expanded", "true");
+  await expect(secondPlayer).toBeVisible();
+  await expect(mark(secondPlayer)).toHaveCount(0);
+  await expect(exportButton).toBeDisabled();
+  await coverage.selectOption("blank");
+  await expect(mark(coverage)).toHaveCount(0);
+  await expect(exportButton).toBeEnabled();
+
+  await coverage.selectOption("");
+  await subject.selectOption("label");
+  const text = column.getByRole("textbox", { name: "Assignment label" });
+  await expect(mark(text)).toBeVisible();
+  await expect(mark(coverage)).toBeVisible();
+  await text.fill("2–4");
+  await expect(mark(text)).toHaveCount(0);
+  await subject.selectOption("blank");
+  await expect(mark(coverage)).toHaveCount(0);
+  await expect(coverage).not.toHaveAttribute("required");
 });

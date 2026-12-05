@@ -97,6 +97,21 @@
   font-weight: 700;
 }
 
+.editor .assignmentField {
+  grid-template-columns: 0.5rem minmax(0, 1fr);
+}
+
+.assignmentField > :not(.requiredMark) {
+  grid-column: 2;
+}
+
+.assignmentField .requiredMark {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: center;
+  color: #e54545;
+}
+
 .coverageFields,
 .player {
   display: grid;
