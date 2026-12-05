@@ -158,9 +158,15 @@ test("Coverages 2.0 keeps the preview pinned and updates automatic logos and leg
   await logo.selectOption("roster");
   await expect(logo.locator("option:checked")).toHaveText("Match player roster (Orlando Magic)");
 
-  await expect(page.getByPlaceholder("#32 TOWNS")).toHaveCount(1);
-  await expect(page.getByPlaceholder("#7 ALEXANDER-WALKER")).toHaveCount(1);
-  await expect(page.getByPlaceholder("#34 CARTER JR.")).toHaveCount(1);
+  for (const [player, caption] of [
+    ["Karl-Anthony Towns", "#32 TOWNS"],
+    ["Nickeil Alexander-Walker", "#7 ALEXANDER-WALKER"],
+    ["Wendell Carter Jr.", "#34 CARTER JR."],
+  ]) {
+    await page.getByRole("button", { name: `Edit ${player}`, exact: true }).click();
+    await expect(page.getByPlaceholder(caption)).toHaveCount(1);
+    await page.getByRole("button", { name: `Done editing ${player}`, exact: true }).click();
+  }
   await expect.poll(() => page.evaluate(() => window.coverageLabels)).toEqual(expect.arrayContaining([
     "#32 TOWNS", "#7 ALEXANDER-WALKER", "#34 CARTER JR.",
   ]));
@@ -168,7 +174,8 @@ test("Coverages 2.0 keeps the preview pinned and updates automatic logos and leg
   const preview = page.getByRole("img", { name: "Coverage graphic preview" });
   for (const width of [1280, 800]) {
     await page.setViewportSize({ width, height: 820 });
-    const start = await preview.evaluate((canvas) => window.scrollY + canvas.getBoundingClientRect().top);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const start = await preview.evaluate((canvas) => canvas.getBoundingClientRect().top);
     await page.evaluate((y) => window.scrollTo(0, y), start);
     const pinnedY = (await preview.boundingBox()).y;
     const scrollY = await page.evaluate(() => window.scrollY);
@@ -177,4 +184,63 @@ test("Coverages 2.0 keeps the preview pinned and updates automatic logos and leg
     await expect.poll(async () => Math.abs((await preview.boundingBox()).y - pinnedY)).toBeLessThan(2);
     expect(pinnedY).toBeGreaterThanOrEqual(await page.locator("header").evaluate((header) => header.getBoundingClientRect().bottom));
   }
+});
+
+test("Coverages 2.0 replaces selected players and exports intentional blanks in place", async ({ page }) => {
+  await page.route("**/functions/v1/**", (route) => route.fulfill({ status: 503, json: {} }));
+  await page.route("**/headshots/**", (route) => route.fulfill({ status: 404 }));
+  await page.goto("#/graphics?graphic=coverages-2");
+  const column = (number) => page.getByRole("group", { name: `Column ${number}`, exact: true });
+  const choice = (number, name) => column(number).getByRole("combobox", { name, exact: true });
+  const addPlayer = choice(1, "Add player");
+  await expect(addPlayer.locator("option").nth(3)).toBeAttached();
+  const [first, partner, replacement] = await addPlayer.locator("option").evaluateAll((options) =>
+    options.slice(1, 4).map((option) => ({ name: option.textContent, id: option.value })));
+  await addPlayer.selectOption(first.id);
+  await choice(1, "Add second player").selectOption(partner.id);
+
+  const playerSelect = choice(1, "Player");
+  await expect(playerSelect).toHaveValue(first.id);
+  await expect(playerSelect.locator(`option[value="${partner.id}"]`)).toHaveCount(0);
+  await expect(column(1).getByLabel("Display name")).toHaveCount(0);
+  await column(1).getByRole("button", { name: `Edit ${first.name}`, exact: true }).click();
+  await column(1).getByLabel("Display name").fill("Custom caption");
+  await playerSelect.selectOption(replacement.id);
+  await expect(playerSelect).toHaveValue(replacement.id);
+  await expect(choice(1, "Second player")).toHaveValue(partner.id);
+  await expect(column(1).getByLabel("Display name")).toHaveCount(0);
+  await column(1).getByRole("button", { name: `Edit ${replacement.name}`, exact: true }).click();
+  await expect(column(1).getByLabel("Display name")).toHaveValue("");
+
+  await choice(1, "Coverage").selectOption("blank");
+  await column(1).getByRole("button", { name: "Add second coverage" }).click();
+  await choice(1, "Second coverage").selectOption("late-red");
+  await expect(column(1).getByLabel("Connect with arrow")).toBeDisabled();
+  await page.getByRole("button", { name: "Add column" }).click();
+  await choice(2, "Subject").selectOption("blank");
+  await choice(2, "Coverage").selectOption("blank");
+  await page.getByRole("button", { name: "Add column" }).click();
+  await choice(3, "Subject").selectOption("blank");
+  await choice(3, "Coverage").selectOption("red");
+  await expect(choice(3, "Add player")).toHaveCount(0);
+
+  await expect(page.getByRole("button", { name: "Export PNG" })).toBeEnabled();
+  const pixels = await page.getByRole("img", { name: "Coverage graphic preview" }).evaluate((canvas) => {
+    const context = canvas.getContext("2d");
+    return [[661, 500], [1258, 500], [275, 850], [550, 850], [1010, 850]].map(([x, y]) =>
+      [...context.getImageData(x, y, 1, 1).data]);
+  });
+  expect(pixels[0].slice(0, 3).every((value) => value > 220)).toBe(true);
+  expect(pixels[1].slice(0, 3).every((value) => value > 220)).toBe(true);
+  expect(pixels[2].slice(0, 3).every((value) => value < 100)).toBe(true);
+  expect(pixels[3][0]).toBeGreaterThan(240);
+  expect(pixels[3][1]).toBeLessThan(20);
+  expect(pixels[4].slice(0, 3).every((value) => value < 100)).toBe(true);
+
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByText("Draft saved in this browser.")).toBeVisible();
+  await page.reload();
+  await expect(choice(1, "Player")).toHaveValue(replacement.id);
+  await expect(choice(1, "Coverage")).toHaveValue("blank");
+  await expect(choice(2, "Subject")).toHaveValue("blank");
 });

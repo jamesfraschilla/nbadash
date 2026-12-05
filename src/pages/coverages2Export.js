@@ -13,6 +13,7 @@ export const COVERAGE_BADGES = [
   { key: "big-blitz", label: "Big Blitz" },
 ];
 export const ROSTER_LOGO = "roster";
+export const BLANK_COVERAGE = "blank";
 
 function label(context, value, x, y, width, size, color = "#fff", family = EXPORT_FONT_FAMILIES.body) {
   context.font = `700 ${size}px ${family}`;
@@ -108,12 +109,13 @@ function drawCoverages(context, entry, badgeImages, x, y, width, maxDiameter) {
   const step = badges.length === 2 ? Math.min(width / 2, maxDiameter * 1.42) : 0;
   const diameter = Math.min(maxDiameter, badges.length === 2 ? step * 0.77 : width);
   for (const [index, badge] of badges.entries()) {
+    if (badge.key === BLANK_COVERAGE) continue;
     const badgeX = x + (index - (badges.length - 1) / 2) * step;
     const situation = badge.situation.trim();
     if (situation) drawSituationTag(context, situation, badgeX, y - diameter / 2, diameter, step || width);
     drawBadge(context, badge.key, badgeImages[badge.key], badgeX, y, diameter);
   }
-  if (entry.progression && badges.length === 2) {
+  if (entry.progression && badges.length === 2 && badges.every(({ key }) => key !== BLANK_COVERAGE)) {
     const gap = step - diameter;
     drawArrow(context, x, y, Math.min(46, gap * 0.55));
   }
@@ -122,6 +124,7 @@ function drawCoverages(context, entry, badgeImages, x, y, width, maxDiameter) {
 const playerKey = (player) => `${player.personId}:${player.teamId}`;
 
 function drawSubjects(context, entry, portraits, x, y, width, height) {
+  if (entry.subject === "blank") return;
   if (entry.subject === "label") {
     label(context, entry.label.trim().toUpperCase(), x, y + height / 2, width, Math.min(64, height * 0.43));
     return;
@@ -144,8 +147,9 @@ function drawSubjects(context, entry, portraits, x, y, width, height) {
 
 export function getVisibleCoverageColumns(draft) {
   return draft[draft.layout].map((column) => column.filter((entry) => (
-    (entry.subject === "label" ? entry.label.trim() : entry.players.length)
-    && entry.badges.some(({ key }) => key)
+    entry.subject === "blank"
+    || entry.badges.some(({ key }) => key === BLANK_COVERAGE)
+    || ((entry.subject === "label" ? entry.label.trim() : entry.players.length) && entry.badges.some(({ key }) => key))
   ))).filter((column) => column.length);
 }
 
@@ -184,7 +188,9 @@ export async function renderCoverages2(draft) {
   const weights = review && chains.length === 2 && chains[0] !== chains[1] ? chains.map((chain) => chain ? 1.24 : 1) : chains.map(() => 1);
   const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
   const reviewRowHeight = Math.min(360, 768 / Math.max(1, ...columns.map((column) => column.length)));
-  const hasSituationTags = entries.some((entry) => entry.badges.some(({ key, situation }) => key && situation.trim()));
+  const hasSituationTags = entries.some((entry) => (
+    entry.badges.some(({ key, situation }) => key && key !== BLANK_COVERAGE && situation.trim())
+  ));
   const spotlightBadgeY = columns.length < 3 && hasSituationTags ? 851 : 835;
   let columnStart = left;
   columns.forEach((column, index) => {

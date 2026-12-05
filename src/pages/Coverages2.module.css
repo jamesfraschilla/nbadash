@@ -106,7 +106,11 @@
 }
 
 .player {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.playerName {
+  grid-column: 1 / -1;
 }
 
 .actions {

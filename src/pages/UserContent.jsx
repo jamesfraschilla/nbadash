@@ -270,7 +270,9 @@ export default function UserContent() {
         ? "graphics"
         : "notes";
   const rawGraphic = String(params.get("graphic") || "").trim();
-  const activeGraphicTab = normalizeGraphicToolTab(rawGraphic || (rawTab === "rotations" ? TOOL_TABS.ROTATIONS : ""));
+  const activeGraphicTab = normalizeGraphicToolTab(
+    rawGraphic === TOOL_TABS.COVERAGES_2 ? "" : rawGraphic || (rawTab === "rotations" ? TOOL_TABS.ROTATIONS : ""),
+  );
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [opponentFilter, setOpponentFilter] = useState("all");
@@ -819,7 +821,7 @@ export default function UserContent() {
         <section className={styles.graphicsVault}>
           {toolVaultStatus ? <div className={styles.toolToolbarStatus}>{toolVaultStatus}</div> : null}
           <div className={styles.graphicTabBar} aria-label="Saved graphic tools">
-            {GRAPHIC_TOOL_TABS.map((graphicTab) => (
+            {GRAPHIC_TOOL_TABS.filter((graphicTab) => graphicTab.key !== TOOL_TABS.COVERAGES_2).map((graphicTab) => (
               <button
                 key={graphicTab.key}
                 type="button"
