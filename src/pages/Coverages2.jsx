@@ -4,14 +4,14 @@ import { fetchCurrentGLeagueRosters, fetchCurrentNbaRosters } from "../api.js";
 import { useAuth } from "../auth/useAuth.js";
 import { GLEAGUE_TEAMS, NBA_TEAMS, getNbaTeamRoster } from "../data/nbaTeams.js";
 import { readLocalStorage, writeLocalStorage } from "../storage.js";
-import { downloadCanvas } from "./matchupGraphicExport.js";
-import { COVERAGE_BADGES, getVisibleCoverageColumns, renderCoverages2 } from "./coverages2Export.js";
+import { downloadCanvas, getPlayerExportLabel } from "./matchupGraphicExport.js";
+import { COVERAGE_BADGES, getVisibleCoverageColumns, renderCoverages2, ROSTER_LOGO } from "./coverages2Export.js";
 import styles from "./Coverages2.module.css";
 
 const WASHINGTON = "1610612764";
 const CAPITAL_CITY = "1612709928";
 const HEADERS = ["P/R", "Off-Ball + DHO", "Post Up", "Coverages"];
-const DRAFT_VERSION = 1;
+const DRAFT_VERSION = 2;
 const STORAGE_PREFIX = "nba-dashboard:coverages-2";
 
 function newAssignment(layout) {
@@ -30,6 +30,11 @@ function readDraft(storageKey) {
   try {
     const stored = JSON.parse(readLocalStorage(storageKey) || "null");
     if (stored?.version === DRAFT_VERSION) return stored;
+    if (stored?.version === 1) {
+      const originalDefault = stored.league === "gleague" ? CAPITAL_CITY : WASHINGTON;
+      const logo = stored.logo === originalDefault || stored.logo === stored.roster ? ROSTER_LOGO : stored.logo;
+      return { ...stored, version: DRAFT_VERSION, logo };
+    }
   } catch {
     // A corrupt local draft should not block opening the editor.
   }
@@ -38,14 +43,26 @@ function readDraft(storageKey) {
     header: HEADERS[0],
     league: "nba",
     roster: WASHINGTON,
-    logo: WASHINGTON,
+    logo: ROSTER_LOGO,
     layout: "spotlight",
     spotlight: [[newAssignment("spotlight")]],
     review: [[newAssignment("review")], []],
   };
 }
 
-function AssignmentEditor({ entry, ordinal, roster, layout, onChange, onRemove, onMove, canMoveUp, canMoveDown }) {
+function fillSavedPlayerDetails(player, rosterTeams) {
+  if (player.familyName != null && player.jerseyNum != null) return player;
+  const matchesPlayer = (candidate) => String(candidate.personId) === String(player.personId);
+  const match = rosterTeams?.[player.teamId]?.players?.find(matchesPlayer)
+    || getNbaTeamRoster(player.teamId).find(matchesPlayer);
+  return match ? {
+    ...player,
+    familyName: player.familyName ?? match.familyName,
+    jerseyNum: player.jerseyNum ?? match.jerseyNum,
+  } : player;
+}
+
+function AssignmentEditor({ entry, ordinal, roster, rosterTeams, layout, onChange, onRemove, onMove, canMoveUp, canMoveDown }) {
   const secondBadge = entry.badges.length === 2;
   const selectedIds = new Set(entry.players.map(({ personId }) => String(personId)));
   const playerLimit = layout === "spotlight" ? 2 : 1;
@@ -56,6 +73,8 @@ function AssignmentEditor({ entry, ordinal, roster, layout, onChange, onRemove, 
       onChange({ players: [...entry.players, {
         personId: String(player.personId),
         fullName: player.fullName,
+        familyName: player.familyName ?? "",
+        jerseyNum: player.jerseyNum ?? "",
         displayName: "",
         teamId: String(player.teamId),
       }] });
@@ -87,7 +106,7 @@ function AssignmentEditor({ entry, ordinal, roster, layout, onChange, onRemove, 
             <div className={styles.player} key={player.personId}>
               <label>
                 Display name
-                <input value={player.displayName} placeholder={player.fullName} maxLength={42}
+                <input value={player.displayName} placeholder={getPlayerExportLabel(fillSavedPlayerDetails(player, rosterTeams))} maxLength={42}
                   onChange={(event) => onChange({ players: entry.players.map((item) => item === player
                     ? { ...item, displayName: event.target.value } : item) })} />
               </label>
@@ -156,6 +175,7 @@ function Coverages2Editor({ storageKey }) {
   const [preview, setPreview] = useState(null);
   const [message, setMessage] = useState("");
   const canvasRef = useRef(null);
+  const editorRef = useRef(null);
   const { layout, league, roster: rosterId } = draft;
   const teams = league === "nba" ? NBA_TEAMS : GLEAGUE_TEAMS;
   const rosterQuery = useQuery({
@@ -166,7 +186,8 @@ function Coverages2Editor({ storageKey }) {
     staleTime: 10 * 60 * 1000,
     retry: false,
   });
-  const remoteRoster = rosterQuery.data?.teams?.[rosterId]?.players;
+  const rosterTeams = rosterQuery.data?.teams;
+  const remoteRoster = rosterTeams?.[rosterId]?.players;
   const roster = remoteRoster?.length
     ? remoteRoster.filter((player) => player.personId && player.fullName).map((player) => ({
       ...player, teamId: player.teamId || rosterId,
@@ -174,8 +195,22 @@ function Coverages2Editor({ storageKey }) {
     : league === "nba" ? getNbaTeamRoster(rosterId) : [];
 
   useEffect(() => {
+    const editor = editorRef.current;
+    const header = document.querySelector("header");
+    if (!editor || !header) return undefined;
+    const updateHeight = () => editor.style.setProperty("--coverage-header-height", `${header.getBoundingClientRect().height}px`);
+    const observer = new ResizeObserver(updateHeight);
+    updateHeight();
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     let active = true;
-    renderCoverages2(draft).then((result) => {
+    const columns = draft[layout].map((column) => column.map((entry) => ({
+      ...entry, players: entry.players.map((player) => fillSavedPlayerDetails(player, rosterTeams)),
+    })));
+    renderCoverages2({ ...draft, [layout]: columns }).then((result) => {
       if (!active || !canvasRef.current) return;
       const canvas = canvasRef.current;
       canvas.getContext("2d").drawImage(result.canvas, 0, 0);
@@ -184,7 +219,7 @@ function Coverages2Editor({ storageKey }) {
       if (active) setPreview({ draft, error: true });
     });
     return () => { active = false; };
-  }, [draft]);
+  }, [draft, layout, rosterTeams]);
 
   function patchDraft(patch) {
     setMessage("");
@@ -231,7 +266,7 @@ function Coverages2Editor({ storageKey }) {
   }
 
   return (
-    <div className={styles.editor}>
+    <div className={styles.editor} ref={editorRef}>
       <div className={styles.setup}>
         <label>
           Header preset
@@ -257,7 +292,7 @@ function Coverages2Editor({ storageKey }) {
           <select value={league} onChange={(event) => {
             const next = event.target.value;
             const home = next === "nba" ? WASHINGTON : CAPITAL_CITY;
-            patchDraft({ league: next, roster: home, logo: home });
+            patchDraft({ league: next, roster: home, logo: ROSTER_LOGO });
           }}>
             <option value="nba">NBA</option>
             <option value="gleague">G League</option>
@@ -272,6 +307,7 @@ function Coverages2Editor({ storageKey }) {
         <label>
           Slide logo
           <select value={draft.logo} onChange={(event) => patchDraft({ logo: event.target.value })}>
+            <option value={ROSTER_LOGO}>Match player roster ({teams.find(({ teamId }) => teamId === rosterId)?.fullName || "selected team"})</option>
             <option value="">No logo</option>
             {teams.map((team) => <option value={team.teamId} key={team.teamId}>{team.fullName}</option>)}
           </select>
@@ -285,7 +321,7 @@ function Coverages2Editor({ storageKey }) {
             <section key={layout === "spotlight" ? column[0].id : columnIndex} className={styles.column}>
               {layout === "review" && <h3>{columnIndex ? "Right column" : "Left column"}</h3>}
               {column.map((entry, entryIndex) => (
-                <AssignmentEditor key={entry.id} entry={entry} roster={roster} layout={layout}
+                <AssignmentEditor key={entry.id} entry={entry} roster={roster} rosterTeams={rosterTeams} layout={layout}
                   ordinal={layout === "spotlight" ? `Column ${columnIndex + 1}` : `Assignment ${entryIndex + 1}`}
                   onChange={(patch) => editEntry(columnIndex, entryIndex, (list, index) => list.map((item, i) => i === index ? { ...item, ...patch } : item))}
                   onMove={(offset) => moveEntry(columnIndex, entryIndex, offset)}

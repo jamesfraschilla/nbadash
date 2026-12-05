@@ -124,7 +124,8 @@
 
 .preview {
   position: sticky;
-  top: 1rem;
+  top: calc(var(--coverage-header-height, 4rem) + 0.75rem);
+  z-index: 2;
   display: grid;
   gap: 0.65rem;
   min-width: 0;
@@ -132,7 +133,7 @@
 
 .preview canvas {
   display: block;
-  width: 100%;
+  width: min(100%, calc(max(12rem, 100dvh - var(--coverage-header-height, 4rem) - 7rem) * 16 / 9));
   height: auto;
   background: #111;
   border: 1px solid var(--coverage-line);
@@ -165,8 +166,14 @@
   }
 
   .preview {
-    position: static;
     grid-row: 1;
+    background: var(--panel);
+    padding-bottom: 0.45rem;
+  }
+
+  .preview canvas {
+    width: min(100%, 60dvh);
+    justify-self: center;
   }
 }
 

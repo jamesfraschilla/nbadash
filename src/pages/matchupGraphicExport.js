@@ -139,7 +139,7 @@ function normalizeLastName(player) {
   return String(parts[parts.length - 1] || fullName || "PLAYER").toUpperCase();
 }
 
-function getPlayerExportLabel(player) {
+export function getPlayerExportLabel(player) {
   const jersey = String(player?.jerseyNum || "").trim().replace(/^#+\s*/, "");
   const lastName = normalizeLastName(player);
   return `${jersey ? `#${jersey} ` : ""}${lastName}`.trim();

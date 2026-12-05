@@ -80,3 +80,67 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
   await expect(page.getByLabel("Column header").first()).toHaveValue("P/R");
   await expect(page.getByLabel("Graphic header", { exact: true })).toHaveCount(0);
 });
+
+test("Coverages 2.0 keeps the preview pinned and updates automatic logos and legacy player labels", async ({ page }) => {
+  await page.route("**/functions/v1/**", (route) => route.fulfill({ status: 503, json: {} }));
+  await page.route("**/headshots/**", (route) => route.fulfill({ status: 404 }));
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await page.addInitScript(() => {
+    const players = [
+      { personId: "1626157", teamId: "1610612752", fullName: "Karl-Anthony Towns" },
+      { personId: "1629638", teamId: "1610612737", fullName: "Nickeil Alexander-Walker" },
+      { personId: "1628976", teamId: "1610612753", fullName: "Wendell Carter Jr." },
+    ];
+    const spotlight = players.map((player) => [{
+      id: player.personId,
+      subject: "players",
+      players: [{ ...player, displayName: "" }],
+      label: "",
+      badges: [{ key: "vol-1", situation: "" }],
+      progression: false,
+      showNames: true,
+    }]);
+    localStorage.setItem("nba-dashboard:coverages-2:guest", JSON.stringify({
+      version: 1, header: "P/R", league: "nba", roster: "1610612752",
+      logo: "1610612764", layout: "spotlight", spotlight, review: [[], []],
+    }));
+    window.coverageLabels = [];
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (label, ...args) {
+      window.coverageLabels.push(label);
+      return fillText.call(this, label, ...args);
+    };
+  });
+  await page.goto("#/graphics?graphic=coverages-2");
+
+  const logo = page.getByRole("combobox", { name: "Slide logo", exact: true });
+  const roster = page.getByRole("combobox", { name: "Player roster", exact: true });
+  await expect(logo.locator("option:checked")).toHaveText("Match player roster (New York Knicks)");
+  await roster.selectOption({ label: "Atlanta Hawks" });
+  await expect(logo.locator("option:checked")).toHaveText("Match player roster (Atlanta Hawks)");
+  await logo.selectOption({ label: "Washington Wizards" });
+  await roster.selectOption({ label: "Orlando Magic" });
+  await expect(logo.locator("option:checked")).toHaveText("Washington Wizards");
+  await logo.selectOption("roster");
+  await expect(logo.locator("option:checked")).toHaveText("Match player roster (Orlando Magic)");
+
+  await expect(page.getByPlaceholder("#32 TOWNS")).toHaveCount(1);
+  await expect(page.getByPlaceholder("#7 ALEXANDER-WALKER")).toHaveCount(1);
+  await expect(page.getByPlaceholder("#34 CARTER JR.")).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => window.coverageLabels)).toEqual(expect.arrayContaining([
+    "#32 TOWNS", "#7 ALEXANDER-WALKER", "#34 CARTER JR.",
+  ]));
+
+  const preview = page.getByRole("img", { name: "Coverage graphic preview" });
+  for (const width of [1280, 800]) {
+    await page.setViewportSize({ width, height: 820 });
+    const start = await preview.evaluate((canvas) => window.scrollY + canvas.getBoundingClientRect().top);
+    await page.evaluate((y) => window.scrollTo(0, y), start);
+    const pinnedY = (await preview.boundingBox()).y;
+    const scrollY = await page.evaluate(() => window.scrollY);
+    await page.evaluate(() => window.scrollBy(0, 200));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollY + 100);
+    await expect.poll(async () => Math.abs((await preview.boundingBox()).y - pinnedY)).toBeLessThan(2);
+    expect(pinnedY).toBeGreaterThanOrEqual(await page.locator("header").evaluate((header) => header.getBoundingClientRect().bottom));
+  }
+});

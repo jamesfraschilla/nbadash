@@ -3,7 +3,7 @@ import { teamLogoUrl } from "../api.js";
 import { COVERAGE_ICON_OPTIONS } from "./coverageGraphicExport.js";
 import {
   buildPlayerHeadshotCandidates, drawBackdrop, drawContain, drawContainBottom,
-  drawLogo, ensureMatchupExportFonts, EXPORT_FONT_FAMILIES, EXPORT_HEIGHT, EXPORT_WIDTH,
+  drawLogo, ensureMatchupExportFonts, EXPORT_FONT_FAMILIES, EXPORT_HEIGHT, EXPORT_WIDTH, getPlayerExportLabel,
   loadExportBackgroundImage, loadFirstImage, makeCanvas,
 } from "./matchupGraphicExport.js";
 
@@ -12,6 +12,7 @@ export const COVERAGE_BADGES = [
   { key: "late-red", label: "Late Red" },
   { key: "big-blitz", label: "Big Blitz" },
 ];
+export const ROSTER_LOGO = "roster";
 
 function label(context, value, x, y, width, size, color = "#fff", family = EXPORT_FONT_FAMILIES.body) {
   context.font = `700 ${size}px ${family}`;
@@ -58,9 +59,26 @@ function drawBadge(context, key, image, x, y, diameter) {
   ];
   words.forEach((word, index) => {
     const offset = triangle ? diameter * (0.01 + 0.27 * index) : diameter * (index - (words.length - 1) / 2) * 0.28;
-    label(context, word, x, y + offset, diameter * 0.72, diameter * 0.27,
+    label(context, word, x, y + offset, diameter * 0.72, diameter * (key === "late-red" ? 0.24 : 0.27),
       triangle ? "#101010" : "#fff", EXPORT_FONT_FAMILIES.header);
   });
+}
+
+function drawArrow(context, x, y, width) {
+  const halfWidth = width / 2;
+  const halfHeight = width * 0.32;
+  const neck = x + width * 0.05;
+  context.beginPath();
+  context.moveTo(x - halfWidth, y - halfHeight / 3);
+  context.lineTo(neck, y - halfHeight / 3);
+  context.lineTo(neck, y - halfHeight);
+  context.lineTo(x + halfWidth, y);
+  context.lineTo(neck, y + halfHeight);
+  context.lineTo(neck, y + halfHeight / 3);
+  context.lineTo(x - halfWidth, y + halfHeight / 3);
+  context.closePath();
+  context.fillStyle = "#fff";
+  context.fill();
 }
 
 function drawCoverages(context, entry, badgeImages, x, y, width, maxDiameter) {
@@ -72,7 +90,7 @@ function drawCoverages(context, entry, badgeImages, x, y, width, maxDiameter) {
     if (badge.situation.trim()) label(context, badge.situation.trim().toUpperCase(), badgeX, y - diameter / 2 - 26, step || width, 36);
     drawBadge(context, badge.key, badgeImages[badge.key], badgeX, y, diameter);
   }
-  if (entry.progression && badges.length === 2) label(context, "➜", x, y, step - diameter, 54);
+  if (entry.progression && badges.length === 2) drawArrow(context, x, y, Math.min(80, step - diameter - 8));
 }
 
 const playerKey = (player) => `${player.personId}:${player.teamId}`;
@@ -90,8 +108,10 @@ function drawSubjects(context, entry, portraits, x, y, width, height) {
     const portraitHeight = height - captionHeight;
     if (portrait) drawContainBottom(context, portrait, center - slotWidth * 0.47, y, slotWidth * 0.94, portraitHeight);
     if (captionHeight) {
-      label(context, (player.displayName.trim() || player.fullName).toUpperCase(), center,
-        portrait ? y + portraitHeight + captionHeight / 2 : y + height / 2, slotWidth * 0.95, Math.min(43, captionHeight));
+      const name = player.displayName.trim().toUpperCase() || getPlayerExportLabel(player);
+      const gap = Math.min(15, captionHeight * 0.28);
+      label(context, name, center, portrait ? y + portraitHeight + captionHeight / 2 + gap : y + height / 2,
+        slotWidth * 0.95, Math.min(49, captionHeight), "#fff", EXPORT_FONT_FAMILIES.header);
     }
   });
 }
@@ -109,9 +129,10 @@ export async function renderCoverages2(draft) {
   const players = new Map(entries.filter((entry) => entry.subject === "players")
     .flatMap((entry) => entry.players.map((player) => [playerKey(player), player])));
   const badgeKeys = new Set(entries.flatMap((entry) => entry.badges.map(({ key }) => key)));
+  const logoTeamId = draft.logo === ROSTER_LOGO ? draft.roster : draft.logo;
   const [background, logo, portraitEntries, badgeEntries] = await Promise.all([
     loadExportBackgroundImage(),
-    draft.logo ? loadFirstImage([draft.logo === "1610612764" ? wizardsLogoUrl : teamLogoUrl(draft.logo, draft.league)]) : null,
+    logoTeamId ? loadFirstImage([logoTeamId === "1610612764" ? wizardsLogoUrl : teamLogoUrl(logoTeamId, draft.league)]) : null,
     Promise.all([...players].map(async ([key, player]) => [
       key, await loadFirstImage(buildPlayerHeadshotCandidates(player), { headshot: true }),
     ])),
@@ -126,8 +147,8 @@ export async function renderCoverages2(draft) {
   drawLogo(context, logo);
   const header = draft.header.trim().toUpperCase();
   if (header) {
-    const width = label(context, header, 960, 138, 1360, 116, "#fff", EXPORT_FONT_FAMILIES.header);
-    line(context, 960 - width / 2, 204, 960 + width / 2, 204, 6);
+    const width = label(context, header, 960, 176, 1360, 146, "#fff", EXPORT_FONT_FAMILIES.header);
+    line(context, 960 - width / 2, 226, 960 + width / 2, 226, 6);
   }
 
   const review = draft.layout === "review";
@@ -158,6 +179,6 @@ export async function renderCoverages2(draft) {
   return {
     canvas,
     missingPortraits: [...players].filter(([key]) => !portraits[key]).map(([, player]) => player.fullName),
-    missingLogo: Boolean(draft.logo && !logo),
+    missingLogo: Boolean(logoTeamId && !logo),
   };
 }
