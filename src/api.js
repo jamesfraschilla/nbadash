@@ -26,7 +26,7 @@ import { readLocalStorage, writeLocalStorage, writeLocalStorageWithEviction } fr
 import { isRosterFallbackUsable, rosterPayloadTimestampMs } from "./rosterFallback.js";
 import { currentSeasonString, formatDateInput } from "./utils.js";
 import { normalizeGameMidrangeStats } from "./boxScoreNormalization.js";
-import { createTeamScheduleResultsLoader } from "./teamScheduleResults.js";
+import { createTeamScheduleResultsLoader, createUpcomingTeamFixturesLoader } from "./teamScheduleResults.js";
 import { needsThreeQuarterFallback, rebuildThreeQuarterFeed } from "./segmentFeedFallback.js";
 import { needsOpeningStintRepair, normalizeOpeningMinutesData } from "../supabase/functions/_shared/minutesNormalization.ts";
 import { assertNonEmptyLiveFeed } from "../supabase/functions/_shared/liveFeedIntegrity.ts";
@@ -1543,11 +1543,11 @@ async function fetchSummerLeagueGame(gameId, dateStr = null) {
   };
 }
 
-async function requestScoreboard(date) {
+async function requestScoreboard(date, timeoutMs = 20000) {
   if (LOCAL_TRAILBLAZE_AUDIT) return requestJson(`/local-live-feed/games/byDate?date=${encodeURIComponent(date)}`, { timeoutMs: 15000 });
   return requestJson(`${SUPABASE_FUNCTIONS_BASE}/scoreboard`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ date }), timeoutMs: 20000,
+    body: JSON.stringify({ date }), timeoutMs,
   });
 }
 
@@ -1578,7 +1578,8 @@ const SEASON_GAMES_CACHE = new Map();
 const SEASON_GAMES_PROMISES = new Map();
 const TEAM_SEASON_GAMES_CACHE = new Map();
 const TEAM_SEASON_GAMES_PROMISES = new Map();
-const refreshTeamScheduleResults = createTeamScheduleResultsLoader((date) => requestScoreboard(date));
+const refreshTeamScheduleResults = createTeamScheduleResultsLoader(requestScoreboard);
+const fillUpcomingTeamFixtures = createUpcomingTeamFixturesLoader((date) => requestScoreboard(date, 4_000));
 const SEASON_GAMES_STORAGE_PREFIX = "nba-dashboard-season-games:v2:";
 const TEAM_SEASON_GAMES_STORAGE_PREFIX = "nba-dashboard-team-season-games:v2:";
 const SEASON_GAMES_STORAGE_TTL_MS = 6 * 60 * 60 * 1000;
@@ -1822,6 +1823,17 @@ export async function fetchTeamSeasonFixtures(teamId, season = currentSeasonStri
     TEAM_SEASON_GAMES_CACHE.set(teamSeasonCacheKey, seasonGames);
   }
 
+  if (safeSeason === currentSeasonString() && (SUPABASE_FUNCTIONS_BASE || LOCAL_TRAILBLAZE_AUDIT)) {
+    const supplemented = await fillUpcomingTeamFixtures(seasonGames, safeTeamId);
+    if (supplemented !== seasonGames) {
+      // Keep results or fixtures already merged by a concurrent consumer.
+      const merged = new Map(supplemented.map((game) => [String(game.gameId), game]));
+      for (const game of TEAM_SEASON_GAMES_CACHE.get(teamSeasonCacheKey) || []) merged.set(String(game.gameId), game);
+      seasonGames = filterSeasonGamesForTeam([...merged.values()], safeTeamId);
+      TEAM_SEASON_GAMES_CACHE.set(teamSeasonCacheKey, seasonGames);
+      saveTeamSeasonGamesToStorage(safeTeamId, safeSeason, seasonGames);
+    }
+  }
   return seasonGames;
 }
 

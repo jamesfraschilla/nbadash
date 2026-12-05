@@ -35,3 +35,31 @@ test("team view repairs legacy cached fixtures with finals and retains results a
   await expect(card(fixtures[0].gameId).locator('[class*="statusLabel"]')).toHaveText("F");
   expect(dates.filter((date) => ["2026-10-21", "2026-10-23", "2026-10-24"].includes(date))).toEqual([]);
 });
+
+test("newly announced NBA Cup window fixtures appear in team schedules and set the coverage roster", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-05T12:00:00-05:00"));
+  const wizards = { teamId: 1610612764, teamTricode: "WAS" };
+  const game = (gameId, gameDate, gameTimeUTC, homeTeam, awayTeam) => ({
+    gameId, gameDate, gameTimeUTC, homeTeam, awayTeam, gameStatus: 1, gameStatusText: "7:00 pm ET", seasonType: "Regular Season",
+  });
+  const knicks = game("0022601208", "2026-12-06", "2026-12-06T23:00:00Z", { teamId: 1610612752, teamTricode: "NYK" }, wizards);
+  const pacers = game("0022601218", "2026-12-10", "2026-12-11T00:00:00Z", wizards, { teamId: 1610612754, teamTricode: "IND" });
+  const hornets = game("0022600342", "2026-12-12", "2026-12-13T00:00:00Z", wizards, { teamId: 1610612766, teamTricode: "CHA" });
+  await page.addInitScript((fixture) => {
+    const key = "nba-dashboard-team-season-games:v2:2026-27:1610612764";
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ updatedAt: Date.now(), games: [fixture] }));
+  }, hornets);
+  await page.route("**/functions/v1/**", (route) => route.fulfill({ status: 503, json: {} }));
+  await page.route("**/functions/v1/scoreboard", (route) => {
+    const { date } = route.request().postDataJSON();
+    return route.fulfill({ json: [knicks, pacers, hornets].filter((fixture) => fixture.gameDate === date) });
+  });
+
+  await page.goto("#/graphics?graphic=coverages-2");
+  await expect(page.getByRole("combobox", { name: "Player roster", exact: true })).toHaveValue("1610612752");
+
+  await page.goto("#/?team=1610612764");
+  for (const fixture of [knicks, pacers, hornets]) {
+    await expect(page.locator(`a[href*="/g/${fixture.gameId}?"]`)).toHaveCount(1);
+  }
+});
