@@ -87,7 +87,11 @@ function drawCoverages(context, entry, badgeImages, x, y, width, maxDiameter) {
   const diameter = Math.min(maxDiameter, badges.length === 2 ? step * 0.77 : width);
   for (const [index, badge] of badges.entries()) {
     const badgeX = x + (index - (badges.length - 1) / 2) * step;
-    if (badge.situation.trim()) label(context, badge.situation.trim().toUpperCase(), badgeX, y - diameter / 2 - 26, step || width, 36);
+    const situation = badge.situation.trim();
+    if (situation) {
+      label(context, situation.toUpperCase(), badgeX, y - diameter / 2 - 15,
+        step || width, Math.min(27, diameter * 0.18), "#d1d5dd");
+    }
     drawBadge(context, badge.key, badgeImages[badge.key], badgeX, y, diameter);
   }
   if (entry.progression && badges.length === 2) {

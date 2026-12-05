@@ -31,6 +31,8 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
   await first.getByRole("combobox", { name: "Coverage", exact: true }).selectOption("vol-1");
   await first.getByRole("button", { name: "Add second coverage" }).click();
   await first.getByRole("combobox", { name: "Second coverage", exact: true }).selectOption("late-red");
+  await first.getByLabel("Situation (optional)").first().fill("Handling");
+  await first.getByLabel("Situation (optional)").last().fill("Late clock");
   await first.getByLabel("Connect with arrow").check();
 
   await page.getByRole("button", { name: "Add column" }).click();
@@ -58,6 +60,23 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
   });
   expect(arrowWidth).toBeGreaterThan(34);
   expect(arrowWidth).toBeLessThanOrEqual(46);
+  const captions = await canvas.evaluate((element) => {
+    const context = element.getContext("2d");
+    return [333, 691].map((center) => {
+      const { data } = context.getImageData(center - 100, 670, 200, 40);
+      const rows = new Set();
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] === 209 && data[i + 1] === 213 && data[i + 2] === 221) rows.add(670 + Math.floor(i / 800));
+      }
+      return [...rows];
+    });
+  });
+  for (const rows of captions) {
+    expect(rows.length).toBeGreaterThan(8);
+    expect(Math.max(...rows)).toBeGreaterThan(696);
+    expect(Math.max(...rows)).toBeLessThan(708);
+  }
+  expect(Math.abs(Math.max(...captions[0]) - Math.max(...captions[1]))).toBeLessThanOrEqual(2);
   await page.screenshot({ path: testInfo.outputPath("coverages-2-spotlight.png"), fullPage: true });
 
   await page.getByRole("combobox", { name: "Layout", exact: true }).selectOption("review");
