@@ -81,6 +81,28 @@ function drawArrow(context, x, y, width) {
   context.fill();
 }
 
+function drawSituationTag(context, text, x, badgeTop, diameter, slotWidth) {
+  const size = Math.min(24, diameter * 0.16);
+  const height = size + 12;
+  const bottom = badgeTop - Math.min(19, diameter * 0.14);
+  const top = bottom - height;
+  const horizontalPadding = 13;
+  context.font = `600 ${size}px system-ui, sans-serif`;
+  const textWidth = Math.min(context.measureText(text).width, Math.min(slotWidth - 12, diameter * 1.15) - 2 * horizontalPadding);
+  const width = textWidth + 2 * horizontalPadding;
+  context.beginPath();
+  context.roundRect(x - width / 2, top, width, height, height / 2);
+  context.fillStyle = "#181e29";
+  context.fill();
+  context.lineWidth = 1.5;
+  context.strokeStyle = "#758298";
+  context.stroke();
+  context.fillStyle = "#eef1f6";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(text, x, top + height / 2, textWidth);
+}
+
 function drawCoverages(context, entry, badgeImages, x, y, width, maxDiameter) {
   const badges = entry.badges.filter(({ key }) => key);
   const step = badges.length === 2 ? Math.min(width / 2, maxDiameter * 1.42) : 0;
@@ -88,10 +110,7 @@ function drawCoverages(context, entry, badgeImages, x, y, width, maxDiameter) {
   for (const [index, badge] of badges.entries()) {
     const badgeX = x + (index - (badges.length - 1) / 2) * step;
     const situation = badge.situation.trim();
-    if (situation) {
-      label(context, situation.toUpperCase(), badgeX, y - diameter / 2 - 15,
-        step || width, Math.min(27, diameter * 0.18), "#d1d5dd");
-    }
+    if (situation) drawSituationTag(context, situation, badgeX, y - diameter / 2, diameter, step || width);
     drawBadge(context, badge.key, badgeImages[badge.key], badgeX, y, diameter);
   }
   if (entry.progression && badges.length === 2) {
@@ -165,6 +184,8 @@ export async function renderCoverages2(draft) {
   const weights = review && chains.length === 2 && chains[0] !== chains[1] ? chains.map((chain) => chain ? 1.24 : 1) : chains.map(() => 1);
   const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
   const reviewRowHeight = Math.min(360, 768 / Math.max(1, ...columns.map((column) => column.length)));
+  const hasSituationTags = entries.some((entry) => entry.badges.some(({ key, situation }) => key && situation.trim()));
+  const spotlightBadgeY = columns.length < 3 && hasSituationTags ? 851 : 835;
   let columnStart = left;
   columns.forEach((column, index) => {
     const width = available * weights[index] / weightSum;
@@ -179,7 +200,7 @@ export async function renderCoverages2(draft) {
       });
     } else {
       drawSubjects(context, column[0], portraits, center, 265, width - 36, 383);
-      drawCoverages(context, column[0], badges, center, 835, width - 48, columns.length === 3 ? 205 : 252);
+      drawCoverages(context, column[0], badges, center, spotlightBadgeY, width - 48, columns.length === 3 ? 205 : 252);
     }
     columnStart += width;
   });

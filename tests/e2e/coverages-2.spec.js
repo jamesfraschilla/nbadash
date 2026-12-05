@@ -51,7 +51,7 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
     return false;
   })).toBe(true);
   const arrowWidth = await canvas.evaluate((element) => {
-    const pixels = element.getContext("2d").getImageData(470, 835, 84, 1).data;
+    const pixels = element.getContext("2d").getImageData(470, 851, 84, 1).data;
     let white = 0;
     for (let i = 0; i < pixels.length; i += 4) {
       if (pixels[i] > 245 && pixels[i + 1] > 245 && pixels[i + 2] > 245) white += 1;
@@ -63,24 +63,29 @@ test("Coverages 2.0 edits preset headers, renders assignments and keeps its own 
   const captions = await canvas.evaluate((element) => {
     const context = element.getContext("2d");
     return [333, 691].map((center) => {
-      const { data } = context.getImageData(center - 100, 670, 200, 40);
-      const rows = new Set();
+      const { data } = context.getImageData(center - 100, 660, 200, 65);
+      const textRows = new Set();
+      const tagRows = new Set();
       for (let i = 0; i < data.length; i += 4) {
-        if (data[i] === 209 && data[i + 1] === 213 && data[i + 2] === 221) rows.add(670 + Math.floor(i / 800));
+        const row = 660 + Math.floor(i / 800);
+        if (data[i] === 238 && data[i + 1] === 241 && data[i + 2] === 246) textRows.add(row);
+        if (data[i] === 24 && data[i + 1] === 30 && data[i + 2] === 41) tagRows.add(row);
       }
-      return [...rows];
+      return { textRows: [...textRows], tagRows: [...tagRows] };
     });
   });
-  for (const rows of captions) {
-    expect(rows.length).toBeGreaterThan(8);
-    expect(Math.max(...rows)).toBeGreaterThan(696);
-    expect(Math.max(...rows)).toBeLessThan(708);
+  for (const { textRows, tagRows } of captions) {
+    expect(textRows.length).toBeGreaterThan(8);
+    expect(Math.max(...tagRows)).toBeGreaterThan(700);
+    expect(Math.max(...tagRows)).toBeLessThan(709);
   }
-  expect(Math.abs(Math.max(...captions[0]) - Math.max(...captions[1]))).toBeLessThanOrEqual(2);
+  expect(Math.max(...captions[0].tagRows)).toBe(Math.max(...captions[1].tagRows));
   await page.screenshot({ path: testInfo.outputPath("coverages-2-spotlight.png"), fullPage: true });
 
   await page.getByRole("combobox", { name: "Layout", exact: true }).selectOption("review");
   const left = page.getByRole("group", { name: "Assignment 1", exact: true });
+  await left.getByRole("combobox", { name: "Add player", exact: true }).selectOption(personIds[0]);
+  await expect(left.getByLabel("Show player names")).toBeChecked();
   await left.getByRole("combobox", { name: "Subject", exact: true }).selectOption("label");
   await left.getByLabel("Assignment label").fill("2–4");
   await left.getByRole("combobox", { name: "Coverage", exact: true }).selectOption("red");

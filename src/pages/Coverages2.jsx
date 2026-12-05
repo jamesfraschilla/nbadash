@@ -14,7 +14,7 @@ const HEADERS = ["P/R", "Off-Ball + DHO", "Post Up", "Coverages"];
 const DRAFT_VERSION = 2;
 const STORAGE_PREFIX = "nba-dashboard:coverages-2";
 
-function newAssignment(layout) {
+function newAssignment() {
   return {
     id: crypto.randomUUID(),
     subject: "players",
@@ -22,7 +22,7 @@ function newAssignment(layout) {
     label: "",
     badges: [{ key: "", situation: "" }],
     progression: false,
-    showNames: layout === "spotlight",
+    showNames: true,
   };
 }
 
@@ -45,8 +45,8 @@ function readDraft(storageKey) {
     roster: WASHINGTON,
     logo: ROSTER_LOGO,
     layout: "spotlight",
-    spotlight: [[newAssignment("spotlight")]],
-    review: [[newAssignment("review")], []],
+    spotlight: [[newAssignment()]],
+    review: [[newAssignment()], []],
   };
 }
 
@@ -247,7 +247,7 @@ function Coverages2Editor({ storageKey }) {
 
   function removeEntry(columnIndex, entryIndex) {
     if (layout === "spotlight") {
-      editColumns((columns) => columns.length === 1 ? [[newAssignment(layout)]] : columns.filter((_, index) => index !== columnIndex));
+      editColumns((columns) => columns.length === 1 ? [[newAssignment()]] : columns.filter((_, index) => index !== columnIndex));
     } else {
       editEntry(columnIndex, entryIndex, (column, index) => column.filter((_, i) => i !== index));
     }
@@ -331,13 +331,13 @@ function Coverages2Editor({ storageKey }) {
               ))}
               {layout === "review" && column.length < 4 && (
                 <button type="button" onClick={() => editColumns((columns) => columns.map((items, index) => (
-                  index === columnIndex ? [...items, newAssignment(layout)] : items
+                  index === columnIndex ? [...items, newAssignment()] : items
                 )))}>Add assignment</button>
               )}
             </section>
           ))}
           {layout === "spotlight" && draft.spotlight.length < 3 && (
-            <button type="button" onClick={() => editColumns((columns) => [...columns, [newAssignment(layout)]])}>Add column</button>
+            <button type="button" onClick={() => editColumns((columns) => [...columns, [newAssignment()]])}>Add column</button>
           )}
         </div>
         <aside className={styles.preview}>
