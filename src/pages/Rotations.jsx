@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../auth/useAuth.js";
 import { useGame } from "../queries.js";
+import { fetchTeamSeasonFixtures } from "../api.js";
+import { formatGameDateLabel } from "../utils.js";
 import {
   fetchRemotePregamePlayers,
   getTeamBoxScorePlayers,
@@ -1659,9 +1661,54 @@ function buildRotationsPdfHtml({
 }
 
 export default function Rotations({ standalone = false }) {
+  return standalone ? <GraphicsRotations /> : <RotationsEditor />;
+}
+
+function GraphicsRotations() {
+  const [params, setParams] = useSearchParams();
+  const gameId = params.get("rotationsGame") || "";
+  const [customTitles] = useState(() => new Map());
+  const { data: games = [], isPending, isError } = useQuery({
+    queryKey: ["rotations-wizards-fixtures"],
+    queryFn: () => fetchTeamSeasonFixtures("1610612764"),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const washington = TEAM_ROTATIONS_CONFIG.washington;
+  const options = games.flatMap((game) => {
+    const away = washington.matches(game.awayTeam);
+    const opponent = away ? game.homeTeam : game.awayTeam;
+    if (!(away || washington.matches(game.homeTeam)) || !Number(opponent?.teamId)) return [];
+    return [{
+      id: game.gameId,
+      date: game.gameDate,
+      label: `${formatGameDateLabel(game.gameDate)} · ${away ? "@" : "VS"} ${opponent.teamTricode || opponent.teamName}`,
+    }];
+  });
+  const selectGame = (id) => {
+    const next = new URLSearchParams(params);
+    if (id) {
+      next.set("rotationsGame", id);
+      const date = options.find((game) => game.id === id)?.date;
+      if (date) next.set("d", date);
+    } else {
+      next.delete("rotationsGame");
+      next.delete("d");
+    }
+    setParams(next);
+  };
+
+  return (
+    <RotationsEditor key={gameId || "custom"} standalone={!gameId} linkedGameId={gameId}
+      gamePicker={{ options, isPending, isError, selectGame }} customTitles={customTitles} />
+  );
+}
+
+function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customTitles }) {
   const { accountsEnabled, user } = useAuth();
   const queryClient = useQueryClient();
-  const { gameId } = useParams();
+  const { gameId: routeGameId } = useParams();
+  const gameId = linkedGameId || routeGameId;
   const [params, setParams] = useSearchParams();
   const dateParam = params.get("d");
   const rotationParam = String(params.get("rotation") || "").trim();
@@ -1686,7 +1733,6 @@ export default function Rotations({ standalone = false }) {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [confirmResetTarget, setConfirmResetTarget] = useState(null);
   const [copyMinutesTarget, setCopyMinutesTarget] = useState(null);
-  const [versionMenuOpen, setVersionMenuOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [createVersionOpen, setCreateVersionOpen] = useState(false);
   const [createVersionName, setCreateVersionName] = useState("");
@@ -1701,7 +1747,8 @@ export default function Rotations({ standalone = false }) {
   const [isTouchFillActive, setIsTouchFillActive] = useState(false);
   const [undoDepth, setUndoDepth] = useState(0);
   const [syncError, setSyncError] = useState("");
-  const [standaloneOpponentLine, setStandaloneOpponentLine] = useState("VS OPPONENT");
+  const [standaloneOpponentLine, setStandaloneOpponentLine] = useState(() => customTitles?.get(rotationParam) ?? "VS OPPONENT");
+  const [switchingChart, setSwitchingChart] = useState(false);
   const [standaloneRecordId, setStandaloneRecordId] = useState("");
   const [vaultStatus, setVaultStatus] = useState("");
   const [vaultSaving, setVaultSaving] = useState(false);
@@ -1734,7 +1781,7 @@ export default function Rotations({ standalone = false }) {
   const skipDepthTemplateSaveRef = useRef(false);
   const skipGameSaveRef = useRef(false);
   const lineupHistoryRef = useRef([]);
-  const versionMenuRef = useRef(null);
+  const pendingGameSaveRef = useRef(null);
   const savedLineupMenuRef = useRef(null);
   const savedLineupPressRef = useRef({
     timerId: null,
@@ -1822,6 +1869,7 @@ export default function Rotations({ standalone = false }) {
     queryFn: () => fetchRemoteGameState(gameId, monitoredTeamScope, periodMinuteCount),
     enabled: Boolean(!standalone && supabase && gameId && monitoredTeamScope),
     staleTime: rotationsLiveRemotePollingEnabled ? ROTATIONS_LIVE_REMOTE_POLL_INTERVAL_MS : ROTATIONS_REMOTE_REFERENCE_STALE_TIME_MS,
+    refetchOnMount: "always",
     refetchInterval: () => (rotationsLiveRemotePollingEnabled ? ROTATIONS_LIVE_REMOTE_POLL_INTERVAL_MS : false),
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
@@ -1925,7 +1973,6 @@ export default function Rotations({ standalone = false }) {
     skipGameSaveRef.current = false;
     lineupHistoryRef.current = [];
     setUndoDepth(0);
-    setVersionMenuOpen(false);
     setSavedLineupMenu(null);
     setCreateSavedLineupTarget(null);
     setSavedLineupName("");
@@ -1939,16 +1986,6 @@ export default function Rotations({ standalone = false }) {
     setCreateVersionPublic(false);
     setDeleteVersionTarget(null);
   }, [effectiveGameId, monitoredTeamScope]);
-
-  useEffect(() => {
-    if (!versionMenuOpen) return undefined;
-    const handlePointerDown = (event) => {
-      if (versionMenuRef.current?.contains(event.target)) return;
-      setVersionMenuOpen(false);
-    };
-    window.addEventListener("pointerdown", handlePointerDown);
-    return () => window.removeEventListener("pointerdown", handlePointerDown);
-  }, [versionMenuOpen]);
 
   useEffect(() => {
     if (!savedLineupMenu) return undefined;
@@ -2057,7 +2094,7 @@ export default function Rotations({ standalone = false }) {
       });
 
       setStandaloneRecordId(savedRecord.id);
-      setStandaloneOpponentLine(String(savedRecord.payload.opponentLine || "VS OPPONENT").trim() || "VS OPPONENT");
+      setStandaloneOpponentLine(customTitles?.get(rotationParam) ?? (String(savedRecord.payload.opponentLine || "VS OPPONENT").trim() || "VS OPPONENT"));
       setPlayers(nextPlayers);
       setSavedLineups(nextSavedLineups);
       setDepthTemplate(nextDepthTemplate);
@@ -2093,6 +2130,7 @@ export default function Rotations({ standalone = false }) {
       cancelled = true;
     };
   }, [
+    customTitles,
     accountsEnabled,
     monitoredTeamScope,
     periodMinuteCount,
@@ -2450,17 +2488,33 @@ export default function Rotations({ standalone = false }) {
     persistGameState(effectiveGameId, state, updatedAt);
     if (standalone) return undefined;
 
+    let saveRequest;
+    const save = () => {
+      window.clearTimeout(timeoutId);
+      saveRequest ??= saveRemoteGameState(effectiveGameId, state, updatedAt).then(() => {
+        queryClient.setQueryData(["rotations-game-remote", effectiveGameId, monitoredTeamScope, periodMinuteCount], (current) => (
+          Number(current?.updatedAt || 0) > updatedAt ? current : { state, updatedAt }
+        ));
+        if (pendingGameSaveRef.current === save) pendingGameSaveRef.current = null;
+      }).catch((error) => {
+        saveRequest = undefined;
+        throw error;
+      });
+      return saveRequest;
+    };
     const timeoutId = window.setTimeout(() => {
-      saveRemoteGameState(effectiveGameId, state, updatedAt)
-        .then(() => setSyncError(""))
-        .catch((saveError) => {
-          console.error("Failed to save rotations game state", saveError);
-          setSyncError(saveError?.message || "Unable to sync rotations state.");
-        });
+      save().then(() => setSyncError("")).catch((saveError) => {
+        console.error("Failed to save rotations game state", saveError);
+        setSyncError(saveError?.message || "Unable to sync rotations state.");
+      });
     }, ROTATIONS_REMOTE_SAVE_DEBOUNCE_MS);
+    pendingGameSaveRef.current = save;
 
-    return () => window.clearTimeout(timeoutId);
-  }, [gameState, gameHydrated, effectiveGameId, monitoredTeamScope, standalone]);
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (pendingGameSaveRef.current === save) pendingGameSaveRef.current = null;
+    };
+  }, [gameState, gameHydrated, effectiveGameId, monitoredTeamScope, periodMinuteCount, queryClient, standalone]);
 
   useEffect(() => {
     gameStateKeyRef.current = gameStateKey(gameState);
@@ -2683,7 +2737,6 @@ export default function Rotations({ standalone = false }) {
     setGameState((current) => (
       current.activeVersionId === versionId ? current : { ...current, activeVersionId: versionId }
     ));
-    setVersionMenuOpen(false);
   };
 
   const updateActiveVersionOptions = (key, checked) => {
@@ -3153,7 +3206,6 @@ export default function Rotations({ standalone = false }) {
   };
 
   const openCreateVersionModal = () => {
-    setVersionMenuOpen(false);
     setCreateVersionName("");
     setCreateVersionPublic(false);
     setCreateVersionOpen(true);
@@ -3241,7 +3293,6 @@ export default function Rotations({ standalone = false }) {
       return { ...current, versions, activeVersionId: activeId };
     });
     setDeleteVersionTarget(null);
-    setVersionMenuOpen(false);
   };
 
   const handleExportPdf = async (cardLayout) => {
@@ -3617,12 +3668,40 @@ export default function Rotations({ standalone = false }) {
     return null;
   };
 
+  const gameSelector = gamePicker && (
+    <label className={styles.gamePicker}>
+      Rotation chart
+      <select value={linkedGameId || ""} disabled={switchingChart} onChange={async (event) => {
+        const nextId = event.target.value;
+        if (pendingGameSaveRef.current) {
+          setSwitchingChart(true);
+          try {
+            await pendingGameSaveRef.current();
+          } catch (saveError) {
+            setSyncError(saveError?.message || "Unable to sync rotations state.");
+            setSwitchingChart(false);
+            return;
+          }
+        }
+        gamePicker.selectGame(nextId);
+      }}>
+        <option value="">CUSTOM</option>
+        {linkedGameId && !gamePicker.options.some(({ id }) => id === linkedGameId) && (
+          <option value={linkedGameId}>{opponentLine || "Selected game"}</option>
+        )}
+        {gamePicker.options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+      </select>
+      {gamePicker.isPending && <small>Loading Wizards schedule…</small>}
+      {gamePicker.isError && <small>Wizards schedule unavailable.</small>}
+    </label>
+  );
+
   if (!standalone && isLoading) {
-    return <div className={styles.stateMessage}>Loading rotations...</div>;
+    return <div className={styles.stateMessage}>{gameSelector}Loading rotations...</div>;
   }
 
   if (!standalone && (error || !game)) {
-    return <div className={styles.stateMessage}>Unable to load rotations.</div>;
+    return <div className={styles.stateMessage}>{gameSelector}Unable to load rotations.</div>;
   }
 
   if (!rotationsAvailable) {
@@ -3631,9 +3710,14 @@ export default function Rotations({ standalone = false }) {
         <div className={styles.topRow}>
           <Link className={styles.backButton} to={backUrl}>Back</Link>
         </div>
+        {gameSelector}
         <div className={styles.stateMessage}>Rotations is available only for Washington and Capital City games.</div>
       </div>
     );
+  }
+
+  if (linkedGameId && !gameHydrated) {
+    return <div className={styles.stateMessage}>{gameSelector}Loading saved rotation chart…</div>;
   }
 
   return (
@@ -3675,57 +3759,6 @@ export default function Rotations({ standalone = false }) {
             <button type="button" className={styles.secondaryButton} onClick={() => setResetModalOpen(true)}>
               Reset Minutes
             </button>
-          </div>
-          <div className={styles.versionSelectWrap} ref={versionMenuRef}>
-            <div className={styles.versionLabel}>Version</div>
-            <button
-              type="button"
-              className={styles.versionTrigger}
-              onClick={() => setVersionMenuOpen((current) => !current)}
-            >
-              <span>{activeVersion.name}</span>
-              <span className={styles.versionChevron}>{versionMenuOpen ? "▴" : "▾"}</span>
-            </button>
-            {versionMenuOpen && (
-              <div className={styles.versionMenu}>
-                {versionOptions.map((version) => {
-                  const isPublicVersion = version.visibility === "public";
-                  const canDeleteVersion = version.id !== FINAL_VERSION_ID
-                    && !isPublicVersion
-                    && (!standalone || !version.sourceRecordId || version.sourceRecordId === standaloneRecordId);
-                  return (
-                    <div key={version.id} className={styles.versionMenuRow}>
-                      <button
-                        type="button"
-                        className={`${styles.versionMenuItem} ${version.id === activeVersionId ? styles.versionMenuItemActive : ""}`}
-                        onClick={() => setActiveVersionId(version.id)}
-                      >
-                        <span className={styles.versionMenuItemContent}>
-                          <span>{version.name}</span>
-                          {isPublicVersion ? <span className={styles.versionBadge}>Public</span> : null}
-                        </span>
-                      </button>
-                      {canDeleteVersion && (
-                        <button
-                          type="button"
-                          className={styles.versionDeleteButton}
-                          onClick={() => setDeleteVersionTarget(version)}
-                        >
-                          X
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-                <button
-                  type="button"
-                  className={styles.versionCreateButton}
-                  onClick={openCreateVersionModal}
-                >
-                  Create New Version
-                </button>
-              </div>
-            )}
           </div>
           <div className={styles.optionsWrap}>
             <button
@@ -3845,9 +3878,11 @@ export default function Rotations({ standalone = false }) {
 
       {createVersionOpen && (
         <div className={styles.modalOverlay} onClick={() => setCreateVersionOpen(false)}>
-          <div className={styles.modalCard} onClick={(event) => event.stopPropagation()}>
-            <h3 className={styles.modalTitle}>Create New Version</h3>
+          <div className={styles.modalCard} role="dialog" aria-modal="true" aria-labelledby="rotation-version-title"
+            onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape") setCreateVersionOpen(false); }}>
+            <h3 id="rotation-version-title" className={styles.modalTitle}>Create New Version</h3>
             <input
+              aria-label="Version name"
               className={styles.versionNameInput}
               value={createVersionName}
               onChange={(event) => setCreateVersionName(event.target.value)}
@@ -4037,19 +4072,47 @@ export default function Rotations({ standalone = false }) {
       )}
 
       <header className={styles.header}>
-        {standalone ? (
-          <input
-            className={styles.titleInput}
-            value={standaloneOpponentLine}
-            onChange={(event) => {
-              setStandaloneOpponentLine(event.target.value);
-              setVaultStatus("");
-            }}
-            aria-label="Opponent line"
-          />
-        ) : (
-          <h1 className={styles.title}>{opponentLine}</h1>
-        )}
+        <div className={styles.chartTitle}>
+          {gameSelector}
+          {standalone ? (
+            <input
+              className={styles.titleInput}
+              value={standaloneOpponentLine}
+              onChange={(event) => {
+                setStandaloneOpponentLine(event.target.value);
+                customTitles?.set(rotationParam, event.target.value);
+                setVaultStatus("");
+              }}
+              aria-label="Opponent line"
+            />
+          ) : !gamePicker && (
+            <h1 className={styles.title}>{opponentLine}</h1>
+          )}
+        </div>
+        <div className={styles.versionTabs} role="group" aria-label="Rotation versions">
+          {versionOptions.map((version) => {
+            const isPublic = version.visibility === "public";
+            const canDelete = version.id !== FINAL_VERSION_ID && !isPublic
+              && (!standalone || !version.sourceRecordId || version.sourceRecordId === standaloneRecordId);
+            return (
+              <div key={version.id} className={styles.versionTab}>
+                <button type="button" className={styles.versionMenuItem} aria-pressed={version.id === activeVersionId}
+                  disabled={!gameHydrated} onClick={() => setActiveVersionId(version.id)}>
+                  {version.name}
+                  {isPublic && <span className={styles.versionBadge}>Public</span>}
+                </button>
+                {canDelete && (
+                  <button type="button" className={styles.versionDeleteButton} aria-label={`Delete version ${version.name}`}
+                    disabled={!gameHydrated} onClick={() => setDeleteVersionTarget(version)}>
+                    ×
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <button type="button" className={styles.versionCreateButton} aria-label="Add rotation version"
+            disabled={!gameHydrated} onClick={openCreateVersionModal}>+</button>
+        </div>
       </header>
 
       <section className={styles.sheetSection}>
