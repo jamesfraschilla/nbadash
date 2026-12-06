@@ -1,3 +1,4 @@
+import fullRotateUrl from "../assets/coverage/full-rotate.png";
 import wizardsLogoUrl from "../assets/WWizards_Primary_Icon.png";
 import { teamLogoUrl } from "../api.js";
 import { COVERAGE_ICON_OPTIONS } from "./coverageGraphicExport.js";
@@ -11,6 +12,7 @@ export const COVERAGE_BADGES = [
   ...COVERAGE_ICON_OPTIONS,
   { key: "late-red", label: "Late Red" },
   { key: "big-blitz", label: "Big Blitz" },
+  { key: "full-rotate", label: "Full Rotate", url: fullRotateUrl },
 ];
 export const ROSTER_LOGO = "roster";
 export const BLANK_COVERAGE = "blank";
