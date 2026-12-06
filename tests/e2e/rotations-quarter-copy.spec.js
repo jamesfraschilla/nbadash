@@ -191,3 +191,70 @@ test("duplicate-name option shows stints in the grid and PDF", async ({ page }, 
   await expect(cell(1, 0)).not.toHaveCSS("color", hiddenColor);
   await expect(cell(1, 0).locator("..")).toHaveCSS("border-top-style", "solid");
 });
+
+test("full lineups align with substitutions and two-player cells survive drag, save and PDF export", async ({ page }, testInfo) => {
+  await openRotations(page);
+  const cell = (quarter, row, position) => cells(page, quarter).nth(row * 5 + position);
+  const [bub, bc, tre, kg, fifth, substitute] = await cell(1, 0, 0).locator("option").evaluateAll(
+    (options) => options.slice(1, 7).map(({ value }) => value),
+  );
+  const start = [bub, bc, tre, kg, fifth];
+  const afterSub = [substitute, bc, tre, kg, fifth];
+  for (const [index, lineup] of [start, start, [...start].reverse(), afterSub].entries()) {
+    for (const [position, player] of lineup.entries()) await cell(1, index, position).selectOption(player);
+  }
+  await cell(1, 3, 0).selectOption({ label: "Multiple" });
+  const dialog = page.getByRole("dialog", { name: "Select two players" });
+  await expect(dialog.getByRole("combobox", { name: "First player" })).toHaveValue(substitute);
+  await dialog.getByRole("combobox", { name: "Second player" }).selectOption(bub);
+  await dialog.getByRole("button", { name: "Use both players" }).click();
+  const pair = `${substitute} / ${bub}`;
+  await expect(cell(1, 3, 0)).toHaveValue(pair);
+  await shiftDrag(page, cell(1, 3, 0), cell(1, 4, 0), { useCellPadding: true });
+  await expect(cell(1, 4, 0)).toHaveValue(pair);
+  for (const [position, player] of start.entries()) await cell(2, 0, position).selectOption(player);
+
+  await page.getByRole("button", { name: "Options", exact: false }).click();
+  await page.getByRole("checkbox", { name: "Show Full Lineups on page" }).check();
+  const q1 = cell(1, 0, 0).locator("xpath=ancestor::table");
+  await expect(q1.getByRole("rowheader", { name: "12:00" })).toHaveAttribute("rowspan", "3");
+  await expect(q1.getByRole("rowheader", { name: "9:00" }).locator("..")).toContainText(pair);
+  await expect(q1.getByRole("rowheader", { name: "10:00" })).toHaveCount(0);
+  await expect(cell(2, 0, 0).locator("xpath=ancestor::table").getByRole("rowheader", { name: "12:00" })).toBeVisible();
+
+  await page.evaluate(() => {
+    window.open = () => null;
+    const createObjectURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      if (blob.type === "application/pdf") window.rotationsTestPdf = blob;
+      return createObjectURL(blob);
+    };
+  });
+  await page.getByRole("button", { name: "Export PDF", exact: true }).click();
+  const exportDialog = page.getByRole("dialog", { name: "Export PDF" });
+  await expect(exportDialog.getByRole("button", { name: "Double Card" })).toBeDisabled();
+  await exportDialog.getByRole("button", { name: "Single Card" }).click();
+  await page.waitForFunction(() => Boolean(window.rotationsTestPdf));
+  const bytes = Uint8Array.from(await page.evaluate(async () => [...new Uint8Array(await window.rotationsTestPdf.arrayBuffer())]));
+  await writeFile(testInfo.outputPath("rotations-full-lineups.pdf"), bytes);
+  const pdf = await PDFDocument.load(bytes);
+  expect(pdf.getPageCount()).toBe(2);
+  const firstPage = pdf.getPage(0);
+  const contents = firstPage.node.Contents();
+  const streams = contents instanceof PDFArray ? contents.asArray() : [contents];
+  const text = streams.flatMap((ref) => {
+    const stream = pdf.context.lookup(ref, PDFRawStream);
+    const operators = new TextDecoder().decode(decodePDFRawStream(stream).decode());
+    return [...operators.matchAll(/<([0-9a-f]+)>\s*Tj/gi)].map((match) => Buffer.from(match[1], "hex").toString("ascii"));
+  });
+  expect(text).toContain("1st Quarter - Full Lineups");
+  expect(text).toContain("9:00");
+  expect(text).toContain(pair);
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(/rotation=[0-9a-f-]+/);
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await page.reload();
+  await expect(q1.getByRole("rowheader", { name: "9:00" })).toBeVisible();
+  await expect(cell(1, 4, 0)).toHaveValue(pair);
+});

@@ -773,3 +773,61 @@
   font-family: "DINalt", sans-serif;
   font-size: 15px;
 }
+
+.optionRow + .optionRow {
+  margin-top: 8px;
+}
+
+.modalPrimary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.multiPlayerField {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+
+.multiPlayerField select {
+  width: 100%;
+  padding: 6px 8px;
+}
+
+.fullLineupsScroll {
+  overflow-x: auto;
+}
+
+.withFullLineups {
+  min-width: 690px;
+}
+
+.fullLineupsTime {
+  width: 6%;
+}
+
+.fullLineupsGap {
+  width: 2%;
+}
+
+.rotationTable .fullLineupsGapCell {
+  border: 0;
+  background: var(--section-bg);
+}
+
+.rotationTable .fullLineupCell {
+  vertical-align: top;
+  padding-top: 7px;
+  overflow-wrap: anywhere;
+}
+
+.totalsNote {
+  margin: 0;
+  padding: 6px 9px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.withFullLineups .playerSelect {
+  font-size: clamp(11px, 1.1vw, 14px);
+}

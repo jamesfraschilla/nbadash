@@ -75,8 +75,11 @@ const STANDALONE_ROTATIONS_GAME = {
 };
 const DEFAULT_VERSION_OPTIONS = {
   hideNamesOnDuplicateRows: false,
+  showFullLineups: false,
 };
 const DEPTH_OUT_PREFIX = "__OUT__:";
+const MULTIPLE_PLAYERS_OPTION = "__rotation_multiple_players__";
+const PLAYER_PAIR_SEPARATOR = " / ";
 
 const TEAM_ROTATIONS_CONFIG = {
   washington: {
@@ -292,6 +295,26 @@ function normalizeName(value) {
   return String(value || "").trim().replace(/\s+/g, " ").toUpperCase();
 }
 
+function splitLineupCell(value) {
+  return normalizeName(value).split(PLAYER_PAIR_SEPARATOR).filter(Boolean);
+}
+
+function getFullLineupRows(rows, minuteLabels) {
+  const stints = [];
+  let previousKey;
+  minuteLabels.forEach((minute, index) => {
+    const players = POSITION_COLUMNS.map((_, position) => normalizeName(rows?.[index]?.[position]));
+    const key = JSON.stringify(players.map((value) => splitLineupCell(value).sort().join(PLAYER_PAIR_SEPARATOR)).sort());
+    if (key === previousKey) {
+      stints[stints.length - 1].length += 1;
+      return;
+    }
+    stints.push({ index, time: index === 0 || players.some(Boolean) ? `${minute}:00` : "", players, length: 1 });
+    previousKey = key;
+  });
+  return stints;
+}
+
 function parseDepthChartCell(value) {
   const raw = String(value || "").trim();
   if (!raw) return { raw: "", name: "", isOut: false };
@@ -395,6 +418,7 @@ function normalizeSavedLineups(rawLineups) {
 function normalizeVersionOptions(rawOptions) {
   return {
     hideNamesOnDuplicateRows: Boolean(rawOptions?.hideNamesOnDuplicateRows),
+    showFullLineups: Boolean(rawOptions?.showFullLineups),
   };
 }
 
@@ -1081,18 +1105,12 @@ function getExportNextRowValues(lineups, quarter, minuteIndex, minuteLabels = DE
 function getQuarterCellState({ rowValues, previousRowValues, nextRowValues, positionIndex, hideNamesOnDuplicateRows, minuteIndex, minuteCount }) {
   const value = rowValues[positionIndex] || "";
   const normalizedValue = normalizeName(value);
-  const nonBlank = rowValues.filter((entry) => normalizeName(entry));
+  const nonBlank = rowValues.map(normalizeName).filter(Boolean);
   const hasDuplicate = new Set(nonBlank).size !== nonBlank.length;
-  const isSubIn = Boolean(
-    normalizedValue
-      && previousRowValues
-      && !previousRowValues.some((entry) => normalizeName(entry) === normalizedValue)
-  );
-  const isSubOut = Boolean(
-    normalizedValue
-      && nextRowValues
-      && !nextRowValues.some((entry) => normalizeName(entry) === normalizedValue)
-  );
+  const cellPlayers = splitLineupCell(value);
+  const changedPlayers = (row) => row && cellPlayers.some((player) => !row.flatMap(splitLineupCell).includes(player));
+  const isSubIn = Boolean(changedPlayers(previousRowValues));
+  const isSubOut = Boolean(changedPlayers(nextRowValues));
   const showStints = hideNamesOnDuplicateRows && Boolean(normalizedValue);
   const hideName = Boolean(
     showStints
@@ -1248,9 +1266,11 @@ function drawPdfCell(page, {
   borderColor,
   drawTopBorder = true,
   drawBottomBorder = true,
+  drawSideBorders = true,
   strikeThrough = false,
+  textRowHeight = height,
 }) {
-  const drawFullBorder = drawTopBorder && drawBottomBorder;
+  const drawFullBorder = drawTopBorder && drawBottomBorder && drawSideBorders;
   page.drawRectangle({
     x,
     y,
@@ -1267,8 +1287,10 @@ function drawPdfCell(page, {
       thickness: 1,
       color: borderColor,
     });
-    drawBorder(x, y, x, y + height);
-    drawBorder(x + width, y, x + width, y + height);
+    if (drawSideBorders) {
+      drawBorder(x, y, x, y + height);
+      drawBorder(x + width, y, x + width, y + height);
+    }
     if (drawTopBorder) drawBorder(x, y + height, x + width, y + height);
     if (drawBottomBorder) drawBorder(x, y, x + width, y);
   }
@@ -1276,7 +1298,7 @@ function drawPdfCell(page, {
   if (text) {
     const textWidth = font.widthOfTextAtSize(text, fontSize);
     const textX = x + Math.max(0, (width - textWidth) / 2);
-    const textY = y + (height - fontSize) / 2 + 1;
+    const textY = y + height - (textRowHeight + fontSize) / 2 + 1;
     page.drawText(text, {
       x: textX,
       y: textY,
@@ -1313,7 +1335,7 @@ function getExportCellDisplay(cellState, pdfColors) {
   return { text: cellState.value, fillColor: pdfColors.white };
 }
 
-function drawPdfQuarterTable(page, font, x, topY, width, quarter, lineups, hideNamesOnDuplicateRows, playerFontSize, pdfColors, minuteLabels = DEFAULT_MINUTES, rowHeight = 18) {
+function drawPdfQuarterTable(page, font, x, topY, width, quarter, lineups, hideNamesOnDuplicateRows, playerFontSize, pdfColors, minuteLabels = DEFAULT_MINUTES, rowHeight = 18, fullLineups = false) {
   const titleHeight = PDF_QUARTER_TITLE_HEIGHT;
   const headerHeight = PDF_QUARTER_HEADER_HEIGHT;
   const timeColWidth = PDF_QUARTER_TIME_COL_WIDTH;
@@ -1328,7 +1350,7 @@ function drawPdfQuarterTable(page, font, x, topY, width, quarter, lineups, hideN
     borderColor: pdfColors.border,
     borderWidth: 1,
   });
-  page.drawText(`${quarterLabel(quarter)} Quarter`, {
+  page.drawText(`${quarterLabel(quarter)} Quarter${fullLineups ? " - Full Lineups" : ""}`, {
     x: x + 6,
     y: topY - titleHeight + 4,
     size: 12,
@@ -1342,9 +1364,9 @@ function drawPdfQuarterTable(page, font, x, topY, width, quarter, lineups, hideN
     y: headerY,
     width: timeColWidth,
     height: headerHeight,
-    text: "",
+    text: fullLineups ? "Time" : "",
     font,
-    fontSize: 10.5,
+    fontSize: fullLineups ? 8.5 : 10.5,
     fillColor: pdfColors.headerFill,
     textColor: pdfColors.bodyText,
     borderColor: pdfColors.border,
@@ -1364,45 +1386,61 @@ function drawPdfQuarterTable(page, font, x, topY, width, quarter, lineups, hideN
     });
   });
 
-  minuteLabels.forEach((minute, minuteIndex) => {
-    const rowY = headerY - ((minuteIndex + 1) * rowHeight);
+  const rows = fullLineups
+    ? getFullLineupRows(lineups[quarter], minuteLabels)
+    : minuteLabels.map((minute, index) => ({ minute, index, length: 1 }));
+  for (const row of rows) {
+    const height = row.length * rowHeight;
+    const rowY = headerY - row.index * rowHeight - height;
     drawPdfCell(page, {
       x,
       y: rowY,
       width: timeColWidth,
-      height: rowHeight,
-      text: String(minute),
+      height,
+      textRowHeight: rowHeight,
+      text: fullLineups ? row.time : String(row.minute),
       font,
-      fontSize: 10.5,
+      fontSize: fullLineups ? 8.5 : 10.5,
       fillColor: pdfColors.white,
       textColor: pdfColors.bodyText,
       borderColor: pdfColors.border,
     });
 
     POSITION_COLUMNS.forEach((_, index) => {
-      const cellState = getExportQuarterCellState(lineups, quarter, minuteIndex, index, hideNamesOnDuplicateRows, minuteLabels);
-      const display = getExportCellDisplay(cellState, pdfColors);
+      const cellState = fullLineups ? null : getExportQuarterCellState(lineups, quarter, row.index, index, hideNamesOnDuplicateRows, minuteLabels);
+      const display = fullLineups ? { text: row.players[index], fillColor: pdfColors.white } : getExportCellDisplay(cellState, pdfColors);
       drawPdfCell(page, {
-        x: x + timeColWidth + (index * playerColWidth),
+        x: x + timeColWidth + index * playerColWidth,
         y: rowY,
         width: playerColWidth,
-        height: rowHeight,
+        height,
+        textRowHeight: rowHeight,
         text: display.text,
         font,
-        fontSize: playerFontSize,
+        fontSize: Math.min(playerFontSize, getFittedPdfPlayerNameFontSize(font, [display.text], playerColWidth)),
         fillColor: display.fillColor,
         textColor: pdfColors.bodyText,
         borderColor: pdfColors.border,
-        drawTopBorder: !cellState.hideName,
-        drawBottomBorder: !cellState.continuesNextMinute,
+        drawTopBorder: !cellState?.hideName,
+        drawBottomBorder: !cellState?.continuesNextMinute,
+        drawSideBorders: !fullLineups,
       });
     });
-  });
+  }
+
+  if (fullLineups) {
+    page.drawLine({
+      start: { x: x + width, y: headerY },
+      end: { x: x + width, y: headerY - rowHeight * minuteLabels.length },
+      thickness: 1,
+      color: pdfColors.border,
+    });
+  }
 
   return titleHeight + headerHeight + (rowHeight * minuteLabels.length);
 }
 
-function drawRotationsPdfColumn(page, { lineups, font, side, quarters, hideNamesOnDuplicateRows, pdfColors, minuteLabels = DEFAULT_MINUTES }) {
+function drawRotationsPdfColumn(page, { lineups, font, side, quarters, hideNamesOnDuplicateRows, pdfColors, minuteLabels = DEFAULT_MINUTES, fullLineups = false }) {
   const pageWidth = page.getWidth();
   const pageHeight = page.getHeight();
   const columnWidth = 4.05 * 72;
@@ -1423,7 +1461,7 @@ function drawRotationsPdfColumn(page, { lineups, font, side, quarters, hideNames
   const quarterPlayerColWidth = (columnWidth - PDF_QUARTER_TIME_COL_WIDTH) / POSITION_COLUMNS.length;
   const playerFontSize = getFittedPdfPlayerNameFontSize(
     font,
-    getExportPlayerNames(lineups),
+    getExportPlayerNames(lineups).filter((name) => splitLineupCell(name).length === 1),
     quarterPlayerColWidth
   );
 
@@ -1439,7 +1477,8 @@ function drawRotationsPdfColumn(page, { lineups, font, side, quarters, hideNames
     playerFontSize,
     pdfColors,
     minuteLabels,
-    quarterRowHeight
+    quarterRowHeight,
+    fullLineups
   );
   drawPdfQuarterTable(
     page,
@@ -1453,7 +1492,8 @@ function drawRotationsPdfColumn(page, { lineups, font, side, quarters, hideNames
     playerFontSize,
     pdfColors,
     minuteLabels,
-    quarterRowHeight
+    quarterRowHeight,
+    fullLineups
   );
 }
 
@@ -1733,6 +1773,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [confirmResetTarget, setConfirmResetTarget] = useState(null);
   const [copyMinutesTarget, setCopyMinutesTarget] = useState(null);
+  const [multipleTarget, setMultipleTarget] = useState(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [createVersionOpen, setCreateVersionOpen] = useState(false);
   const [createVersionName, setCreateVersionName] = useState("");
@@ -1983,6 +2024,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
     setPlayerDrafts({});
     setNewPlayerDraft({ name: "", display: "", personId: "" });
     setCreateVersionOpen(false);
+    setMultipleTarget(null);
     setCreateVersionPublic(false);
     setDeleteVersionTarget(null);
   }, [effectiveGameId, monitoredTeamScope]);
@@ -2575,8 +2617,8 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
       const counts = {};
       (lineups[quarter] || []).forEach((row) => {
         row.forEach((value) => {
-          const name = normalizeName(value);
-          if (!name) return;
+          const [name, alternative] = splitLineupCell(value);
+          if (!name || alternative) return;
           counts[name] = (counts[name] || 0) + 1;
         });
       });
@@ -2609,6 +2651,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
     return values;
   }, [lineups]);
 
+  const hasPlayerPairs = getExportPlayerNames(lineups).some((value) => splitLineupCell(value).length > 1);
   const allQuarterTotal = quarterTotals[1] + quarterTotals[2] + quarterTotals[3] + quarterTotals[4];
   const opponentLine = useMemo(
     () => (standalone ? standaloneOpponentLine : buildOpponentLine(game, monitoredTeam)),
@@ -3296,7 +3339,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
   };
 
   const handleExportPdf = async (cardLayout) => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || (cardLayout === "double" && versionDisplayOptions.showFullLineups)) return;
     setExportModalOpen(false);
     const pdfWindow = window.open("", "_blank");
     if (pdfWindow?.document) {
@@ -3312,12 +3355,13 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
     const pageOne = pdfDoc.addPage([612, 792]);
     const pageTwo = pdfDoc.addPage([612, 792]);
 
-    const drawPdfColumn = (page, side, quarters) => {
+    const drawPdfColumn = (page, side, quarters, fullLineups = false) => {
       drawRotationsPdfColumn(page, {
         lineups,
         font: pdfFont,
         side,
         quarters,
+        fullLineups,
         hideNamesOnDuplicateRows: versionDisplayOptions.hideNamesOnDuplicateRows,
         pdfColors,
         minuteLabels,
@@ -3327,6 +3371,10 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
     if (cardLayout === "single") {
       drawPdfColumn(pageOne, "left", [1, 2]);
       drawPdfColumn(pageTwo, "right", [3, 4]);
+      if (versionDisplayOptions.showFullLineups) {
+        drawPdfColumn(pageOne, "right", [1, 2], true);
+        drawPdfColumn(pageTwo, "left", [3, 4], true);
+      }
     } else {
       ["left", "right"].forEach((side) => {
         drawPdfColumn(pageOne, side, [1, 2]);
@@ -3779,6 +3827,14 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
                   />
                   <span>Hide Names on Duplicate Rows</span>
                 </label>
+                <label className={styles.optionRow}>
+                  <input
+                    type="checkbox"
+                    checked={versionDisplayOptions.showFullLineups}
+                    onChange={(event) => updateActiveVersionOptions("showFullLineups", event.target.checked)}
+                  />
+                  <span>Show Full Lineups on page</span>
+                </label>
               </div>
             )}
           </div>
@@ -3808,12 +3864,45 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
             <button type="button" className={styles.modalPrimary} onClick={() => handleExportPdf("single")}>
               Single Card
             </button>
-            <button type="button" className={styles.modalPrimary} onClick={() => handleExportPdf("double")}>
+            <button type="button" className={styles.modalPrimary} disabled={versionDisplayOptions.showFullLineups}
+              onClick={() => handleExportPdf("double")}>
               Double Card
             </button>
+            {versionDisplayOptions.showFullLineups && <p className={styles.stateMessage}>The second half is reserved for full lineups.</p>}
             <button type="button" className={styles.modalSecondary} onClick={() => setExportModalOpen(false)}>
               Cancel
             </button>
+          </div>
+        </div>
+      )}
+
+      {multipleTarget && (
+        <div className={styles.modalOverlay} onClick={() => setMultipleTarget(null)}>
+          <div className={styles.modalCard} role="dialog" aria-modal="true" aria-labelledby="multiple-players-title"
+            onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape") setMultipleTarget(null); }}>
+            <h3 id="multiple-players-title" className={styles.modalTitle}>Select two players</h3>
+            {["First", "Second"].map((label, index) => (
+              <label key={label} className={styles.multiPlayerField}>
+                {label} player
+                <select value={multipleTarget.players[index]} onChange={(event) => {
+                  const value = event.target.value;
+                  setMultipleTarget((current) => ({
+                    ...current, players: current.players.map((name, i) => i === index ? value : name),
+                  }));
+                }}>
+                  <option value="">Choose a player</option>
+                  {playerOptions.filter((name) => name !== multipleTarget.players[1 - index]).map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <button type="button" className={styles.modalPrimary} disabled={multipleTarget.versionId !== activeVersionId || !multipleTarget.players.every(Boolean)} onClick={() => {
+              const { quarter, minuteIndex, positionIndex, players: selected } = multipleTarget;
+              updateLineupCell(quarter, minuteIndex, positionIndex, selected.join(PLAYER_PAIR_SEPARATOR));
+              setMultipleTarget(null);
+            }}>Use both players</button>
+            <button type="button" className={styles.modalSecondary} onClick={() => setMultipleTarget(null)}>Cancel</button>
           </div>
         </div>
       )}
@@ -4189,6 +4278,9 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
             </tfoot>
           </table>
         )}
+        {!collapsed.restrictions && hasPlayerPairs && (
+          <p className={styles.totalsNote}>A two-player cell counts as one lineup slot. Individual minute totals include single-player cells.</p>
+        )}
       </section>
 
       {playersOpen && (
@@ -4380,8 +4472,12 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
 
       {QUARTERS.map((quarter) => {
         const sectionKey = `q${quarter}`;
+        const showFullLineups = versionDisplayOptions.showFullLineups;
+        const fullLineups = showFullLineups ? new Map(
+          getFullLineupRows(lineups[quarter], minuteLabels).map((row) => [row.index, row])
+        ) : null;
         return (
-          <section key={quarter} className={styles.sheetSection}>
+          <section key={quarter} className={`${styles.sheetSection} ${showFullLineups ? styles.fullLineupsScroll : ""}`}>
             <div className={styles.sectionHeaderRow}>
               <button type="button" className={styles.sectionHeaderButton} onClick={() => toggleSection(sectionKey)}>
                 {quarterLabel(quarter)} Quarter
@@ -4399,11 +4495,36 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
               </button>
             </div>
             {!collapsed[sectionKey] && (
-              <table className={styles.rotationTable}>
+              <table className={`${styles.rotationTable} ${showFullLineups ? styles.withFullLineups : ""}`}>
+                {showFullLineups && (
+                  <>
+                    <colgroup>
+                      <col className={styles.fullLineupsTime} />
+                      <col span="5" />
+                    </colgroup>
+                    <colgroup><col className={styles.fullLineupsGap} /></colgroup>
+                    <colgroup>
+                      <col className={styles.fullLineupsTime} />
+                      <col span="5" />
+                    </colgroup>
+                  </>
+                )}
                 <thead>
+                  {showFullLineups && (
+                    <tr>
+                      <th colSpan={6} scope="colgroup">Rotation Chart</th>
+                      <th className={styles.fullLineupsGapCell} aria-hidden="true" />
+                      <th colSpan={6} scope="colgroup">Full Lineups</th>
+                    </tr>
+                  )}
                   <tr>
                     <th>Time</th>
                     {POSITION_COLUMNS.map((position) => <th key={`pos-${quarter}-${position}`}>{position}</th>)}
+                    {showFullLineups && <>
+                      <th className={styles.fullLineupsGapCell} aria-hidden="true" />
+                      <th>Time</th>
+                      {POSITION_COLUMNS.map((position) => <th key={`summary-${position}`}>{position}</th>)}
+                    </>}
                   </tr>
                 </thead>
                 <tbody>
@@ -4411,6 +4532,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
                     const rowValues = lineups[quarter]?.[minuteIndex] || [];
                     const previousRowValues = getPreviousRowValues(quarter, minuteIndex);
                     const nextRowValues = getNextRowValues(quarter, minuteIndex);
+                    const fullLineup = fullLineups?.get(minuteIndex);
 
                     return (
                       <tr key={`minute-row-${quarter}-${minute}`}>
@@ -4525,18 +4647,36 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
                               <select
                                 className={styles.playerSelect}
                                 value={cellState.value}
-                                onChange={(event) => updateLineupCell(quarter, minuteIndex, positionIndex, event.target.value)}
+                                title={cellState.value || undefined}
+                                onChange={(event) => {
+                                  const value = event.target.value;
+                                  if (value === MULTIPLE_PLAYERS_OPTION) {
+                                    const selected = splitLineupCell(cellState.value).filter((name) => playerOptions.includes(name));
+                                    setMultipleTarget({ quarter, minuteIndex, positionIndex, versionId: activeVersionId, players: [selected[0] || "", selected[1] || ""] });
+                                  } else {
+                                    updateLineupCell(quarter, minuteIndex, positionIndex, value);
+                                  }
+                                }}
                               >
                                 <option value=""> </option>
+                                {cellState.value && !playerOptions.includes(cellState.value) && <option value={cellState.value}>{cellState.value}</option>}
                                 {playerOptions.map((option) => (
                                   <option key={`${quarter}-${minute}-${position}-${option}`} value={option}>
                                     {option}
                                   </option>
                                 ))}
+                                <option value={MULTIPLE_PLAYERS_OPTION}>Multiple</option>
                               </select>
                             </td>
                           );
                         })}
+                        {showFullLineups && <td className={styles.fullLineupsGapCell} aria-hidden="true" />}
+                        {fullLineup && <>
+                          <th className={styles.fullLineupCell} scope="row" rowSpan={fullLineup.length}>{fullLineup.time}</th>
+                          {fullLineup.players.map((name, index) => (
+                            <td className={styles.fullLineupCell} key={index} rowSpan={fullLineup.length}>{name}</td>
+                          ))}
+                        </>}
                       </tr>
                     );
                   })}
