@@ -7,11 +7,12 @@ async function openRotations(page) {
   await page.route("**/functions/v1/**", route => route.fulfill({ status: 503, json: {} }));
   await page.route("**/rest/v1/**", route => route.fulfill({ status: 503, json: {} }));
   await page.goto("http://127.0.0.1:4174/nbadash/#/graphics?graphic=rotations");
+  await page.getByRole("button", { name: "Build Custom", exact: true }).click();
   await expect(page.getByRole("button", { name: "Copy Minutes", exact: true })).toHaveCount(4);
 }
 async function selectPlayer(page, quarter, index, optionIndex = 0) {
   const cell = cells(page, quarter).nth(index);
-  const options = await cell.locator("option").evaluateAll(nodes => nodes.map(n => n.value).filter(Boolean));
+  const options = await cell.locator("option").evaluateAll(nodes => nodes.map(n => n.value).filter((value) => value && value !== "__rotation_multiple_players__"));
   await cell.selectOption(options[optionIndex]);
 }
 test("quarter copy matches the whole pattern, disables its own period, supports Undo and preserves saved data", async ({ page }) => {
@@ -83,7 +84,6 @@ async function shiftDrag(page, source, target, { useCellPadding = false } = {}) 
 test("shift-drag fills from the whole cell and shows the copied names before hiding duplicates again", async ({ page }) => {
   await openRotations(page);
   await selectPlayer(page, 1, 0);
-  await page.getByRole("button", { name: "Options", exact: false }).click();
   await page.getByRole("checkbox", { name: "Hide Names on Duplicate Rows" }).check();
   const cell = (row) => page.locator(`td[data-quarter="1"][data-minute-index="${row}"][data-position-index="0"]`);
   const player = await cell(0).locator("select").inputValue();
@@ -120,7 +120,7 @@ test("shift-dragging a blank clears cells above and below and preserves the neig
 test("duplicate-name option shows stints in the grid and PDF", async ({ page }, testInfo) => {
   await openRotations(page);
   const cell = (row, position) => cells(page, 1).nth(row * 5 + position);
-  const players = await cell(0, 0).locator("option").evaluateAll((options) => options.map((option) => option.value).filter(Boolean).slice(0, 6));
+  const players = await cell(0, 0).locator("option").evaluateAll((options) => options.map((option) => option.value).filter((value) => value && value !== "__rotation_multiple_players__").slice(0, 6));
   const [first, second, third, fourth, fifth, substitute] = players;
   const lineups = [
     [first, second, third, fourth, fifth],
@@ -134,7 +134,6 @@ test("duplicate-name option shows stints in the grid and PDF", async ({ page }, 
     for (const [position, name] of lineup.entries()) await cell(row, position).selectOption(name);
   }
   await cells(page, 2).nth(0).selectOption(substitute);
-  await page.getByRole("button", { name: "Options", exact: false }).click();
   const hideNames = page.getByRole("checkbox", { name: "Hide Names on Duplicate Rows" });
   await hideNames.check();
 
@@ -196,14 +195,23 @@ test("full lineups align with substitutions and two-player cells survive drag, s
   await openRotations(page);
   const cell = (quarter, row, position) => cells(page, quarter).nth(row * 5 + position);
   const [bub, bc, tre, kg, fifth, substitute] = await cell(1, 0, 0).locator("option").evaluateAll(
-    (options) => options.slice(1, 7).map(({ value }) => value),
+    (options) => options.slice(2, 8).map(({ value }) => value),
   );
   const start = [bub, bc, tre, kg, fifth];
   const afterSub = [substitute, bc, tre, kg, fifth];
   for (const [index, lineup] of [start, start, [...start].reverse(), afterSub].entries()) {
     for (const [position, player] of lineup.entries()) await cell(1, index, position).selectOption(player);
   }
-  await cell(1, 3, 0).selectOption({ label: "Multiple" });
+  await expect(cell(1, 3, 0).locator("option").first()).toHaveText("*Multiple*");
+  const depth = page.getByRole("button", { name: "Reset Depth Chart" }).locator("xpath=ancestor::section[1]").locator("select").first();
+  await expect(depth.locator("option").first()).toHaveText("*Multiple*");
+  await depth.selectOption({ label: "*Multiple*" });
+  const depthDialog = page.getByRole("dialog", { name: "Select two players" });
+  await depthDialog.getByRole("combobox", { name: "First player" }).selectOption(bub);
+  await depthDialog.getByRole("combobox", { name: "Second player" }).selectOption(bc);
+  await depthDialog.getByRole("button", { name: "Use both players" }).click();
+  await expect(depth).toHaveValue(`${bub} / ${bc}`);
+  await cell(1, 3, 0).selectOption({ label: "*Multiple*" });
   const dialog = page.getByRole("dialog", { name: "Select two players" });
   await expect(dialog.getByRole("combobox", { name: "First player" })).toHaveValue(substitute);
   await dialog.getByRole("combobox", { name: "Second player" }).selectOption(bub);
@@ -214,7 +222,6 @@ test("full lineups align with substitutions and two-player cells survive drag, s
   await expect(cell(1, 4, 0)).toHaveValue(pair);
   for (const [position, player] of start.entries()) await cell(2, 0, position).selectOption(player);
 
-  await page.getByRole("button", { name: "Options", exact: false }).click();
   await page.getByRole("checkbox", { name: "Show Full Lineups on page" }).check();
   const q1 = cell(1, 0, 0).locator("xpath=ancestor::table");
   await expect(q1.getByRole("rowheader", { name: "12:00" })).toHaveAttribute("rowspan", "3");
@@ -257,4 +264,5 @@ test("full lineups align with substitutions and two-player cells survive drag, s
   await page.reload();
   await expect(q1.getByRole("rowheader", { name: "9:00" })).toBeVisible();
   await expect(cell(1, 4, 0)).toHaveValue(pair);
+  await expect(depth).toHaveValue(`${bub} / ${bc}`);
 });

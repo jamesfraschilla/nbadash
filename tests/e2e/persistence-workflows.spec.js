@@ -21,7 +21,7 @@ test("Graphics opens on a neutral landing page with Rotations first", async ({ p
   await expect(page).toHaveURL(/#\/graphics$/);
 });
 
-test("Rotations reopens the guest user's most recently saved Graphics draft", async ({ page }) => {
+test("Rotations reopens the guest user's saved Graphics draft from its direct link", async ({ page }) => {
   await page.route("**/functions/v1/**", (route) => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
   // This is a guest/local-persistence test. A successful empty remote vault
   // response authoritatively clears local drafts, racing the simulated save.
@@ -30,6 +30,7 @@ test("Rotations reopens the guest user's most recently saved Graphics draft", as
     contentType: "application/json", body: "[]",
   }));
   await page.goto(appUrl("/graphics?graphic=rotations"));
+  await page.getByRole("button", { name: "Build Custom" }).click();
   await page.getByLabel("Opponent line").fill("VS PERSISTENCE TEST");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/rotation=[0-9a-f-]+/);
@@ -47,7 +48,7 @@ test("Rotations reopens the guest user's most recently saved Graphics draft", as
 
   await page.goto(appUrl("/tools?tab=visual-drill"));
   await expect(page.getByRole("heading", { name: "Visual Drill", exact: true })).toBeVisible();
-  await page.goto(appUrl("/graphics?graphic=rotations"));
+  await page.goto(appUrl(`/graphics?graphic=rotations&rotation=${savedId}`));
   await expect.poll(localDraft).toBe("VS PERSISTENCE TEST");
 
   await expect(page).toHaveURL(/rotation=[0-9a-f-]+/);
@@ -134,9 +135,11 @@ test("Graphics Rotations and the game dashboard share every named version", asyn
   });
 
   await page.goto(appUrl("/graphics?graphic=rotations"));
-  const charts = page.getByRole("combobox", { name: "Rotation chart", exact: true });
+  const charts = page.getByRole("combobox", { name: "Select Game", exact: true });
   const custom = page.getByRole("textbox", { name: "Opponent line", exact: true });
-  await expect(charts).toHaveValue("");
+  await expect(charts).toHaveValue(game.gameId);
+  await expect(page.getByRole("checkbox", { name: "Show Full Lineups on page" })).toBeVisible();
+  await page.getByRole("button", { name: "Build Custom" }).click();
   await custom.fill("Separate custom plan");
   await expect(charts.getByRole("option", { name: "12/6/26 · @ NYK" })).toHaveCount(1);
   await expect(charts.getByRole("option", { name: "12/10/26 · @ IND" })).toHaveCount(1);
@@ -151,10 +154,14 @@ test("Graphics Rotations and the game dashboard share every named version", asyn
   await page.getByRole("button", { name: "Copy Current Version" }).click();
   await expect(versions.getByRole("button", { name: "No Alex", exact: true })).toHaveAttribute("aria-pressed", "true");
   const firstCell = page.locator('td[data-quarter="1"] select').first();
-  const playerId = await firstCell.locator("option").nth(1).getAttribute("value");
+  const playerId = await firstCell.locator("option").nth(2).getAttribute("value");
   await firstCell.selectOption(playerId);
-  await charts.selectOption("");
-  await expect(custom).toHaveValue("Separate custom plan");
+  await expect.poll(async () => {
+    const raw = await page.evaluate((id) => localStorage.getItem(`rotations:game:v1:${id}`), game.gameId);
+    return Boolean(raw?.includes(playerId));
+  }).toBe(true);
+  await page.getByRole("button", { name: "Build Custom" }).click();
+  await expect(custom).toHaveValue("VS OPPONENT");
   const remoteGame = () => remote.get(`eq.game:eq.${game.gameId}`)?.payload;
   await expect.poll(() => remoteGame()?.versions.map(({ name }) => name)).toEqual(["Final", "No Alex"]);
 
@@ -173,4 +180,84 @@ test("Graphics Rotations and the game dashboard share every named version", asyn
   await expect(versions.getByRole("button", { name: "Dashboard Plan", exact: true })).toHaveAttribute("aria-pressed", "true");
   await versions.getByRole("button", { name: "No Alex", exact: true }).click();
   await expect(firstCell).toHaveValue(playerId);
+});
+
+test("Select Game stays mounted while loading and follows the live Wizards game until final", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-06T20:00:00-05:00") });
+  const awayTeam = { teamId: "1610612764", teamTricode: "WAS", teamCity: "Washington" };
+  const fixture = (gameId, gameDate, tricode, teamId, gameStatus, gameTimeUTC) => ({
+    gameId, gameDate, gameTimeUTC, awayTeam, homeTeam: { teamId, teamTricode: tricode, teamCity: tricode },
+    gameStatus, gameStatusText: "", period: gameStatus === 2 ? 4 : 0,
+    playByPlayActions: gameStatus === 2
+      ? [{ actionNumber: 1, actionType: "jumpball", period: 1, clock: "PT12M00.00S", teamId: awayTeam.teamId }]
+      : [],
+    boxScore: { away: { players: [] }, home: { players: [] } },
+  });
+  const past = fixture("0022600108", "2026-10-24", "CHI", "1610612741", 3, "2026-10-25T00:00:00Z");
+  const live = fixture("0022601208", "2026-12-06", "NYK", "1610612752", 2, "2026-12-06T23:00:00Z");
+  const next = fixture("0022601218", "2026-12-10", "IND", "1610612754", 1, "2026-12-11T00:00:00Z");
+  let final = false;
+  let releaseNextLoad;
+  const nextLoad = new Promise((resolve) => { releaseNextLoad = resolve; });
+  await page.route("**/functions/v1/**", (route) => route.fulfill({ status: 503, json: {} }));
+  await page.route("**/functions/v1/team-games?**", (route) => route.fulfill({ json: { games: [past, { ...live, gameStatus: 1 }, next] } }));
+  await page.route("**/functions/v1/scoreboard", (route) => route.fulfill({ json: route.request().postDataJSON().date === live.gameDate
+    ? [{ ...live, gameStatus: final ? 3 : 2 }] : [] }));
+  await page.route("**/functions/v1/game-metadata", async (route) => {
+    const { primaryGameId, liveGameId } = route.request().postDataJSON();
+    const id = primaryGameId || liveGameId;
+    if (id === next.gameId) await nextLoad;
+    const game = [past, live, next].find((candidate) => candidate.gameId === id);
+    return route.fulfill({ json: game ? { game } : {} });
+  });
+  await page.route("**/rest/v1/**", (route) => route.fulfill({ json: [] }));
+
+  await page.goto(appUrl("/graphics?graphic=rotations"));
+  const chart = page.getByRole("combobox", { name: "Select Game", exact: true });
+  await expect(chart).toHaveValue(live.gameId);
+  await expect(chart.locator("option:checked")).toHaveText("12/6/26 · @ NYK");
+  await expect(page.getByRole("checkbox", { name: "Hide Names on Duplicate Rows" })).toBeVisible();
+  const original = await chart.elementHandle();
+  const position = await chart.boundingBox();
+  final = true;
+  await page.clock.fastForward(31_000);
+  try {
+    await expect(chart).toHaveValue(next.gameId);
+    await expect(page.getByText("Loading rotations...", { exact: true })).toBeVisible();
+    expect(await original.evaluate((node, active) => node === active, await chart.elementHandle())).toBe(true);
+    expect(await chart.boundingBox()).toEqual(position);
+  } finally {
+    releaseNextLoad();
+  }
+  await expect(page.getByRole("checkbox", { name: "Show Full Lineups on page" })).toBeVisible();
+  expect(await chart.boundingBox()).toEqual(position);
+});
+
+test("the Custom selector lists and opens only the signed-in owner's rotation charts", async ({ page }) => {
+  const records = [
+    { id: "00000000-0000-4000-8000-000000000011", owner_id: "00000000-0000-4000-8000-000000000001", title: "My custom rotation" },
+    { id: "00000000-0000-4000-8000-000000000022", owner_id: "00000000-0000-4000-8000-000000000002", title: "Other user's rotation" },
+  ].map((record) => ({
+    ...record, type: "rotations_tool", created_at: "2026-12-05T12:00:00Z", updated_at: "2026-12-05T12:00:00Z",
+    payload: { opponentLine: record.title, teamScope: "washington", periodMinutes: 12 },
+  }));
+  await page.route("**/functions/v1/**", (route) => route.fulfill({ status: 503, json: {} }));
+  await page.route("**/rest/v1/**", (route) => route.fulfill({ json: [] }));
+  await page.route("**/rest/v1/user_tool_records?**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get("owner_id")).toBe(`eq.${records[0].owner_id}`);
+    const match = records.filter((record) => params.get("owner_id") === `eq.${record.owner_id}`
+      && (!params.has("id") || params.get("id") === `eq.${record.id}`));
+    return route.fulfill({ json: match });
+  });
+  await page.goto("visual-test.html#/graphics?graphic=rotations");
+  await page.evaluate((id) => window.renderOwnedRotationsFixture(id), records[0].owner_id);
+  const custom = page.getByRole("combobox", { name: "Custom", exact: true });
+  await expect(custom.getByRole("option", { name: records[0].title })).toHaveCount(1);
+  await expect(custom.getByRole("option", { name: records[1].title })).toHaveCount(0);
+  await custom.selectOption(records[0].id);
+  await expect(page.getByRole("textbox", { name: "Opponent line", exact: true })).toHaveValue(records[0].title);
+  await page.getByRole("button", { name: "Build Custom" }).click();
+  await expect(page.getByRole("textbox", { name: "Opponent line", exact: true })).toHaveValue("VS OPPONENT");
+  await expect(custom).toHaveValue("");
 });

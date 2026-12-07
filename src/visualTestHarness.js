@@ -278,3 +278,15 @@ window.runToolConflictRegression = async () => {
     return error?.message || String(error);
   }
 };
+
+window.renderOwnedRotationsFixture = async (userId) => {
+  const { default: Rotations } = await import("./pages/Rotations.jsx");
+  const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+  const { HashRouter } = await import("react-router-dom");
+  createRoot(document.querySelector("#root")).render(
+    React.createElement(QueryClientProvider, { client: new QueryClient() },
+      React.createElement(AuthContext.Provider, { value: { user: { id: userId }, accountsEnabled: true } },
+        React.createElement(HashRouter, null, React.createElement(Rotations, { standalone: true }))),
+    ),
+  );
+};

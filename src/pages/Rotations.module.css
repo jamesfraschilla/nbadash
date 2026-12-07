@@ -831,3 +831,35 @@
 .withFullLineups .playerSelect {
   font-size: clamp(11px, 1.1vw, 14px);
 }
+
+.graphicsShell {
+  padding-bottom: 0;
+}
+
+.embeddedPage {
+  min-height: 0;
+  padding-inline: 0;
+}
+
+.chartSelectors {
+  width: min(var(--table-max-width), 100%);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 380px) auto;
+  justify-content: start;
+  align-items: end;
+  gap: 8px 10px;
+}
+
+.chartSelectors .gamePicker {
+  width: 100%;
+}
+
+.chartSelectors > button {
+  min-height: 36px;
+  white-space: nowrap;
+}
+
+.chartSelectors > label:last-child {
+  grid-column: 1;
+}

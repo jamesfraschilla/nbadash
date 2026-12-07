@@ -2,9 +2,9 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../auth/useAuth.js";
-import { useGame } from "../queries.js";
+import { useGame, useGamesByDate } from "../queries.js";
 import { fetchTeamSeasonFixtures } from "../api.js";
-import { formatGameDateLabel } from "../utils.js";
+import { formatDateInputInTimeZone, formatGameDateLabel } from "../utils.js";
 import {
   fetchRemotePregamePlayers,
   getTeamBoxScorePlayers,
@@ -1704,55 +1704,166 @@ export default function Rotations({ standalone = false }) {
   return standalone ? <GraphicsRotations /> : <RotationsEditor />;
 }
 
+function useOwnedRotationRecords(vaultUserId, remote, enabled = true) {
+  return useQuery({
+    queryKey: ["standalone-rotations-owned-records", vaultUserId],
+    queryFn: async () => {
+      if (remote) {
+        try {
+          return await listSavedToolRecordsRemote(vaultUserId, ROTATIONS_VAULT_VERSION_LIST_OPTIONS);
+        } catch (error) {
+          console.error("Failed to load saved rotations from My Vault.", error);
+        }
+      }
+      return listSavedToolRecords(vaultUserId, ROTATIONS_VAULT_VERSION_LIST_OPTIONS);
+    },
+    enabled: Boolean(enabled && vaultUserId),
+    staleTime: ROTATIONS_REMOTE_REFERENCE_STALE_TIME_MS,
+    refetchOnWindowFocus: true,
+  });
+}
+
 function GraphicsRotations() {
   const [params, setParams] = useSearchParams();
-  const gameId = params.get("rotationsGame") || "";
+  const { accountsEnabled, user } = useAuth();
+  const selectedGameId = params.get("rotationsGame") || "";
+  const recordId = selectedGameId ? "" : params.get("rotation") || "";
+  const newCustomId = selectedGameId || recordId ? "" : params.get("rotationCustom") || "";
+  const custom = Boolean(recordId || newCustomId);
+  const pendingSave = useRef(null);
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState("");
   const [customTitles] = useState(() => new Map());
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(interval);
+  }, []);
   const { data: games = [], isPending, isError } = useQuery({
     queryKey: ["rotations-wizards-fixtures"],
     queryFn: () => fetchTeamSeasonFixtures("1610612764"),
     staleTime: 5 * 60_000,
+    refetchInterval: 5 * 60_000,
     retry: false,
   });
+  const { data: ownedRecords = [], isPending: ownedPending } = useOwnedRotationRecords(user?.id, accountsEnabled);
+  const today = formatDateInputInTimeZone(new Date(now));
+  const yesterday = formatDateInputInTimeZone(new Date(now - 24 * 60 * 60_000));
   const washington = TEAM_ROTATIONS_CONFIG.washington;
-  const options = games.flatMap((game) => {
+  const isWizards = (game) => washington.matches(game.awayTeam) || washington.matches(game.homeTeam);
+  const scoreboard = useGamesByDate(today, { retry: false, refetchInterval: 30_000 });
+  const previousScoreboard = useGamesByDate(yesterday, {
+    enabled: games.some((game) => game.gameDate === yesterday && isWizards(game)
+      && now - Date.parse(game.gameTimeUTC) < 8 * 60 * 60_000),
+    retry: false,
+    refetchInterval: 30_000,
+  });
+  const byId = new Map(games.filter(isWizards).map((game) => [game.gameId, game]));
+  for (const game of [...(previousScoreboard.data || []), ...(scoreboard.data || [])].filter(isWizards)) {
+    byId.set(game.gameId, { ...byId.get(game.gameId), ...game });
+  }
+  const options = [...byId.values()].sort((left, right) => (
+    String(left.gameDate).localeCompare(String(right.gameDate)) || String(left.gameTimeUTC).localeCompare(String(right.gameTimeUTC))
+  )).flatMap((game) => {
     const away = washington.matches(game.awayTeam);
     const opponent = away ? game.homeTeam : game.awayTeam;
-    if (!(away || washington.matches(game.homeTeam)) || !Number(opponent?.teamId)) return [];
+    if (!Number(opponent?.teamId)) return [];
     return [{
       id: game.gameId,
       date: game.gameDate,
+      status: Number(game.gameStatus),
+      statusText: String(game.gameStatusText || ""),
+      tip: Date.parse(game.gameTimeUTC),
       label: `${formatGameDateLabel(game.gameDate)} · ${away ? "@" : "VS"} ${opponent.teamTricode || opponent.teamName}`,
     }];
   });
-  const selectGame = (id) => {
-    const next = new URLSearchParams(params);
-    if (id) {
-      next.set("rotationsGame", id);
-      const date = options.find((game) => game.id === id)?.date;
+  const awaitingSchedule = isPending || scoreboard.isLoading || previousScoreboard.isLoading;
+  const available = (option) => !/cancel|postpon|suspend/i.test(option.statusText);
+  const nextGame = options.find((option) => option.status === 2 && option.date >= yesterday && available(option))
+    || options.find((option) => option.status === 1 && option.date >= today && available(option)
+      && (!Number.isFinite(option.tip) || option.tip >= now - 4 * 60 * 60_000));
+  const fallbackGameId = awaitingSchedule ? "" : nextGame?.id || "";
+  const [automaticGameId, setAutomaticGameId] = useState("");
+  useEffect(() => {
+    if (selectedGameId || custom || awaitingSchedule || fallbackGameId === automaticGameId) return undefined;
+    let active = true;
+    Promise.resolve(pendingSave.current?.()).then(() => {
+      if (active) {
+        setAutomaticGameId(fallbackGameId);
+        setSwitchError("");
+      }
+    }).catch((error) => {
+      if (active) setSwitchError(error?.message || "Unable to sync rotations state.");
+    });
+    return () => { active = false; };
+  }, [automaticGameId, awaitingSchedule, custom, fallbackGameId, selectedGameId]);
+  const gameId = selectedGameId || (!custom ? automaticGameId : "");
+  const gameDate = options.find(({ id }) => id === gameId)?.date || params.get("d") || "";
+  const selectChart = async ({ game = "", record = "", newCustom = "" }) => {
+    if (switching) return;
+    setSwitching(true);
+    setSwitchError("");
+    try {
+      await pendingSave.current?.();
+      const next = new URLSearchParams(params);
+      for (const key of ["rotationsGame", "rotation", "rotationCustom", "d"]) next.delete(key);
+      if (game) next.set("rotationsGame", game);
+      if (record) next.set("rotation", record);
+      if (newCustom) next.set("rotationCustom", newCustom);
+      const date = options.find(({ id }) => id === game)?.date;
       if (date) next.set("d", date);
-    } else {
-      next.delete("rotationsGame");
-      next.delete("d");
+      setParams(next);
+    } catch (error) {
+      setSwitchError(error?.message || "Unable to sync rotations state.");
+    } finally {
+      setSwitching(false);
     }
-    setParams(next);
   };
 
   return (
-    <RotationsEditor key={gameId || "custom"} standalone={!gameId} linkedGameId={gameId}
-      gamePicker={{ options, isPending, isError, selectGame }} customTitles={customTitles} />
+    <div className={`${styles.page} ${styles.graphicsShell}`}>
+      <div className={styles.chartSelectors}>
+        <label className={styles.gamePicker}>
+          Select Game
+          <select value={gameId} disabled={switching} onChange={(event) => void selectChart({ game: event.target.value })}>
+            <option value="" disabled>{awaitingSchedule ? "Loading Wizards schedule…" : "Choose a Wizards game"}</option>
+            {gameId && !options.some(({ id }) => id === gameId) && <option value={gameId}>Selected game</option>}
+            {options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        <button className={styles.secondaryButton} type="button" disabled={switching}
+          onClick={() => void selectChart({ newCustom: crypto.randomUUID() })}>Build Custom</button>
+        <label className={styles.gamePicker}>
+          Custom
+          <select value={recordId} disabled={switching || !user?.id} onChange={(event) => void selectChart({ record: event.target.value })}>
+            <option value="" disabled>{!user?.id ? "Sign in to view your charts" : ownedPending ? "Loading your charts…" : "Choose a saved custom chart"}</option>
+            {recordId && !ownedRecords.some(({ id }) => id === recordId) && <option value={recordId}>Selected custom chart</option>}
+            {ownedRecords.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+          </select>
+        </label>
+      </div>
+      {switchError && <div className={styles.stateMessage} role="status">Sync issue: {switchError}</div>}
+      {gameId || custom ? (
+        <RotationsEditor key={gameId || recordId || newCustomId} standalone={custom} linkedGameId={gameId}
+          linkedGameDate={gameDate} inGraphics customTitles={customTitles} sharedPendingSave={pendingSave} />
+      ) : (
+        <div className={styles.stateMessage} role="status">{awaitingSchedule ? "Loading rotation chart…" :
+          isError ? "Wizards schedule unavailable." : "Select a game or build a custom chart."}</div>
+      )}
+    </div>
   );
 }
 
-function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customTitles }) {
+function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inGraphics, customTitles, sharedPendingSave }) {
   const { accountsEnabled, user } = useAuth();
   const queryClient = useQueryClient();
   const { gameId: routeGameId } = useParams();
   const gameId = linkedGameId || routeGameId;
   const [params, setParams] = useSearchParams();
-  const dateParam = params.get("d");
+  const dateParam = linkedGameDate || params.get("d");
   const rotationParam = String(params.get("rotation") || "").trim();
-  const effectiveGameId = standalone ? `${STANDALONE_ROTATIONS_GAME_ID}:${rotationParam || "draft"}` : gameId;
+  const customDraftKey = rotationParam || params.get("rotationCustom") || "draft";
+  const effectiveGameId = standalone ? `${STANDALONE_ROTATIONS_GAME_ID}:${customDraftKey}` : gameId;
   const vaultUserId = user?.id || (!accountsEnabled ? "guest" : "");
   const backUrl = standalone ? "/graphics?graphic=rotations" : (dateParam ? `/g/${gameId}?d=${dateParam}` : `/g/${gameId}`);
 
@@ -1774,7 +1885,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
   const [confirmResetTarget, setConfirmResetTarget] = useState(null);
   const [copyMinutesTarget, setCopyMinutesTarget] = useState(null);
   const [multipleTarget, setMultipleTarget] = useState(null);
-  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(true);
   const [createVersionOpen, setCreateVersionOpen] = useState(false);
   const [createVersionName, setCreateVersionName] = useState("");
   const [createVersionPublic, setCreateVersionPublic] = useState(false);
@@ -1788,8 +1899,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
   const [isTouchFillActive, setIsTouchFillActive] = useState(false);
   const [undoDepth, setUndoDepth] = useState(0);
   const [syncError, setSyncError] = useState("");
-  const [standaloneOpponentLine, setStandaloneOpponentLine] = useState(() => customTitles?.get(rotationParam) ?? "VS OPPONENT");
-  const [switchingChart, setSwitchingChart] = useState(false);
+  const [standaloneOpponentLine, setStandaloneOpponentLine] = useState(() => customTitles?.get(customDraftKey) ?? "VS OPPONENT");
   const [standaloneRecordId, setStandaloneRecordId] = useState("");
   const [vaultStatus, setVaultStatus] = useState("");
   const [vaultSaving, setVaultSaving] = useState(false);
@@ -1822,7 +1932,13 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
   const skipDepthTemplateSaveRef = useRef(false);
   const skipGameSaveRef = useRef(false);
   const lineupHistoryRef = useRef([]);
-  const pendingGameSaveRef = useRef(null);
+  const localPendingSave = useRef(null);
+  const pendingGameSaveRef = sharedPendingSave || localPendingSave;
+  const editorMounted = useRef(false);
+  useEffect(() => {
+    editorMounted.current = true;
+    return () => { editorMounted.current = false; };
+  }, []);
   const savedLineupMenuRef = useRef(null);
   const savedLineupPressRef = useRef({
     timerId: null,
@@ -1924,30 +2040,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
     refetchOnWindowFocus: true,
   });
 
-  const { data: ownedRotationRecords = [], isFetched: ownedRotationRecordsFetched } = useQuery({
-    queryKey: ["standalone-rotations-owned-records", vaultUserId],
-    queryFn: async () => {
-      if (!vaultUserId) return [];
-      if (accountsEnabled && user?.id) {
-        try {
-          return await listSavedToolRecordsRemote(user.id, ROTATIONS_VAULT_VERSION_LIST_OPTIONS);
-        } catch (listError) {
-          console.error("Failed to load saved rotations from My Vault.", listError);
-        }
-      }
-      return listSavedToolRecords(vaultUserId, ROTATIONS_VAULT_VERSION_LIST_OPTIONS);
-    },
-    enabled: Boolean(standalone && vaultUserId),
-    staleTime: ROTATIONS_REMOTE_REFERENCE_STALE_TIME_MS,
-    refetchOnWindowFocus: true,
-  });
-
-  const standaloneRecordRedirectPending = Boolean(
-    standalone
-    && !rotationParam
-    && vaultUserId
-    && (!ownedRotationRecordsFetched || ownedRotationRecords.length)
-  );
+  const { data: ownedRotationRecords = [] } = useOwnedRotationRecords(vaultUserId, accountsEnabled && Boolean(user?.id), standalone);
 
   const { data: publicRotationVersions = [], error: publicVersionsError } = useQuery({
     queryKey: ["standalone-rotations-public-versions", monitoredTeamScope, periodMinuteCount],
@@ -2038,32 +2131,6 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
     window.addEventListener("pointerdown", handlePointerDown);
     return () => window.removeEventListener("pointerdown", handlePointerDown);
   }, [savedLineupMenu]);
-
-  useEffect(() => {
-    if (!standalone || rotationParam || !vaultUserId || !ownedRotationRecordsFetched) return;
-    // The query cache can briefly retain the pre-save empty result when the
-    // user leaves and immediately reopens Graphics. For the guest vault, read
-    // its durable local record as a fallback so the saved draft still reopens.
-    const latestRecord = ownedRotationRecords[0]
-      || (!accountsEnabled
-        ? listSavedToolRecords(vaultUserId, ROTATIONS_VAULT_VERSION_LIST_OPTIONS)[0]
-        : null);
-    if (!latestRecord?.id) return;
-    const nextParams = new URLSearchParams(params);
-    nextParams.set("tab", "graphics");
-    nextParams.set("graphic", "rotations");
-    nextParams.set("rotation", latestRecord.id);
-    setParams(nextParams, { replace: true });
-  }, [
-    ownedRotationRecords,
-    ownedRotationRecordsFetched,
-    accountsEnabled,
-    params,
-    rotationParam,
-    setParams,
-    standalone,
-    vaultUserId,
-  ]);
 
   useEffect(() => {
     if (!standalone) return undefined;
@@ -2205,7 +2272,6 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
 
   useEffect(() => {
     if (playersHydrated) return;
-    if (standaloneRecordRedirectPending) return;
     if (standalone && rotationParam) return;
     if (!monitoredTeamScope) return;
     if (supabase && (!remotePregamePlayersFetched || !legacyRemotePlayersFetched)) return;
@@ -2249,7 +2315,6 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
     legacyRemotePlayersFetched,
     rotationParam,
     standalone,
-    standaloneRecordRedirectPending,
   ]);
 
   useEffect(() => {
@@ -2282,7 +2347,6 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
 
   useEffect(() => {
     if (savedLineupsHydrated) return;
-    if (standaloneRecordRedirectPending) return;
     if (standalone && rotationParam) return;
     if (supabase && !remoteSavedLineupsFetched) return;
 
@@ -2308,11 +2372,10 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
     }
 
     setSavedLineupsHydrated(true);
-  }, [savedLineupsHydrated, remoteSavedLineups, remoteSavedLineupsFetched, monitoredTeamScope, rotationParam, standalone, standaloneRecordRedirectPending]);
+  }, [savedLineupsHydrated, remoteSavedLineups, remoteSavedLineupsFetched, monitoredTeamScope, rotationParam, standalone]);
 
   useEffect(() => {
     if (depthTemplateHydrated) return;
-    if (standaloneRecordRedirectPending) return;
     if (standalone && rotationParam) return;
     if (supabase && !remoteDepthFetched) return;
 
@@ -2341,11 +2404,10 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
     }
 
     setDepthTemplateHydrated(true);
-  }, [depthTemplateHydrated, remoteDepthTemplate, remoteDepthFetched, monitoredTeamScope, rotationParam, standalone, standaloneRecordRedirectPending]);
+  }, [depthTemplateHydrated, remoteDepthTemplate, remoteDepthFetched, monitoredTeamScope, rotationParam, standalone]);
 
   useEffect(() => {
     if (gameHydrated || !effectiveGameId) return;
-    if (standaloneRecordRedirectPending) return;
     if (standalone && rotationParam) return;
     if (!standalone && supabase && !remoteGameFetched) return;
     if (!depthTemplateHydrated) return;
@@ -2376,7 +2438,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
     }
 
     setGameHydrated(true);
-  }, [gameHydrated, effectiveGameId, standalone, remoteGameState, remoteGameFetched, depthTemplateHydrated, depthTemplate, monitoredTeamScope, standaloneRecordRedirectPending]);
+  }, [gameHydrated, effectiveGameId, standalone, remoteGameState, remoteGameFetched, depthTemplateHydrated, depthTemplate, monitoredTeamScope]);
 
   useEffect(() => {
     if (!gameHydrated || !effectiveGameId || !depthTemplateHydrated || !monitoredTeamScope) return;
@@ -2556,7 +2618,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
       window.clearTimeout(timeoutId);
       if (pendingGameSaveRef.current === save) pendingGameSaveRef.current = null;
     };
-  }, [gameState, gameHydrated, effectiveGameId, monitoredTeamScope, periodMinuteCount, queryClient, standalone]);
+  }, [gameState, gameHydrated, effectiveGameId, monitoredTeamScope, periodMinuteCount, queryClient, pendingGameSaveRef, standalone]);
 
   useEffect(() => {
     gameStateKeyRef.current = gameStateKey(gameState);
@@ -2582,7 +2644,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
   useEffect(() => {
     if (!standalone || !gameHydrated || !monitoredTeamScope) return;
     const ownedVersions = extractRotationVersionsFromToolRecords(
-      ownedRotationRecords,
+      ownedRotationRecords.filter(({ id }) => id === rotationParam),
       monitoredTeamScope,
       periodMinuteCount,
       user?.id || vaultUserId,
@@ -2594,6 +2656,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
     gameHydrated,
     monitoredTeamScope,
     ownedRotationRecords,
+    rotationParam,
     periodMinuteCount,
     publicRotationVersions,
     standalone,
@@ -3456,7 +3519,8 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
       nextParams.set("tab", "graphics");
       nextParams.set("graphic", "rotations");
       nextParams.set("rotation", savedRecord.id);
-      setParams(nextParams, { replace: true });
+      nextParams.delete("rotationCustom");
+      if (editorMounted.current) setParams(nextParams, { replace: true });
       setVaultStatus(`Saved to My Vault as ${savedRecord.title}.`);
       return savedRecord;
     } catch (saveError) {
@@ -3716,40 +3780,12 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
     return null;
   };
 
-  const gameSelector = gamePicker && (
-    <label className={styles.gamePicker}>
-      Rotation chart
-      <select value={linkedGameId || ""} disabled={switchingChart} onChange={async (event) => {
-        const nextId = event.target.value;
-        if (pendingGameSaveRef.current) {
-          setSwitchingChart(true);
-          try {
-            await pendingGameSaveRef.current();
-          } catch (saveError) {
-            setSyncError(saveError?.message || "Unable to sync rotations state.");
-            setSwitchingChart(false);
-            return;
-          }
-        }
-        gamePicker.selectGame(nextId);
-      }}>
-        <option value="">CUSTOM</option>
-        {linkedGameId && !gamePicker.options.some(({ id }) => id === linkedGameId) && (
-          <option value={linkedGameId}>{opponentLine || "Selected game"}</option>
-        )}
-        {gamePicker.options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-      </select>
-      {gamePicker.isPending && <small>Loading Wizards schedule…</small>}
-      {gamePicker.isError && <small>Wizards schedule unavailable.</small>}
-    </label>
-  );
-
   if (!standalone && isLoading) {
-    return <div className={styles.stateMessage}>{gameSelector}Loading rotations...</div>;
+    return <div className={styles.stateMessage}>Loading rotations...</div>;
   }
 
   if (!standalone && (error || !game)) {
-    return <div className={styles.stateMessage}>{gameSelector}Unable to load rotations.</div>;
+    return <div className={styles.stateMessage}>Unable to load rotations.</div>;
   }
 
   if (!rotationsAvailable) {
@@ -3758,18 +3794,18 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
         <div className={styles.topRow}>
           <Link className={styles.backButton} to={backUrl}>Back</Link>
         </div>
-        {gameSelector}
+
         <div className={styles.stateMessage}>Rotations is available only for Washington and Capital City games.</div>
       </div>
     );
   }
 
   if (linkedGameId && !gameHydrated) {
-    return <div className={styles.stateMessage}>{gameSelector}Loading saved rotation chart…</div>;
+    return <div className={styles.stateMessage}>Loading saved rotation chart…</div>;
   }
 
   return (
-    <div className={`${styles.page} ${isTouchFillActive ? styles.touchFillLock : ""}`}>
+    <div className={`${styles.page} ${inGraphics ? styles.embeddedPage : ""} ${isTouchFillActive ? styles.touchFillLock : ""}`}>
       <div className={styles.topRow}>
         <Link className={styles.backButton} to={backUrl}>Back</Link>
         <div className={styles.controlsColumn}>
@@ -3812,6 +3848,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
             <button
               type="button"
               className={styles.optionsToggle}
+              aria-expanded={optionsOpen}
               onClick={() => setOptionsOpen((current) => !current)}
             >
               <span className={styles.optionsBullet}>{optionsOpen ? "▾" : "▸"}</span>
@@ -3898,8 +3935,10 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
               </label>
             ))}
             <button type="button" className={styles.modalPrimary} disabled={multipleTarget.versionId !== activeVersionId || !multipleTarget.players.every(Boolean)} onClick={() => {
-              const { quarter, minuteIndex, positionIndex, players: selected } = multipleTarget;
-              updateLineupCell(quarter, minuteIndex, positionIndex, selected.join(PLAYER_PAIR_SEPARATOR));
+              const { quarter, minuteIndex, positionIndex, depthRow, players: selected } = multipleTarget;
+              const value = selected.join(PLAYER_PAIR_SEPARATOR);
+              if (depthRow === undefined) updateLineupCell(quarter, minuteIndex, positionIndex, value);
+              else updateDepthCell(depthRow, positionIndex, value);
               setMultipleTarget(null);
             }}>Use both players</button>
             <button type="button" className={styles.modalSecondary} onClick={() => setMultipleTarget(null)}>Cancel</button>
@@ -4162,19 +4201,19 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
 
       <header className={styles.header}>
         <div className={styles.chartTitle}>
-          {gameSelector}
+
           {standalone ? (
             <input
               className={styles.titleInput}
               value={standaloneOpponentLine}
               onChange={(event) => {
                 setStandaloneOpponentLine(event.target.value);
-                customTitles?.set(rotationParam, event.target.value);
+                customTitles?.set(customDraftKey, event.target.value);
                 setVaultStatus("");
               }}
               aria-label="Opponent line"
             />
-          ) : !gamePicker && (
+          ) : !inGraphics && (
             <h1 className={styles.title}>{opponentLine}</h1>
           )}
         </div>
@@ -4438,7 +4477,18 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
                         <select
                           className={`${styles.playerSelect} ${depthCell.isOut ? styles.outPlayerSelect : ""}`}
                           value={value}
-                          onChange={(event) => updateDepthCell(rowIndex, columnIndex, event.target.value)}
+                          onChange={(event) => {
+                            const selectedValue = event.target.value;
+                            if (selectedValue === MULTIPLE_PLAYERS_OPTION) {
+                              const selected = splitLineupCell(depthCell.name).filter((name) => playerOptions.includes(name));
+                              setMultipleTarget({
+                                depthRow: rowIndex, positionIndex: columnIndex, versionId: activeVersionId,
+                                players: [selected[0] || "", selected[1] || ""],
+                              });
+                            } else {
+                              updateDepthCell(rowIndex, columnIndex, selectedValue);
+                            }
+                          }}
                           onMouseDown={(event) => {
                             if (event.button === 2) {
                               event.preventDefault();
@@ -4450,9 +4500,10 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
                             openDepthCellConfirm(rowIndex, columnIndex, value);
                           }}
                         >
-                          {depthCell.isOut ? (
-                            <option value={depthCell.raw}>{depthCell.name}</option>
-                          ) : null}
+                          <option value={MULTIPLE_PLAYERS_OPTION}>*Multiple*</option>
+                          {value && !playerOptions.includes(value) && (
+                            <option value={value}>{depthCell.name}</option>
+                          )}
                           <option value=""> </option>
                           {playerOptions.map((option) => (
                             <option key={`depth-${rowIndex}-${position}-${option}`} value={option}>
@@ -4658,6 +4709,7 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
                                   }
                                 }}
                               >
+                                <option value={MULTIPLE_PLAYERS_OPTION}>*Multiple*</option>
                                 <option value=""> </option>
                                 {cellState.value && !playerOptions.includes(cellState.value) && <option value={cellState.value}>{cellState.value}</option>}
                                 {playerOptions.map((option) => (
@@ -4665,7 +4717,6 @@ function RotationsEditor({ standalone = false, linkedGameId, gamePicker, customT
                                     {option}
                                   </option>
                                 ))}
-                                <option value={MULTIPLE_PLAYERS_OPTION}>Multiple</option>
                               </select>
                             </td>
                           );
