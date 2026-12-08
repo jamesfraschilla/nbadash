@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../auth/useAuth.js";
 import { useGame, useGamesByDate } from "../queries.js";
@@ -1855,6 +1855,7 @@ function GraphicsRotations() {
 }
 
 function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inGraphics, customTitles, sharedPendingSave }) {
+  const versionLabelId = useId();
   const { accountsEnabled, user } = useAuth();
   const queryClient = useQueryClient();
   const { gameId: routeGameId } = useParams();
@@ -4217,29 +4218,32 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
             <h1 className={styles.title}>{opponentLine}</h1>
           )}
         </div>
-        <div className={styles.versionTabs} role="group" aria-label="Rotation versions">
-          {versionOptions.map((version) => {
-            const isPublic = version.visibility === "public";
-            const canDelete = version.id !== FINAL_VERSION_ID && !isPublic
-              && (!standalone || !version.sourceRecordId || version.sourceRecordId === standaloneRecordId);
-            return (
-              <div key={version.id} className={styles.versionTab}>
-                <button type="button" className={styles.versionMenuItem} aria-pressed={version.id === activeVersionId}
-                  disabled={!gameHydrated} onClick={() => setActiveVersionId(version.id)}>
-                  {version.name}
-                  {isPublic && <span className={styles.versionBadge}>Public</span>}
-                </button>
-                {canDelete && (
-                  <button type="button" className={styles.versionDeleteButton} aria-label={`Delete version ${version.name}`}
-                    disabled={!gameHydrated} onClick={() => setDeleteVersionTarget(version)}>
-                    ×
+        <div className={styles.versionGroup} role="group" aria-labelledby={versionLabelId}>
+          <span className={styles.versionLabel} id={versionLabelId}>Version</span>
+          <div className={styles.versionTabs}>
+            {versionOptions.map((version) => {
+              const isPublic = version.visibility === "public";
+              const canDelete = version.id !== FINAL_VERSION_ID && !isPublic
+                && (!standalone || !version.sourceRecordId || version.sourceRecordId === standaloneRecordId);
+              return (
+                <div key={version.id} className={styles.versionTab}>
+                  <button type="button" className={styles.versionMenuItem} aria-pressed={version.id === activeVersionId}
+                    disabled={!gameHydrated} onClick={() => setActiveVersionId(version.id)}>
+                    {version.name}
+                    {isPublic && <span className={styles.versionBadge}>Public</span>}
                   </button>
-                )}
-              </div>
-            );
-          })}
-          <button type="button" className={styles.versionCreateButton} aria-label="Add rotation version"
-            disabled={!gameHydrated} onClick={openCreateVersionModal}>+</button>
+                  {canDelete && (
+                    <button type="button" className={styles.versionDeleteButton} aria-label={`Delete version ${version.name}`}
+                      disabled={!gameHydrated} onClick={() => setDeleteVersionTarget(version)}>
+                      ×
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            <button type="button" className={styles.versionCreateButton} aria-label="Add rotation version"
+              disabled={!gameHydrated} onClick={openCreateVersionModal}>+</button>
+          </div>
         </div>
       </header>
 

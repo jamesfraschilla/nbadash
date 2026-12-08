@@ -144,7 +144,8 @@ test("Graphics Rotations and the game dashboard share every named version", asyn
   await expect(charts.getByRole("option", { name: "12/6/26 · @ NYK" })).toHaveCount(1);
   await expect(charts.getByRole("option", { name: "12/10/26 · @ IND" })).toHaveCount(1);
   await charts.selectOption(game.gameId);
-  const versions = page.getByRole("group", { name: "Rotation versions" });
+  const versions = page.getByRole("group", { name: "Version", exact: true });
+  await expect(versions.getByText("Version", { exact: true })).toBeVisible();
   await expect(versions.getByRole("button", { name: "Final", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(custom).toHaveCount(0);
 
