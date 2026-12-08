@@ -218,16 +218,19 @@ test("full lineups align with substitutions and two-player cells survive drag, s
   await dialog.getByRole("button", { name: "Use both players" }).click();
   const pair = `${substitute} / ${bub}`;
   await expect(cell(1, 3, 0)).toHaveValue(pair);
+  await expect(cell(1, 0, 0)).toHaveCSS("font-size", "12.5px");
+  await expect(cell(1, 3, 0)).toHaveCSS("font-size", "11.5px");
+  await expect(page.getByText("Hold Shift + Drag to copy player cell", { exact: true })).toHaveCount(4);
   await shiftDrag(page, cell(1, 3, 0), cell(1, 4, 0), { useCellPadding: true });
   await expect(cell(1, 4, 0)).toHaveValue(pair);
   for (const [position, player] of start.entries()) await cell(2, 0, position).selectOption(player);
 
   await page.getByRole("checkbox", { name: "Show Full Lineups on page" }).check();
   const q1 = cell(1, 0, 0).locator("xpath=ancestor::table");
-  await expect(q1.getByRole("rowheader", { name: "12:00" })).toHaveAttribute("rowspan", "3");
-  await expect(q1.getByRole("rowheader", { name: "9:00" }).locator("..")).toContainText(pair);
-  await expect(q1.getByRole("rowheader", { name: "10:00" })).toHaveCount(0);
-  await expect(cell(2, 0, 0).locator("xpath=ancestor::table").getByRole("rowheader", { name: "12:00" })).toBeVisible();
+  await expect(q1.getByRole("rowheader", { name: "12", exact: true })).toHaveAttribute("rowspan", "3");
+  await expect(q1.getByRole("rowheader", { name: "9", exact: true }).locator("..")).toContainText(pair);
+  await expect(q1.getByRole("rowheader", { name: "10", exact: true })).toHaveCount(0);
+  await expect(cell(2, 0, 0).locator("xpath=ancestor::table").getByRole("rowheader", { name: "12", exact: true })).toBeVisible();
 
   await page.evaluate(() => {
     window.open = () => null;
@@ -255,14 +258,16 @@ test("full lineups align with substitutions and two-player cells survive drag, s
     return [...operators.matchAll(/<([0-9a-f]+)>\s*Tj/gi)].map((match) => Buffer.from(match[1], "hex").toString("ascii"));
   });
   expect(text).toContain("1st Quarter - Full Lineups");
-  expect(text).toContain("9:00");
+  expect(text.filter((value) => value === "9")).toHaveLength(3);
+  expect(text).not.toContain("9:00");
+  expect(text.some((value) => value.includes("Hold Shift"))).toBe(false);
   expect(text).toContain(pair);
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/rotation=[0-9a-f-]+/);
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   await page.reload();
-  await expect(q1.getByRole("rowheader", { name: "9:00" })).toBeVisible();
+  await expect(q1.getByRole("rowheader", { name: "9", exact: true })).toBeVisible();
   await expect(cell(1, 4, 0)).toHaveValue(pair);
   await expect(depth).toHaveValue(`${bub} / ${bc}`);
 });

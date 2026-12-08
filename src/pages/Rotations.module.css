@@ -874,3 +874,29 @@
 .chartSelectors > label:last-child {
   grid-column: 1;
 }
+
+.quarterHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.shiftDragHint {
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.pairedNames {
+  --paired-table-name-size: 12.5px;
+}
+
+.pairedNames .playerSelect,
+.rotationTable.pairedNames .fullLineupName {
+  font-size: var(--paired-table-name-size);
+}
+
+.pairedNames .playerSelect.pairedCell,
+.rotationTable .fullLineupCell.pairedCell {
+  font-size: 11.5px;
+}

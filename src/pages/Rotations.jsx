@@ -299,6 +299,10 @@ function splitLineupCell(value) {
   return normalizeName(value).split(PLAYER_PAIR_SEPARATOR).filter(Boolean);
 }
 
+function hasPairedLineupCells(rows) {
+  return rows.some((row) => row.some((value) => splitLineupCell(value).length > 1));
+}
+
 function getFullLineupRows(rows, minuteLabels) {
   const stints = [];
   let previousKey;
@@ -309,7 +313,7 @@ function getFullLineupRows(rows, minuteLabels) {
       stints[stints.length - 1].length += 1;
       return;
     }
-    stints.push({ index, time: index === 0 || players.some(Boolean) ? `${minute}:00` : "", players, length: 1 });
+    stints.push({ index, time: index === 0 || players.some(Boolean) ? String(minute) : "", players, length: 1 });
     previousKey = key;
   });
   return stints;
@@ -1340,6 +1344,7 @@ function drawPdfQuarterTable(page, font, x, topY, width, quarter, lineups, hideN
   const headerHeight = PDF_QUARTER_HEADER_HEIGHT;
   const timeColWidth = PDF_QUARTER_TIME_COL_WIDTH;
   const playerColWidth = (width - timeColWidth) / POSITION_COLUMNS.length;
+  const nameSize = hasPairedLineupCells(lineups[quarter]) ? Math.min(playerFontSize, 11) : playerFontSize;
 
   page.drawRectangle({
     x,
@@ -1400,7 +1405,7 @@ function drawPdfQuarterTable(page, font, x, topY, width, quarter, lineups, hideN
       textRowHeight: rowHeight,
       text: fullLineups ? row.time : String(row.minute),
       font,
-      fontSize: fullLineups ? 8.5 : 10.5,
+      fontSize: 10.5,
       fillColor: pdfColors.white,
       textColor: pdfColors.bodyText,
       borderColor: pdfColors.border,
@@ -1417,7 +1422,7 @@ function drawPdfQuarterTable(page, font, x, topY, width, quarter, lineups, hideN
         textRowHeight: rowHeight,
         text: display.text,
         font,
-        fontSize: Math.min(playerFontSize, getFittedPdfPlayerNameFontSize(font, [display.text], playerColWidth)),
+        fontSize: Math.min(nameSize, getFittedPdfPlayerNameFontSize(font, [display.text], playerColWidth)),
         fillColor: display.fillColor,
         textColor: pdfColors.bodyText,
         borderColor: pdfColors.border,
@@ -4451,7 +4456,7 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
           </button>
         </div>
         {!collapsed.depth && (
-          <table className={styles.depthTable}>
+          <table className={`${styles.depthTable} ${hasPairedLineupCells(depthChart) ? styles.pairedNames : ""}`}>
             <thead>
               <tr>
                 {POSITION_COLUMNS.map((position) => <th key={`depth-head-${position}`}>{position}</th>)}
@@ -4479,7 +4484,7 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
                         }}
                       >
                         <select
-                          className={`${styles.playerSelect} ${depthCell.isOut ? styles.outPlayerSelect : ""}`}
+                          className={`${styles.playerSelect} ${depthCell.isOut ? styles.outPlayerSelect : ""} ${splitLineupCell(depthCell.name).length > 1 ? styles.pairedCell : ""}`}
                           value={value}
                           onChange={(event) => {
                             const selectedValue = event.target.value;
@@ -4528,14 +4533,16 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
       {QUARTERS.map((quarter) => {
         const sectionKey = `q${quarter}`;
         const showFullLineups = versionDisplayOptions.showFullLineups;
+        const pairedNames = hasPairedLineupCells(lineups[quarter]);
         const fullLineups = showFullLineups ? new Map(
           getFullLineupRows(lineups[quarter], minuteLabels).map((row) => [row.index, row])
         ) : null;
         return (
           <section key={quarter} className={`${styles.sheetSection} ${showFullLineups ? styles.fullLineupsScroll : ""}`}>
             <div className={styles.sectionHeaderRow}>
-              <button type="button" className={styles.sectionHeaderButton} onClick={() => toggleSection(sectionKey)}>
-                {quarterLabel(quarter)} Quarter
+              <button type="button" className={`${styles.sectionHeaderButton} ${styles.quarterHeading}`} onClick={() => toggleSection(sectionKey)}>
+                <span>{quarterLabel(quarter)} Quarter</span>
+                <span className={styles.shiftDragHint}>Hold Shift + Drag to copy player cell</span>
               </button>
               <button type="button" className={`${styles.sectionHeaderAction} ${styles.copyMinutesButton}`}
                 onClick={() => setCopyMinutesTarget({ quarter, versionId: activeVersionId, destination: null })}>
@@ -4550,7 +4557,7 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
               </button>
             </div>
             {!collapsed[sectionKey] && (
-              <table className={`${styles.rotationTable} ${showFullLineups ? styles.withFullLineups : ""}`}>
+              <table className={`${styles.rotationTable} ${showFullLineups ? styles.withFullLineups : ""} ${pairedNames ? styles.pairedNames : ""}`}>
                 {showFullLineups && (
                   <>
                     <colgroup>
@@ -4700,7 +4707,7 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
                               }}
                             >
                               <select
-                                className={styles.playerSelect}
+                                className={`${styles.playerSelect} ${splitLineupCell(cellState.value).length > 1 ? styles.pairedCell : ""}`}
                                 value={cellState.value}
                                 title={cellState.value || undefined}
                                 onChange={(event) => {
@@ -4729,7 +4736,7 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
                         {fullLineup && <>
                           <th className={styles.fullLineupCell} scope="row" rowSpan={fullLineup.length}>{fullLineup.time}</th>
                           {fullLineup.players.map((name, index) => (
-                            <td className={styles.fullLineupCell} key={index} rowSpan={fullLineup.length}>{name}</td>
+                            <td className={`${styles.fullLineupCell} ${splitLineupCell(name).length > 1 ? styles.pairedCell : styles.fullLineupName}`} key={index} rowSpan={fullLineup.length}>{name}</td>
                           ))}
                         </>}
                       </tr>
