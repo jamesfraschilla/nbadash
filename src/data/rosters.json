@@ -2723,7 +2723,7 @@
       "firstName": "Dejounte",
       "familyName": "Murray",
       "fullName": "Dejounte Murray",
-      "jerseyNum": "5",
+      "jerseyNum": "4",
       "position": "G"
     },
     {
@@ -3901,6 +3901,14 @@
       "fullName": "Tre Johnson",
       "jerseyNum": "12",
       "position": "G"
+    },
+    {
+      "personId": "1642578",
+      "firstName": "John",
+      "familyName": "Ukomadu",
+      "fullName": "John Ukomadu",
+      "jerseyNum": "14",
+      "position": "F"
     },
     {
       "personId": "1630264",
