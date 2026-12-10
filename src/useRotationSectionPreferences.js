@@ -1,37 +1,64 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useAuth } from "./auth/useAuth.js";
 import { supabase } from "./supabaseClient.js";
 import { readLocalStorage, writeLocalStorage } from "./storage.js";
-import { readRotationPreferences, rotationPreferenceKey } from "./rotationPatterns.js";
-let saveQueue = Promise.resolve();
+import { rotationPreferenceKey } from "./rotationPatterns.js";
+import { createPreferenceSync } from "./rotationPreferenceSync.js";
+const controllers = new Map();
+function getController(user) {
+  const userId = user?.id || "";
+  const key = `rotations:user-sections:v2:${userId || "guest"}`;
+  if (controllers.has(key)) return controllers.get(key);
+  const listeners = new Set();
+  let legacy;
+  try { legacy = JSON.parse(readLocalStorage(rotationPreferenceKey(userId)) || "null"); } catch { /* Use account legacy preferences. */ }
+  const remote = user?.user_metadata?.rotation_section_preferences;
+  const initial = Number(remote?.updatedAt || 0) > Number(legacy?.updatedAt || 0) ? remote : legacy || remote || {};
+  const controller = createPreferenceSync({
+    userId, initial,
+    read: () => readLocalStorage(key), write: value => writeLocalStorage(key, value),
+    notify: () => listeners.forEach(listener => listener()),
+    load: async ownerId => {
+      if (!supabase) throw new Error("Account storage unavailable");
+      const { data, error } = await supabase.from("rotation_section_preferences").select("section,collapsed,revision").eq("user_id", ownerId);
+      if (error) throw error;
+      return data || [];
+    },
+    save: async (ownerId, section, action) => {
+      const { data, error } = await supabase.rpc("save_rotation_section_preference", {
+        p_user_id: ownerId, p_section: section, p_collapsed: action.collapsed,
+        p_base_revision: action.baseRevision, p_operation_id: action.operationId,
+      });
+      if (error) throw error;
+      return data;
+    },
+  });
+  controller.subscribe = listener => { listeners.add(listener); return () => listeners.delete(listener); };
+  controller.storageKey = key;
+  controllers.set(key, controller);
+  return controller;
+}
 export function useRotationSectionPreferences() {
   const { user } = useAuth();
-  const key = rotationPreferenceKey(user?.id);
-  const [, refresh] = useState(0);
-  const [error, setError] = useState("");
+  // The controller is scoped to an immutable account ID. RPC checks that same
+  // ID against auth.uid(), even if sign-out occurs while a request is in flight.
+  const controller = useMemo(() => getController(user), [user]);
+  const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   useEffect(() => {
-    const listener = event => { if (event.key === key) refresh(value => value + 1); };
-    window.addEventListener("storage", listener);
-    return () => window.removeEventListener("storage", listener);
-  }, [key]);
-  let local;
-  try { local = JSON.parse(readLocalStorage(key) || "null"); } catch { local = null; }
-  const remote = user?.user_metadata?.rotation_section_preferences;
-  const latest = Number(remote?.updatedAt || 0) > Number(local?.updatedAt || 0) ? remote : local || remote;
-  const preferences = readRotationPreferences(latest);
-  const toggle = section => {
-    const next = { ...preferences, [section]: !preferences[section], updatedAt: Date.now() };
-    writeLocalStorage(key, JSON.stringify(next));
-    refresh(value => value + 1);
-    setError("");
-    if (!user?.id || !supabase) return;
-    const ownerId = user.id;
-    saveQueue = saveQueue.catch(() => {}).then(async () => {
-      const { data } = await supabase.auth.getSession();
-      if (data.session?.user?.id !== ownerId) return;
-      const result = await supabase.auth.updateUser({ data: { rotation_section_preferences: next } });
-      if (result.error) setError("Table preference saved in this browser; account sync is unavailable.");
-    }).catch(() => setError("Table preference saved in this browser; account sync is unavailable."));
-  };
-  return [preferences, toggle, error];
+    const sync = () => { void controller.sync(); };
+    const storage = event => { if (event.key === controller.storageKey) { controller.reload(); sync(); } };
+    const focus = () => { if (document.visibilityState === "visible") sync(); };
+    sync();
+    const timer = window.setInterval(sync, 30_000);
+    window.addEventListener("online", sync);
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", focus);
+    window.addEventListener("storage", storage);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", sync); window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", focus); window.removeEventListener("storage", storage);
+    };
+  }, [controller]);
+  return [state, controller.toggle, state.error];
 }

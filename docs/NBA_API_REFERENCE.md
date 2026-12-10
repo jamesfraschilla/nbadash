@@ -68,7 +68,7 @@ Response: `meta` and `scoreboard.games`. The game adapter requests a single ID a
 
 ## Schedule
 
-These endpoints are documented, not currently a replacement for the app's existing NBA CDN schedule sources. Do not change those sources merely because a keyed endpoint exists.
+The full-schedule endpoint is verified and used as a fallback when the existing NBA CDN schedule request fails. The other endpoints below remain documented capabilities; do not switch sources without validating their actual responses.
 
 | GET path | Required parameters | Optional parameters | Description and documented response |
 | --- | --- | --- | --- |

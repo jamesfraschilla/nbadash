@@ -1,3 +1,5 @@
+import { withDeadline } from "./requestDeadline.js";
+import { createRefreshingScheduleLoader, mergeSeasonSchedules } from "./scheduleFreshness.js";
 import { archiveMinutes } from "./minutesArchive.js";
 import { gLeagueHeadshotOverrides } from "./gLeagueHeadshotOverrides.js";
 import { refreshNbaHeadshotUrl } from "./playerHeadshotPolicy.js";
@@ -1553,11 +1555,27 @@ async function requestScoreboard(date, timeoutMs = 20000) {
 }
 
 export async function fetchGamesByDate(dateStr) {
+  let fallbackGames = [];
+  const scheduleRequest = (async () => {
+    const year = Number(dateStr.slice(0, 4));
+    const startYear = Number(dateStr.slice(5, 7)) >= 7 ? year : year - 1;
+    const season = `${startYear}-${String(startYear + 1).slice(-2)}`;
+    const fallback = await fetchStaticSeasonGames(season);
+    fallbackGames = fallback.filter(game => game.gameDate === dateStr);
+    return (SUPABASE_FUNCTIONS_BASE ? await refreshSeasonFixtures(season, fallback) : fallback)
+      .filter(game => game.gameDate === dateStr);
+  })().catch(() => fallbackGames);
   const [baseGames, summerGames] = await Promise.all([
-    requestScoreboard(dateStr),
+    requestScoreboard(dateStr).catch(() => null),
     isJulyDate(dateStr) ? fetchSummerLeagueGamesByDate(dateStr).catch(() => []) : Promise.resolve([]),
   ]);
-  const filteredBaseGames = (Array.isArray(baseGames) ? baseGames : []).filter(isNbaDashboardGame);
+  // Refresh the season in parallel. A slow schedule service must not hold up a
+  // usable daily scoreboard; the next poll sees its completed refresh.
+  const scheduleGames = baseGames == null ? await scheduleRequest
+    : await withDeadline(scheduleRequest, 1500).catch(() => fallbackGames);
+  if (baseGames == null && !scheduleGames.length && !summerGames.length) throw new Error("Games are temporarily unavailable.");
+  const combinedBaseGames = mergeSeasonSchedules(scheduleGames, Array.isArray(baseGames) ? baseGames : []);
+  const filteredBaseGames = combinedBaseGames.filter(isNbaDashboardGame);
   const normalizedBaseGames = filteredBaseGames
     .map(normalizeSummerLeagueGameMetadata)
     .map(mergeNbaCupMetadata);
@@ -1779,6 +1797,16 @@ async function fetchStaticTeamSeasonGames(teamId, season) {
   return filterSeasonGamesForTeam(games, teamId);
 }
 
+const refreshSeasonFixtures = createRefreshingScheduleLoader({
+  load: async (season) => {
+    const url = new URL(`${SUPABASE_FUNCTIONS_BASE}/team-games`);
+    url.searchParams.set("scope", "league");
+    url.searchParams.set("season", season);
+    const payload = await requestJson(url.toString(), { timeoutMs: 20_000 });
+    return payload?.games;
+  },
+});
+
 export async function fetchTeamSeasonFixtures(teamId, season = currentSeasonString()) {
   const safeTeamId = String(teamId || "").trim();
   const safeSeason = String(season || "").trim() || currentSeasonString();
@@ -1824,13 +1852,18 @@ export async function fetchTeamSeasonFixtures(teamId, season = currentSeasonStri
     TEAM_SEASON_GAMES_CACHE.set(teamSeasonCacheKey, seasonGames);
   }
 
+  if (SUPABASE_FUNCTIONS_BASE && /^16106127\d{2}$/.test(safeTeamId)) {
+    const refreshed = await refreshSeasonFixtures(safeSeason, seasonGames);
+    seasonGames = filterSeasonGamesForTeam(mergeSeasonSchedules(seasonGames, refreshed), safeTeamId);
+    TEAM_SEASON_GAMES_CACHE.set(teamSeasonCacheKey, seasonGames);
+    saveTeamSeasonGamesToStorage(safeTeamId, safeSeason, seasonGames);
+  }
+
   if (safeSeason === currentSeasonString() && (SUPABASE_FUNCTIONS_BASE || LOCAL_TRAILBLAZE_AUDIT)) {
     const supplemented = await fillUpcomingTeamFixtures(seasonGames, safeTeamId);
     if (supplemented !== seasonGames) {
       // Keep results or fixtures already merged by a concurrent consumer.
-      const merged = new Map(supplemented.map((game) => [String(game.gameId), game]));
-      for (const game of TEAM_SEASON_GAMES_CACHE.get(teamSeasonCacheKey) || []) merged.set(String(game.gameId), game);
-      seasonGames = filterSeasonGamesForTeam([...merged.values()], safeTeamId);
+      seasonGames = filterSeasonGamesForTeam(mergeSeasonSchedules(TEAM_SEASON_GAMES_CACHE.get(teamSeasonCacheKey), supplemented), safeTeamId);
       TEAM_SEASON_GAMES_CACHE.set(teamSeasonCacheKey, seasonGames);
       saveTeamSeasonGamesToStorage(safeTeamId, safeSeason, seasonGames);
     }

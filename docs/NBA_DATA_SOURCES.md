@@ -28,6 +28,7 @@ These are the request types implemented in this checkout. Access depends on the 
 | `GET /stats/boxscore` | `gameId`, `measureType=Traditional` or `Advanced` | Team and player box scores and, when supplied, officials. Advanced data is optional in the adapter and is requested for final games. |
 | `GET /stats/boxscore` | `gameId`, `measureType=Traditional`, `rangeType=1`, `startPeriod`, `endPeriod` | Final-game quarter and half splits. The adapter validates team IDs and period scores. |
 | `GET /stats/pbp` | `gameId` | Play-by-play actions for a game. |
+| `GET /schedule/full` | `leagueId=00`, `season=YYYY-YY` | Verified fallback for CDN schedule failures. Shared by team schedules, daily fixture supplementation, and the minutes archive job; includes newly assigned NBA Cup-result fixtures. |
 | `GET /stats/rosterlineup` | `gameId` | Roster/lineup input for reconstructing minutes. See [`nbaMinutes.js`](../supabase/functions/_shared/nbaMinutes.js). |
 | `GET /stats/poc` | `gameId` | Players-on-court input for reconstructing minutes. The adapter retries a pending feed once and checks the resulting stints against other game data. |
 
@@ -46,7 +47,8 @@ The migration targeted the old CloudFront feed. The other sources below have not
 | Referee assignments | `https://official.nba.com/referee-assignments/` parsed by [`referee-assignments`](../supabase/functions/referee-assignments/index.ts) | Separate official page; not CloudFront. |
 | Officiating insight facts and call enrichment | CDN box scores/play-by-play; stored Supabase records; other official evidence | Separate data sources, not fully rewritten to the keyed API. |
 | Rosters and player analytics | NBA Stats API, G League Stats API, ESPN fallback, and cached snapshots | Separate sources; see `nba-rosters`, `gleague-rosters`, and `nba-player-stats` Edge Functions. G League personnel stats use Showcase, Regular Season, or a full-season combination of Showcase, Regular Season, and Playoffs; counting totals are combined before per-game rates are calculated. |
-| Schedule refresh and game-window guard | NBA CDN season schedule and today's scoreboard | Separate CDN feeds; see `update-nba-schedule.mjs` and `scripts/lib/game-window-guard.mjs`. |
+| Schedule refresh | NBA CDN season schedule, with the verified keyed `/schedule/full` fallback | Team and date views share a five-minute browser refresh; the server refreshes the full season every 15 minutes. The bundled fallback was refreshed from the NBA feed on December 10, including all 24 added Cup-result regular-season games and 82 games for each NBA team. |
+| Game-window guard | NBA CDN today's scoreboard | See `scripts/lib/game-window-guard.mjs`. |
 
 The nightly and daily workflows also perform production database writes. Do not change their source precedence or enable a different path in production without validating official identities, completeness, challenge outcomes, and preserved annotations. Follow [`ops/runbook.json`](../ops/runbook.json), current operations reports, and the project instructions before investigating or repairing production data. The current source inventory is not a claim that production jobs are healthy.
 
@@ -56,3 +58,11 @@ The nightly and daily workflows also perform production database writes. Do not 
 - Edge Function tests: `npm run test:edge`; browser coverage: `npm run test:e2e` with the required local configuration.
 - Before using a new endpoint, confirm its actual request parameters, response shape, league coverage, timing, and key entitlement with the provider's documentation and a read-only test. Validate game/team identity and preserve missing or contradictory values instead of inventing data.
 - The NBA API product names supplied during migration include `scoreboard`, `stats`, `schedule`, `standings`, and others. The checkout demonstrates scoreboard and stats request paths above; it does not establish which products expose every potential endpoint or whether a key is entitled to them. Ask the API owner for missing documentation or access rather than assuming.
+
+## Completed NBA lineup history
+
+`nba_minutes_archive` retains verified completed NBA game minutes for both teams, independently of browser caches and editable rotation charts. Only the service role writes or reads the table directly; `game-metadata` serves game-scoped results. Existing chart keys, payloads, and shared-state rows are unchanged. Fresh saved games are reused for 15 minutes during the first three days, then up to 24 hours. A failed refresh preserves the last verified snapshot and marks the response `_archive.stale`; failed source requests never replace stored data.
+
+`Archive NBA Minutes` captures missing current-season games nightly, refreshes recent finals daily, and spreads older-game correction checks across the week. A manual backfill refreshes all completed games. Its artifact records attempted, stored, and unavailable game IDs; a successful workflow is not a substitute for reviewing coverage. Browser history requests are limited to four at a time and display successfully loaded selections when others fail.
+
+`rotation_history_and_preferences.sql` adds that archive and independent, owner-scoped preference rows. Preference writes use per-section revisions and idempotent operation IDs. Failed saves remain queued on the device and retry on focus, reconnection, and a 30-second interval. Cross-device conflicts keep the newer server value and show a notice. The deployment workflow applies the additive schema and runs rolled-back isolation/conflict checks before attesting it.

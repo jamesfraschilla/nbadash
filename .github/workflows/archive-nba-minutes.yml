@@ -1,0 +1,43 @@
+name: Archive NBA Minutes
+on:
+  schedule:
+    - cron: "0 6 * * *"
+      timezone: "America/New_York"
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: Refresh every completed NBA game in the current season
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: nba-minutes-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Archive missing games and refresh corrections
+        env:
+          NBA_API_KEY: ${{ secrets.NBA_API_KEY }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKFILL: ${{ inputs.backfill }}
+        run: |
+          if [ "$BACKFILL" = "true" ]; then
+            node scripts/archive-nba-minutes.mjs --backfill
+          else
+            node scripts/archive-nba-minutes.mjs
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nba-minutes-archive-${{ github.run_id }}
+          path: output/nba-minutes-archive/report.json
+          retention-days: 30

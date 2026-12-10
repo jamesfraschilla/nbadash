@@ -115,6 +115,24 @@ jobs:
             --header "Content-Type: application/json" \
             --data-binary @- \
             "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query"
+      - name: Add isolated rotation history and user preferences storage
+        run: |
+          jq -n --rawfile query supabase/rotation_history_and_preferences.sql '{query: $query}' |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data-binary @- \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query"
+      - name: Verify user preference conflicts and isolation without committing test changes
+        run: |
+          jq -n --rawfile query scripts/verify-rotation-preferences-rollback.sql '{query: $query}' |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data-binary @- \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query"
       - name: Attest database after automatic migrations succeed
         run: node scripts/verify-supabase-production.mjs --record-database
       - name: Refuse deployment when database scripts are not attested in production

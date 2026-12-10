@@ -18,7 +18,7 @@ export function teamLineupStints(data, teamId) {
     for (const stint of period.stints || []) {
       const start = clockSeconds(stint.startClock), end = clockSeconds(stint.endClock);
       const players = stint[`players${side}`] || [];
-      if (start == null || end == null || start <= end || players.length !== 5 || new Set(players.map(playerId)).size !== 5) continue;
+      if (start == null || end == null || start < end || players.length !== 5 || new Set(players.map(playerId)).size !== 5) continue;
       const plusMinus = Number.isFinite(stint.plusMinus) ? stint.plusMinus * (side === "Home" ? 1 : -1) : null;
       const previous = rows.at(-1);
       if (previous?.period === period.period && previous.end === start && signature(previous.players) === signature(players)) {

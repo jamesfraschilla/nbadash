@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { decodePDFRawStream, PDFArray, PDFDocument, PDFRawStream } from "pdf-lib";
 import { minutesFixture } from "../fixtures/minutesExplorer.js";
 
-async function setup(page, status = 2) {
+async function setup(page, status = 2, periods = null) {
   const { minutes, game } = minutesFixture();
   for (const data of [minutes, game]) {
     data.gameStatus = status;
@@ -10,11 +10,13 @@ async function setup(page, status = 2) {
     data.awayTeam = { ...data.awayTeam, teamId: 1610612752, teamCity: "New York", teamTricode: "NYK" };
     data.homeTeam = { ...data.homeTeam, teamId: 1610612764, teamCity: "Washington", teamTricode: "WAS" };
   }
+  if (periods) minutes.periods = periods;
   const history = [
     { ...game, gameId: "0022600013", gameDate: "2026-12-08", gameStatus: 3 },
     { ...game, gameId: "0022600014", gameDate: "2026-12-09", gameStatus: 3 },
     { ...game, gameId: "0022600016", gameDate: "2026-12-11", gameStatus: 3 },
   ];
+  await page.addInitScript(games => localStorage.setItem("nba-dashboard-season-games:v2:2026-27", JSON.stringify({ updatedAt: Date.now(), games })), history);
   const minuteRequests = [];
   await page.route("**/functions/v1/**", route => route.fulfill({ status: 503, json: {} }));
   await page.route("**/rest/v1/**", route => route.fulfill({ status: 503, json: {} }));
@@ -59,12 +61,14 @@ test("actual lineups toggle to the right, merge same-team stints and never enter
   expect(requests).toHaveLength(0);
   const toggle = page.getByRole("button", { name: "Actual Lineups", exact: true });
   await toggle.click();
-  const actual = page.getByRole("complementary", { name: "Actual Lineups" });
-  await expect(actual.locator("tbody tr")).toHaveCount(1);
+  const actual = page.getByRole("region", { name: "Actual Lineups Q1", exact: true });
+  await expect(actual.getByRole("group")).toHaveCount(1);
   await expect(actual).toContainText("-2");
   const firstQuarter = page.getByRole("button", { name: /1st Quarter Hold Shift/ }).locator("xpath=ancestor::section[1]");
-  const left = await firstQuarter.boundingBox(), right = await actual.boundingBox();
-  expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
+  const firstRow = firstQuarter.locator("tbody tr").first();
+  const left = await firstRow.locator("td").nth(5).boundingBox(), right = await actual.boundingBox();
+  expect(right.x).toBeGreaterThan(left.x + left.width);
+  expect(Math.abs(right.y - (await firstRow.boundingBox()).y)).toBeLessThan(2);
   await page.screenshot({ path: testInfo.outputPath("actual-lineups.png"), fullPage: true });
   await page.evaluate(() => {
     window.open = () => null;
@@ -150,4 +154,53 @@ test("different signed-in users keep independent section choices, including on a
   }
   await page.getByRole("button", { name: "User a" }).click();
   await expect(depth).toHaveAttribute("aria-pressed", "true");
+});
+
+test("actual quarters share the scripted minute grid, fractional substitutions, positions, and collapsed periods", async ({ page }, testInfo) => {
+  const { minutes } = minutesFixture();
+  const original = minutes.periods[0].stints[0];
+  const newPlayers = [{ personId: 16, nameI: "P. Player16" }, ...original.playersHome.slice(1)];
+  const periods = [1, 2, 3, 4].map(period => ({ period, stints: [
+    { ...original, startClock: "12:00", endClock: "6:14", plusMinus: 2 },
+    { ...original, startClock: "6:14", endClock: "0:00", playersHome: newPlayers, plusMinus: -1 },
+  ] }));
+  await page.addInitScript(() => localStorage.setItem("pregame:players:v2:washington", JSON.stringify({ updatedAt: Date.now(), players: [11,12,13,14,15,16].map(personId => ({ id: `p${personId}`, personId: String(personId), name: `P${personId}`, display: `P${personId}`, cap: 48 })) })));
+  await setup(page, 2, periods);
+  const order = [12,11,13,14,15];
+  for (const [index, personId] of order.entries()) await page.locator('td[data-quarter="1"][data-minute-index="0"] select').nth(index).selectOption(`P${personId}`);
+  await page.getByRole("button", { name: "Actual Lineups", exact: true }).click();
+  for (const quarter of [1,2,3,4]) {
+    const actual = page.getByRole("region", { name: `Actual Lineups Q${quarter}`, exact: true });
+    await expect(actual.getByRole("group")).toHaveCount(2);
+    const scriptedFirst = await page.locator(`td[data-quarter="${quarter}"][data-minute-index="0"]`).first().boundingBox();
+    const body = await actual.boundingBox();
+    expect(Math.abs(body.y - scriptedFirst.y)).toBeLessThan(2);
+    const scriptedSix = await page.locator(`td[data-quarter="${quarter}"][data-minute-index="6"]`).first().boundingBox();
+    const tickSix = await actual.locator('[data-minute="6"]').boundingBox();
+    expect(Math.abs(tickSix.y - scriptedSix.y)).toBeLessThan(2);
+    const substitution = await actual.locator('[data-start-seconds="374"]').boundingBox();
+    expect(Math.abs(substitution.y - (body.y + body.height * (720 - 374) / 720))).toBeLessThan(1);
+  }
+  expect(await page.getByRole("region", { name: "Actual Lineups Q1", exact: true }).getByRole("group").first().locator("[data-person-id]").evaluateAll(nodes => nodes.map(node => Number(node.dataset.personId)))).toEqual(order);
+  await page.screenshot({ path: testInfo.outputPath("actual-aligned-quarters.png"), fullPage: true });
+  await page.getByRole("button", { name: /2nd Quarter Hold Shift/ }).click();
+  await expect(page.getByRole("region", { name: "Actual Lineups Q2", exact: true })).toHaveCount(0);
+  const q3 = await page.getByRole("region", { name: "Actual Lineups Q3", exact: true }).boundingBox();
+  const scriptedQ3 = await page.locator('td[data-quarter="3"][data-minute-index="0"]').first().boundingBox();
+  expect(Math.abs(q3.y - scriptedQ3.y)).toBeLessThan(2);
+});
+
+test("one unavailable history game leaves successfully loaded games visible", async ({ page }) => {
+  await setup(page, 1);
+  await page.route("**/functions/v1/game-metadata", async route => {
+    const body = route.request().postDataJSON();
+    if (body.minutesGameId === "0022600013") return route.fulfill({ status: 503, json: { error: "Source unavailable" } });
+    return route.fallback();
+  });
+  await page.getByRole("button", { name: "New York Sub Patterns" }).click();
+  const modal = page.getByRole("dialog", { name: "New York Sub Patterns" });
+  await expect(modal.getByRole("table")).toBeVisible();
+  await modal.getByRole("checkbox", { name: /2026-12-08/ }).check();
+  await expect(modal.getByRole("alert")).toContainText("Showing 1 of 2 selected games");
+  await expect(modal.getByRole("table")).toBeVisible();
 });

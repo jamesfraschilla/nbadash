@@ -20,6 +20,16 @@ for (const table of ["user_notes", "user_drawings", "user_tool_records"]) {
   const response = await fetch(`${url}/rest/v1/${table}?select=revision&limit=0`, { headers });
   if (!response.ok) throw new Error(`Required revision column missing or inaccessible in ${table} (${response.status}). Apply account_revision_columns.sql before attesting deployment.`);
 }
+for (const [table, columns] of [["nba_minutes_archive", "game_id,checked_at,source_version"], ["rotation_section_preferences", "user_id,section,revision"]]) {
+  let status = 0;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const response = await fetch(`${url}/rest/v1/${table}?select=${columns}&limit=0`, { headers });
+    status = response.status;
+    if (response.ok) break;
+    if (attempt < 5) await new Promise(resolve => setTimeout(resolve, 2000));
+  }
+  if (status < 200 || status >= 300) throw new Error(`Required rotation history/preference schema missing in ${table} (${status}). Apply rotation_history_and_preferences.sql before attesting deployment.`);
+}
 const recordDatabase = process.argv.includes("--record-database");
 const recordEdge = process.argv.includes("--record-edge");
 if (process.argv.includes("--record") || recordDatabase || recordEdge) {

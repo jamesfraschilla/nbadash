@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SCHEDULE_API_URL = "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json";
+import { fetchOfficialNbaSchedule } from "../supabase/functions/_shared/nbaSchedule.js";
 const DEFAULT_SEASON = "2026-27";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -115,18 +115,7 @@ async function main() {
     throw new Error("Usage: node scripts/update-nba-schedule.mjs 2026-27");
   }
 
-  const response = await fetch(SCHEDULE_API_URL, {
-    headers: {
-      Accept: "application/json, text/plain, */*",
-      Referer: "https://www.nba.com/schedule",
-      "User-Agent": "Mozilla/5.0 (compatible; NBA Dashboard Schedule Updater)",
-    },
-  });
-  if (!response.ok) {
-    throw new Error(`Schedule request failed (${response.status})`);
-  }
-
-  const payload = await response.json();
+  const payload = await fetchOfficialNbaSchedule(season, process.env.NBA_API_KEY || "");
   const sourceSeason = String(payload?.leagueSchedule?.seasonYear || "").trim();
   if (sourceSeason !== season) {
     throw new Error(`NBA schedule feed is for ${sourceSeason || "unknown season"}, not ${season}.`);

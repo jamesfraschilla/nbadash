@@ -10,9 +10,11 @@ test("team view repairs legacy cached fixtures with finals and retains results a
     { gameId: "0022600129", gameDate: "2026-10-28", awayTeam: team(1610612764, "WAS"), homeTeam: team(1610612739, "CLE") },
   ].map((game) => ({ ...game, gameStatus: 1, gameStatusText: "7:00 pm ET", seasonType: "Regular Season" }));
   await page.addInitScript((games) => {
+    localStorage.setItem("nba-dashboard-season-games:v2:2026-27", JSON.stringify({ updatedAt: Date.now(), games }));
     const key = "nba-dashboard-team-season-games:v2:2026-27:1610612764";
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ updatedAt: Date.now(), games }));
   }, fixtures);
+  await page.route("**/functions/v1/team-games?**", route => route.fulfill({ json: { games: fixtures } }));
   const dates = [];
   await page.route("**/functions/v1/scoreboard", (route) => {
     const date = route.request().postDataJSON().date;

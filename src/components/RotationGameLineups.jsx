@@ -1,30 +1,41 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { fetchMinutes } from "../api.js";
-import { useMinutes, useTeamSeasonGames } from "../queries.js";
+import { useTeamSeasonGames } from "../queries.js";
 import { aggregateSubPatterns, teamLineupStints } from "../rotationPatterns.js";
-import { readArchivedMinutes } from "../minutesArchive.js";
+import { fetchPatternMinutes } from "../minutesArchive.js";
+import { orderActualLineup, actualStintGeometry } from "../actualLineupLayout.js";
 import { signed } from "../minutesExplorer.js";
 import styles from "./RotationGameLineups.module.css";
 
 const name = player => player.nameI || player.name || String(player.personId);
-export function ActualLineups({ game, teamId }) {
-  const { data, isPending, isError, refetch } = useMinutes(game.gameId, {
-    refetchInterval: Number(game.gameStatus) === 2 ? 15_000 : false,
-  });
-  const stints = useMemo(() => teamLineupStints(data, teamId), [data, teamId]);
-  return <aside className={styles.actual} aria-label="Actual Lineups">
-    <h2>Actual Lineups</h2>
-    {isPending && <p role="status">Loading actual lineups…</p>}
-    {isError && <p role="alert">Unable to update actual lineups. <button onClick={() => refetch()}>Retry</button></p>}
-    {!isPending && !isError && !stints.length && <p>Actual lineups are not available yet.</p>}
-    {!!stints.length && <table className={styles.lineups}><thead><tr><th>Time</th><th>+/−</th><th colSpan={5}>Players</th></tr></thead>
-      <tbody>{stints.map((stint, index) => <tr key={index} style={{ height: `${Math.max(28, (stint.start - stint.end) * 29 / 60)}px` }}>
-        <th>Q{stint.period} {stint.startClock}</th>
-        <td className={stint.plusMinus > 0 ? styles.positive : stint.plusMinus < 0 ? styles.negative : ""}>{stint.plusMinus == null ? "—" : signed(stint.plusMinus)}</td>
-        {stint.players.map(player => <td key={player.personId}>{name(player)}</td>)}
-      </tr>)}</tbody></table>}
-  </aside>;
+export function ActualLineups({ data, quarter, periodMinutes = 12, lineups, players, depthChart, roster }) {
+  const rows = useMemo(() => {
+    let previous = [];
+    return teamLineupStints(data?.minutes, data?.teamId).filter(stint => Number(stint.period) === quarter).map(stint => {
+      const minuteIndex = Math.min(periodMinutes - 1, Math.floor((periodMinutes * 60 - stint.start) / 60));
+      const ordered = orderActualLineup(stint.players, { scriptedRow: lineups?.[quarter]?.[minuteIndex], scriptedPlayers: players,
+        depthChart, quarterRows: lineups?.[quarter], roster, previous });
+      previous = ordered;
+      return { ...stint, players: ordered, ...actualStintGeometry(stint, periodMinutes) };
+    });
+  }, [data, quarter, periodMinutes, lineups, players, depthChart, roster]);
+  return <div className={styles.timeline} role="region" aria-label={`Actual Lineups Q${quarter}`} data-actual-period={quarter}>
+    {Array.from({ length: periodMinutes }, (_, index) => <div key={index} className={styles.tick} data-minute={periodMinutes - index} style={{ top: `${index / periodMinutes * 100}%` }} />)}
+    {data?.loading && <p role="status">Loading actual lineups…</p>}
+    {data?.error && <p role="status">Unable to update actual lineups.</p>}
+    {data?.minutes?._archive?.stale && <p role="status">Showing saved lineups; refresh is temporarily unavailable.</p>}
+    {!data?.loading && !data?.error && !rows.length && <p>No recorded lineups yet.</p>}
+    {rows.map((stint, index) => {
+      const label = `Q${quarter} ${stint.startClock}–${stint.endClock}: ${stint.players.map(name).join(", ")}; +/− ${stint.plusMinus == null ? "unavailable" : signed(stint.plusMinus)}`;
+      return <div key={index} role="group" aria-label={label} title={label} data-start-seconds={stint.start}
+        className={`${styles.stint} ${stint.height < 5 ? styles.shortStint : ""}`} style={{ top: `${stint.top}%`, height: `${stint.height}%` }}>
+        <span>{stint.startClock}</span>
+        <span className={stint.plusMinus > 0 ? styles.positive : stint.plusMinus < 0 ? styles.negative : ""}>{stint.plusMinus == null ? "—" : signed(stint.plusMinus)}</span>
+        {stint.players.map(player => <span data-person-id={player.personId} key={player.personId}>{name(player)}</span>)}
+      </div>;
+    })}
+  </div>;
 }
 
 export function SubPatternsModal({ team, game, onClose, regulationMinutes = 12 }) {
@@ -50,8 +61,8 @@ export function SubPatternsModal({ team, game, onClose, regulationMinutes = 12 }
   const selected = selection ?? (games.length ? [String(games[0].gameId)] : []);
   const queries = useQueries({ queries: selected.map(gameId => ({
     queryKey: ["rotation-pattern-minutes", gameId],
-    queryFn: async () => await readArchivedMinutes(gameId) || fetchMinutes(gameId),
-    staleTime: Infinity, retry: 1,
+    queryFn: () => fetchPatternMinutes(gameId, fetchMinutes),
+    staleTime: 5 * 60_000, refetchInterval: 5 * 60_000, retry: 1,
   })) });
   const loading = queries.some(query => query.isPending);
   const failed = queries.filter(query => query.isError).length;
@@ -86,11 +97,12 @@ export function SubPatternsModal({ team, game, onClose, regulationMinutes = 12 }
         </div>
         <div className={styles.chart}>
           <p>Color shows the share of each minute played across selected games. +/− is the cumulative on-court total from recorded stints.</p>
-          {loading && <p role="status">Loading selected games…</p>}
-          {failed > 0 && <p role="alert">{failed} selected game(s) could not load. <button onClick={() => queries.filter(query => query.isError).forEach(query => query.refetch())}>Retry</button></p>}
+          {loading && <p role="status">Loading selected games… Showing {chart.games} of {selected.length} selected games.</p>}
+          {failed > 0 && <p role="alert">{failed} selected game(s) could not load. Showing {chart.games} of {selected.length} selected games. <button onClick={() => queries.filter(query => query.isError).forEach(query => query.refetch())}>Retry</button></p>}
           {!selected.length && <p>Select one or more games.</p>}
+          {datasets.some(data => data._archive?.stale) && <p role="status">Some games use saved lineups while the source is unavailable. Their last verified data is included.</p>}
           {!loading && !failed && selected.length > chart.games && <p role="status">Some selected games have no available lineup intervals.</p>}
-          {!loading && !failed && chart.games > 0 && <table className={styles.heatmap} aria-label="Cumulative substitution patterns">
+          {chart.games > 0 && <table className={styles.heatmap} aria-label="Cumulative substitution patterns">
             <thead><tr><th>Time</th>{chart.players.map(player => <th key={player.personId}><span>{name(player)}</span></th>)}</tr>
               <tr><th>Total +/−</th>{chart.players.map(player => <td key={player.personId}>{player.plusMinus == null ? "—" : signed(player.plusMinus)}</td>)}</tr></thead>
             <tbody>{chart.rows.map(row => <tr key={`${row.period}:${row.minute}`} className={row.minute === (row.period <= 4 ? regulationMinutes : 5) ? styles.period : ""}>

@@ -1,3 +1,4 @@
+import { createMinutesArchiveStore, loadArchivedMinutes } from "../_shared/minutesArchive.js";
 import { addNbaQueryPlayerRatings, fetchNbaGameTracking } from "./nbaQueryTool.js";
 import { fetchNbaMinutes } from "../_shared/nbaMinutes.js";
 import { fetchNbaGame, fetchNbaSegmentBox, fetchNbaPlayByPlay } from "../_shared/nbaGame.js";
@@ -45,8 +46,11 @@ Deno.serve(async (req) => {
       if (!/^\d{10}$/.test(gameId)) return jsonResponse(400, { error: "Invalid game ID" });
       try {
         const key = Deno.env.get("NBA_API_KEY") || "";
-        const game = await fetchNbaGame(gameId, key);
-        const minutes = await fetchNbaMinutes(game, key);
+        const store = createMinutesArchiveStore(Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "");
+        const minutes = await loadArchivedMinutes(gameId, { store, force: body.refreshMinutes === true, load: async () => {
+          const game = await fetchNbaGame(gameId, key);
+          return { game, minutes: await fetchNbaMinutes(game, key) };
+        } });
         return new Response(JSON.stringify({ minutes }), { headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "private, max-age=10" } });
       } catch (error) {
         console.error("Minutes reconstruction unavailable", error instanceof Error ? error.message : "unknown error");

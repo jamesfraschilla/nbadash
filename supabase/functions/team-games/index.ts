@@ -1,8 +1,7 @@
+import { fetchOfficialNbaSchedule } from "../_shared/nbaSchedule.js";
 import staticSchedule2026_27 from "./nbaSchedule2026_27.json" with { type: "json" };
 
 const STATS_API_URL = "https://stats.nba.com/stats/leaguegamefinder";
-const SCHEDULE_API_URL = "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json";
-const SCHEDULE_TIMEOUT_MS = 8_000;
 const SCHEDULE_CACHE_TTL_MS = 15 * 60 * 1000;
 const STATS_TIMEOUT_MS = 5_000;
 
@@ -322,27 +321,7 @@ function filterScheduleGamesForTeam(games: Record<string, unknown>[], teamId: st
 }
 
 async function fetchScheduleGamesForSeason(season: string) {
-  const response = await fetchWithTimeout(SCHEDULE_API_URL, {
-    headers: {
-      Accept: "application/json, text/plain, */*",
-      "Accept-Language": "en-US,en;q=0.9",
-      Referer: "https://www.nba.com/schedule",
-      "Sec-Fetch-Dest": "empty",
-      "Sec-Fetch-Mode": "cors",
-      "Sec-Fetch-Site": "same-site",
-      "User-Agent": "Mozilla/5.0 (compatible; NBA Dashboard Team Games Bot)",
-    },
-    cache: "no-store",
-  }, SCHEDULE_TIMEOUT_MS);
-
-  if (!response.ok) {
-    throw new Error(`Schedule request failed (${response.status})`);
-  }
-
-  const payload = await response.json();
-  if (String(payload?.leagueSchedule?.seasonYear || "").trim() !== season) {
-    return [];
-  }
+  const payload = await fetchOfficialNbaSchedule(season, Deno.env.get("NBA_API_KEY") || "");
 
   const gameDates = Array.isArray(payload?.leagueSchedule?.gameDates)
     ? payload.leagueSchedule.gameDates
@@ -378,7 +357,7 @@ async function getCachedScheduleGames(season: string) {
   if (pending) return pending;
 
   const nextPromise = fetchScheduleGamesForSeason(season)
-    .catch(() => getStaticScheduleGames(season))
+    .catch(() => cached?.games?.length ? cached.games : getStaticScheduleGames(season))
     .then((games) => {
       scheduleGamesCache.set(season, { updatedAt: Date.now(), games });
       return games;
@@ -476,6 +455,10 @@ Deno.serve(async (req) => {
   const teamId = String(url.searchParams.get("teamId") || "").trim();
   const season = String(url.searchParams.get("season") || "").trim() || currentSeasonString();
 
+  if (url.searchParams.get("scope") === "league") {
+    try { return jsonResponse(200, { season, games: await getCachedScheduleGames(season) }); }
+    catch { return jsonResponse(503, { error: "Season schedule unavailable" }); }
+  }
   if (!TEAM_BY_ID.has(teamId)) {
     return jsonResponse(400, { error: "A valid NBA teamId is required." });
   }

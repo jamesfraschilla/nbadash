@@ -2,7 +2,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../auth/useAuth.js";
-import { useGame, useGamesByDate } from "../queries.js";
+import { useGame, useGamesByDate, useMinutes } from "../queries.js";
 import { fetchTeamSeasonFixtures } from "../api.js";
 import { formatDateInputInTimeZone, formatGameDateLabel } from "../utils.js";
 import {
@@ -31,6 +31,7 @@ import { createSerialTaskQueue } from "../serialTaskQueue.js";
 import { copyQuarterMinutes, quarterHasMinutes } from "../rotationQuarterCopy.js";
 import { ActualLineups, SubPatternsModal } from "../components/RotationGameLineups.jsx";
 import { useRotationSectionPreferences } from "../useRotationSectionPreferences.js";
+import rosterData from "../data/rosters.json";
 import styles from "./Rotations.module.css";
 
 const GAME_STORAGE_PREFIX = "rotations:game:v1:";
@@ -2005,6 +2006,11 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
   const monitoredAway = Boolean(monitoredTeam?.matches(game?.awayTeam));
   const opponentTeam = monitoredAway ? game?.homeTeam : game?.awayTeam;
   const actualLineupsVisible = !standalone && showActualLineups && Number(game?.gameStatus) >= 2;
+  const actualMinutesQuery = useMinutes(gameId, { enabled: actualLineupsVisible,
+    refetchInterval: Number(game?.gameStatus) === 2 && actualLineupsVisible ? 15_000 : false });
+  const actualLineupData = useMemo(() => ({ minutes: actualMinutesQuery.data, loading: actualMinutesQuery.isPending,
+    error: actualMinutesQuery.isError, teamId: (monitoredAway ? game?.awayTeam : game?.homeTeam)?.teamId }),
+    [actualMinutesQuery.data, actualMinutesQuery.isPending, actualMinutesQuery.isError, monitoredAway, game?.awayTeam, game?.homeTeam]);
   const rotationsAvailable = standalone || Boolean(monitoredTeamScope);
   const trackedApiPlayers = useMemo(
     () => getTeamBoxScorePlayers(game, monitoredTeamScope),
@@ -4551,13 +4557,13 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
       </section>
 
       <div className={actualLineupsVisible ? styles.rotationComparison : undefined}>
-      <div>
       {QUARTERS.map((quarter) => {
         const sectionKey = `q${quarter}`;
         const pairedNames = hasPairedLineupCells(lineups[quarter]);
         return (
-          <section key={quarter} className={styles.sheetSection}>
+          <section key={quarter} className={`${styles.sheetSection} ${actualLineupsVisible ? styles.comparisonSection : ""}`}>
             <div className={styles.sectionHeaderRow}>
+              <div className={styles.scriptQuarterControls}>
               <button type="button" className={`${styles.sectionHeaderButton} ${styles.quarterHeading}`} onClick={() => toggleSection(sectionKey)}>
                 <span>{quarterLabel(quarter)} Quarter</span>
                 <span className={styles.shiftDragHint}>Hold Shift + Drag to copy player cell</span>
@@ -4573,13 +4579,17 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
               >
                 {`Reset Q${quarter} Minutes`}
               </button>
+              </div>
+              {actualLineupsVisible && <div className={styles.actualPeriodTitle}>Actual Lineups · Q{quarter}</div>}
             </div>
             {!collapsed[sectionKey] && (
               <table className={`${styles.rotationTable} ${pairedNames ? styles.pairedNames : ""}`}>
+                {actualLineupsVisible && <colgroup><col span={6} style={{ width: "8%" }} /><col style={{ width: "2%" }} /><col style={{ width: "3.5%" }} /><col style={{ width: "2.5%" }} /><col span={5} style={{ width: "8.8%" }} /></colgroup>}
                 <thead>
                   <tr>
                     <th>Time</th>
                     {POSITION_COLUMNS.map((position) => <th key={`pos-${quarter}-${position}`}>{position}</th>)}
+                    {actualLineupsVisible && <><th className={styles.comparisonGap} aria-hidden="true" /><th>Time</th><th>+/−</th>{POSITION_COLUMNS.map(position => <th key={`actual-pos-${position}`}>{position}</th>)}</>}
                   </tr>
                 </thead>
                 <tbody>
@@ -4724,6 +4734,11 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
                             </td>
                           );
                         })}
+                        {actualLineupsVisible && <td className={styles.comparisonGap} aria-hidden="true" />}
+                        {actualLineupsVisible && minuteIndex === 0 && <td colSpan={7} rowSpan={periodMinuteCount} className={styles.actualTimelineCell}>
+                          <ActualLineups data={actualLineupData} quarter={quarter} periodMinutes={periodMinuteCount} lineups={lineups} players={players}
+                            depthChart={depthChart} roster={rosterData[String(actualLineupData.teamId)] || []} />
+                        </td>}
                       </tr>
                     );
                   })}
@@ -4733,8 +4748,18 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
           </section>
         );
       })}
-      </div>
-      {actualLineupsVisible && <ActualLineups game={game} teamId={(monitoredAway ? game?.awayTeam : game?.homeTeam)?.teamId} />}
+      {actualLineupsVisible && (actualMinutesQuery.data?.periods || []).filter(period => Number(period.period) > 4).map(period => (
+        <section key={`actual-ot-${period.period}`} className={`${styles.sheetSection} ${styles.comparisonSection}`}>
+          <div className={styles.sectionHeaderRow}><div className={styles.scriptQuarterControls}><span className={styles.actualPeriodTitle}>OT{period.period - 4} · No scripted overtime chart</span></div><div className={styles.actualPeriodTitle}>Actual Lineups · OT{period.period - 4}</div></div>
+          <table className={styles.rotationTable}>
+            <colgroup><col span={6} style={{ width: "8%" }} /><col style={{ width: "2%" }} /><col style={{ width: "3.5%" }} /><col style={{ width: "2.5%" }} /><col span={5} style={{ width: "8.8%" }} /></colgroup>
+            <thead><tr><th>Time</th>{POSITION_COLUMNS.map(position => <th key={position}>{position}</th>)}<th className={styles.comparisonGap} aria-hidden="true" /><th>Time</th><th>+/−</th>{POSITION_COLUMNS.map(position => <th key={`actual-${position}`}>{position}</th>)}</tr></thead>
+            <tbody>{[5,4,3,2,1].map((minute, index) => <tr key={minute}><td>{minute}</td>{POSITION_COLUMNS.map(position => <td key={position} />)}<td className={styles.comparisonGap} aria-hidden="true" />
+              {index === 0 && <td colSpan={7} rowSpan={5} className={styles.actualTimelineCell}><ActualLineups data={actualLineupData} quarter={Number(period.period)} periodMinutes={5} lineups={lineups} players={players} depthChart={depthChart} roster={rosterData[String(actualLineupData.teamId)] || []} /></td>}
+            </tr>)}</tbody>
+          </table>
+        </section>
+      ))}
       </div>
     </div>
   );

@@ -1,7 +1,10 @@
-.actual { min-width: 580px; background: var(--cell-bg); color: var(--cell-text); border: 1px solid var(--border); align-self: start; }
-.actual h2 { font-size: 20px; padding: 12px; margin: 0; }
-.lineups { width: 100%; border-collapse: collapse; font-size: 14px; }
-.lineups td, .lineups th { border: 1px solid var(--border); padding: 8px; text-align: left; vertical-align: top; white-space: nowrap; }
+.timeline { position: absolute; inset: 0; overflow: hidden; background: var(--cell-bg); color: var(--cell-text); }
+.timeline > p { position: relative; z-index: 2; margin: 0; padding: 4px 8px; font-size: 11px; background: var(--cell-bg); }
+.tick { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border); opacity: 0.45; pointer-events: none; }
+.stint { position: absolute; left: 0; right: 0; display: grid; grid-template-columns: 7% 5% repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--section-border); font-size: 12px; line-height: 17px; min-height: 1px; overflow: hidden; }
+.stint span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-right: 1px solid var(--border); padding: 3px 2px; text-align: center; }
+.shortStint { font-size: 9px; line-height: 11px; }
+.shortStint span { padding-top: 0; }
 .positive { color: #168344; font-weight: bold; }
 .negative { color: #d42c36; font-weight: bold; }
 .overlay { position: fixed; inset: 0; z-index: 1500; background: #0009; display: flex; padding: 24px; }
@@ -26,4 +29,4 @@
 .period > * { border-top: 2px solid #cbd5e1; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 800px) { .overlay { padding: 8px; } .modal { max-height: calc(100dvh - 16px); } .content { grid-template-columns: 1fr; overflow: auto; } .gameList { max-height: 220px; } .chart { overflow: auto; } }
-@media print { .actual, .overlay { display: none; } }
+@media print { .timeline, .overlay { display: none; } }
