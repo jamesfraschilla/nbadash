@@ -20,12 +20,12 @@ function getController(user) {
     notify: () => listeners.forEach(listener => listener()),
     load: async ownerId => {
       if (!supabase) throw new Error("Account storage unavailable");
-      const { data, error } = await supabase.from("rotation_section_preferences").select("section,collapsed,revision").eq("user_id", ownerId);
+      const { data, error } = await supabase.schema("public").from("rotation_section_preferences").select("section,collapsed,revision").eq("user_id", ownerId);
       if (error) throw error;
       return data || [];
     },
     save: async (ownerId, section, action) => {
-      const { data, error } = await supabase.rpc("save_rotation_section_preference", {
+      const { data, error } = await supabase.schema("public").rpc("save_rotation_section_preference", {
         p_user_id: ownerId, p_section: section, p_collapsed: action.collapsed,
         p_base_revision: action.baseRevision, p_operation_id: action.operationId,
       });

@@ -87,3 +87,16 @@ test("newer clicks during a save are rebased and not lost", async () => {
   prefs.toggle("depth"); await new Promise(resolve => setTimeout(resolve, 0));
   prefs.toggle("depth"); finish(); await prefs.sync(); assert.equal(calls, 2); assert.equal(prefs.getSnapshot().depth, false);
 });
+
+test("archive REST requests explicitly select public without depending on the API default schema", async () => {
+  const { createMinutesArchiveStore } = await import("../supabase/functions/_shared/minutesArchive.js");
+  const requests = [];
+  const store = createMinutesArchiveStore("https://fixture.supabase.co", "service-secret", async (url, options) => {
+    requests.push(options);
+    return options.method === "POST" ? new Response(null, { status: 204 }) : Response.json([]);
+  });
+  await store.read("0022601208");
+  await store.write(fixture(), { gameId: "0022601208", gameDate: "2026-12-06" });
+  assert.equal(requests[0].headers["Accept-Profile"], "public");
+  assert.equal(requests[1].headers["Content-Profile"], "public");
+});

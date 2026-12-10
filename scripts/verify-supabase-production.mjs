@@ -23,7 +23,7 @@ for (const table of ["user_notes", "user_drawings", "user_tool_records"]) {
 for (const [table, columns] of [["nba_minutes_archive", "game_id,checked_at,source_version"], ["rotation_section_preferences", "user_id,section,revision"]]) {
   let status = 0;
   for (let attempt = 0; attempt < 6; attempt++) {
-    const response = await fetch(`${url}/rest/v1/${table}?select=${columns}&limit=0`, { headers });
+    const response = await fetch(`${url}/rest/v1/${table}?select=${columns}&limit=0`, { headers: { ...headers, "Accept-Profile": "public" } });
     status = response.status;
     if (response.ok) break;
     if (attempt < 5) await new Promise(resolve => setTimeout(resolve, 2000));

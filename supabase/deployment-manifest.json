@@ -172,7 +172,7 @@
     {
       "name": "admin-users",
       "entrypoint": "supabase/functions/admin-users/index.ts",
-      "sha256": "510db3c58c0c7841ffb445784c99bcd5b244b8f116473a5e9f399ebc065d5764",
+      "sha256": "3efe5f0422a031c2cefab70c30bc72fa771a3e8d0cc17a92452619c338094b09",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -197,7 +197,7 @@
     {
       "name": "custom-requests",
       "entrypoint": "supabase/functions/custom-requests/index.ts",
-      "sha256": "3052ec35a06cf07f8b28ce342b39508fc67a2d78b17c99a2e9ba2f197ec65ecf",
+      "sha256": "7c3cd0dba0b3edb36c8ef7325ec388b3d876e48216784073f1c075b3556d2cfd",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -224,7 +224,7 @@
     {
       "name": "export-image",
       "entrypoint": "supabase/functions/export-image/index.ts",
-      "sha256": "0166260ed383e699f2747a6cc0af3de732f35e7de4fc1b6d24cb3e6d19167c4e",
+      "sha256": "1ae853fa93a6b6b82d9e3d47a82e404a353807090b032bcdd3e0b9574aa61994",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -249,7 +249,7 @@
     {
       "name": "game-analysis",
       "entrypoint": "supabase/functions/game-analysis/index.ts",
-      "sha256": "0cc877ab737d7fa1379b44e4a34e8632c1d20075aa4ef6b66efbeb74feb6cfbe",
+      "sha256": "71bdc768c521041371df8e334f5fc3946405898045f76ac0cb61a7af88eb5d8c",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -274,7 +274,7 @@
     {
       "name": "game-live-state",
       "entrypoint": "supabase/functions/game-live-state/index.ts",
-      "sha256": "6819dd9e34092f0c65d8327947e41b29e43ead232daedbe215a5b678578862a8",
+      "sha256": "a3529949e4014022ccef37223ad04321f72508dcdd1ab7a2ebe741a20f194ab6",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -299,7 +299,7 @@
     {
       "name": "game-metadata",
       "entrypoint": "supabase/functions/game-metadata/index.ts",
-      "sha256": "26f89858b3f1c1d1a69926611099087beeb53124d3584b4ffd86b38e4de3cbbe",
+      "sha256": "f214e4e2de89574823d97312379ac465d3234e5dcb4b731a71f17dcba39d3b60",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -325,7 +325,7 @@
     {
       "name": "gleague-rosters",
       "entrypoint": "supabase/functions/gleague-rosters/index.ts",
-      "sha256": "d65f7f58ed3babb685b9f82bea955c691725e97ff731d7e4f9e92ff7bce2a56a",
+      "sha256": "67530ce2026f436983c1c46a0217050f224a05b16684eb25d837ae750d5c4675",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -350,7 +350,7 @@
     {
       "name": "nba-analytics-report",
       "entrypoint": "supabase/functions/nba-analytics-report/index.ts",
-      "sha256": "46c6c4e23bbb932217edfdf339b1192d65e0d46c23b032f6457b17877be0ba07",
+      "sha256": "30ba756817b3330b868044a5133d64be13f8d7537076db83ae0d1a97747e2f31",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -375,7 +375,7 @@
     {
       "name": "nba-matchup-defaults",
       "entrypoint": "supabase/functions/nba-matchup-defaults/index.ts",
-      "sha256": "faf4989aa7f9edef9054e155e3c707cbe5c17f5e52178c1e2c47c7538499fa95",
+      "sha256": "03c054b4cef8e68c038d02b1c9dd257764680e5d9cf8945598669e5a7b616a96",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -400,7 +400,7 @@
     {
       "name": "nba-player-stats",
       "entrypoint": "supabase/functions/nba-player-stats/index.ts",
-      "sha256": "8e068a4c3c449fef3351151d6ad21dc4707db43331cdcc77aeb2516ada386956",
+      "sha256": "027893fd2a507c9a04676841e45981ffdc9aac4fe2fbffb10193105d59b31c57",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -427,7 +427,7 @@
     {
       "name": "nba-rosters",
       "entrypoint": "supabase/functions/nba-rosters/index.ts",
-      "sha256": "226a26531265520d11efcdc05af5ef6a065b3592a21b7204aad38ba3e4159a42",
+      "sha256": "b3c0aabb24cbd9e2639f1f912c76c517778bd9502fea73409289b9b213170eaa",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -453,7 +453,7 @@
     {
       "name": "officiating-insights",
       "entrypoint": "supabase/functions/officiating-insights/index.ts",
-      "sha256": "4ddbf1d481a2e482e0e22c004582862c82e52fa6135c0d20a186847e51af2f1b",
+      "sha256": "5aef9e3af4b99bad2286f993a1fa4b74291175cdef26db0595113711f2693671",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -478,7 +478,7 @@
     {
       "name": "player-headshot",
       "entrypoint": "supabase/functions/player-headshot/index.ts",
-      "sha256": "8f208016fa9b0f2dbd8f95103844018039b30a1e3d8338d7e198a93393ca6a83",
+      "sha256": "f13c432b38916fbc5b2c601a436c7c5853875aa9cf331f10bf553d90bf812226",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -503,7 +503,7 @@
     {
       "name": "pregame-scouting",
       "entrypoint": "supabase/functions/pregame-scouting/index.ts",
-      "sha256": "2532a9bbddde438d60915ee5083a2af46d0e343d06102fa862fefbea6d31c3a1",
+      "sha256": "cfdbafa33c0c3304b3b3c1cbecbd2f18798438554ac35fd6d89709a4f696c68f",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -528,7 +528,7 @@
     {
       "name": "referee-assignments",
       "entrypoint": "supabase/functions/referee-assignments/index.ts",
-      "sha256": "6069fa96dc7dcc8b7fe5d8af2b662f111beb72cedd3e81ebe8febbbe30bb894c",
+      "sha256": "5cfa9ea43ec3d14f2b8e52993d62fa4a312e1db50042bd8e673bdfadf69f26c6",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -554,7 +554,7 @@
     {
       "name": "scoreboard",
       "entrypoint": "supabase/functions/scoreboard/index.ts",
-      "sha256": "880f24512fc64b33051280da08f338bc6af40c08ee746bb2e04d3c64e4947d1d",
+      "sha256": "4609cbff8b17a071e484a8c1f1a02a4e9777bc3bed0d7bd15d6efc138318029a",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -579,7 +579,7 @@
     {
       "name": "team-games",
       "entrypoint": "supabase/functions/team-games/index.ts",
-      "sha256": "b35104441f56f048dfa01da73fe635ce5d147546779e6d0b3ed2cc8363cde8c4",
+      "sha256": "b796f9068a971b19d4475244f6c5adb38c3db60330b1c33c42b3f0463af06a45",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -605,7 +605,7 @@
     {
       "name": "wizards-analysis-prewarm",
       "entrypoint": "supabase/functions/wizards-analysis-prewarm/index.ts",
-      "sha256": "b9cbf270074ea1da9d11f71c43411b400fdb692020806182f921bd3ec6a43a8a",
+      "sha256": "cf0cb4d179fcbf30bd0eb279e78d7f48b3675ac51f3f3a7ed8ddaf9c651836e9",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",

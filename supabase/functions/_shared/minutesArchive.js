@@ -10,7 +10,7 @@ export function validArchivedMinutes(data, gameId) {
     && Number.isFinite(stint.plusMinus)));
 }
 export function createMinutesArchiveStore(url, key, fetcher = fetch) {
-  const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+  const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Accept-Profile": "public", "Content-Profile": "public" };
   const request = async (suffix, options = {}) => {
     const response = await fetcher(`${url}/rest/v1/nba_minutes_archive${suffix}`, { ...options, headers: { ...headers, ...options.headers }, signal: AbortSignal.timeout(5_000) });
     if (!response.ok) throw new Error(`Minutes archive storage unavailable (${response.status})`);

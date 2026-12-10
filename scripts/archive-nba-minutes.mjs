@@ -4,7 +4,7 @@ const season = process.env.NBA_SEASON || "2026-27";
 const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key || !process.env.NBA_API_KEY) throw new Error("Archive requires Supabase service credentials and NBA_API_KEY");
-const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Accept-Profile": "public", "Content-Profile": "public" };
 const source = await fetchOfficialNbaSchedule(season, process.env.NBA_API_KEY);
 const games = source.leagueSchedule.gameDates.flatMap(date => date.games || []).filter(game => Number(game.gameStatus) === 3
   && /^00[1246]\d{7}$/.test(game.gameId) && [game.homeTeam, game.awayTeam].every(team => /^16106127\d{2}$/.test(String(team.teamId))));
