@@ -100,3 +100,9 @@ test("archive REST requests explicitly select public without depending on the AP
   assert.equal(requests[0].headers["Accept-Profile"], "public");
   assert.equal(requests[1].headers["Content-Profile"], "public");
 });
+
+test("successful minimal archive insert responses can be 201 with an empty body", async () => {
+  const { createMinutesArchiveStore } = await import("../supabase/functions/_shared/minutesArchive.js");
+  const store = createMinutesArchiveStore("https://fixture.supabase.co", "service-secret", async () => new Response(null, { status: 201 }));
+  assert.equal(await store.write(fixture(), { gameId: "0022601208", gameDate: "2026-12-06" }), true);
+});

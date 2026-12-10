@@ -14,7 +14,8 @@ export function createMinutesArchiveStore(url, key, fetcher = fetch) {
   const request = async (suffix, options = {}) => {
     const response = await fetcher(`${url}/rest/v1/nba_minutes_archive${suffix}`, { ...options, headers: { ...headers, ...options.headers }, signal: AbortSignal.timeout(5_000) });
     if (!response.ok) throw new Error(`Minutes archive storage unavailable (${response.status})`);
-    return response.status === 204 ? null : response.json();
+    const body = await response.text();
+    return body ? JSON.parse(body) : null;
   };
   return {
     async read(gameId) {
