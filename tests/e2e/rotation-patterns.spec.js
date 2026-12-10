@@ -108,7 +108,14 @@ test("pregame hides Actual Lineups while opponent history defaults to the latest
   await expect(modal).toContainText("2 of 2 games selected");
   await expect(modal.getByRole("table")).toBeVisible();
   await expect(modal.getByRole("cell", { name: "+4", exact: true }).first()).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("opponent-sub-patterns.png"), fullPage: true });
+  await modal.screenshot({ path: testInfo.outputPath("opponent-sub-patterns-light.png") });
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await modal.screenshot({ path: testInfo.outputPath("opponent-sub-patterns-dark.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await modal.screenshot({ path: testInfo.outputPath("opponent-sub-patterns-mobile.png") });
+  expect((await modal.boundingBox()).width).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
   await latest.uncheck();
   await modal.getByRole("checkbox", { name: /2026-12-08/ }).uncheck();
   await expect(modal).toContainText("Select one or more games.");

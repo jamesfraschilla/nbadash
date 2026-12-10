@@ -9,6 +9,7 @@ import { signed } from "../minutesExplorer.js";
 import styles from "./RotationGameLineups.module.css";
 
 const name = player => player.nameI || player.name || String(player.personId);
+const shortDateFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 export function ActualLineups({ data, quarter, periodMinutes = 12, lineups, players, depthChart, roster }) {
   const rows = useMemo(() => {
     let previous = [];
@@ -69,6 +70,10 @@ export function SubPatternsModal({ team, game, onClose, regulationMinutes = 12 }
   const datasets = queries.flatMap(query => query.data ? [query.data] : []);
   const chart = aggregateSubPatterns(datasets, team.teamId, regulationMinutes);
   const city = team.teamCity || team.teamName;
+  const gameDateLabel = value => {
+    const date = new Date(`${String(value).slice(0, 10)}T12:00:00Z`);
+    return Number.isNaN(date.getTime()) ? "Date unavailable" : shortDateFormatter.format(date);
+  };
   return <div className={styles.overlay} onClick={onClose}>
     <div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="sub-pattern-title" onClick={event => event.stopPropagation()}
       onKeyDown={event => {
@@ -78,10 +83,24 @@ export function SubPatternsModal({ team, game, onClose, regulationMinutes = 12 }
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
         if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
       }}>
-      <header><div><h2 id="sub-pattern-title">{city} Sub Patterns</h2><p>{selected.length} of {games.length} games selected</p></div>
-        <button ref={closeRef} onClick={onClose}>Close</button></header>
+      <header className={styles.modalHeader}>
+        <div className={styles.teamIdentity}>
+          <span className={styles.teamMark} aria-hidden="true">{team.teamTricode || city?.slice(0, 3).toUpperCase()}</span>
+          <div><span className={styles.eyebrow}>Opponent scouting</span><h2 id="sub-pattern-title">{city} Sub Patterns</h2>
+            <p>{season} <span aria-hidden="true">/</span> Minute-by-minute rotations</p></div>
+        </div>
+        <button ref={closeRef} className={styles.closeButton} onClick={onClose}>Close <span aria-hidden="true">×</span></button>
+      </header>
       <div className={styles.content}>
-        <div className={styles.gameList}>
+        <div className={styles.samplePanel}>
+          <div className={styles.sampleHeader}>
+            <div><h3>Game sample</h3><span>{selected.length} of {games.length} games selected</span></div>
+            <div className={styles.sampleActions}>
+              <button disabled={!games.length} onClick={() => setSelection(null)}>Most recent</button>
+              <button disabled={!selected.length} onClick={() => setSelection([])}>Clear</button>
+            </div>
+          </div>
+          <div className={styles.gameList}>
           {schedule.isPending && <p role="status">Loading games…</p>}
           {schedule.isError && <p role="alert">Unable to load games. <button onClick={() => schedule.refetch()}>Retry</button></p>}
           {!schedule.isPending && !schedule.isError && !games.length && <p>No previous completed games available this season.</p>}
@@ -90,30 +109,46 @@ export function SubPatternsModal({ team, game, onClose, regulationMinutes = 12 }
             const own = away ? row.awayTeam : row.homeTeam, opponent = away ? row.homeTeam : row.awayTeam;
             const score = Number.isFinite(Number(own.score)) && Number.isFinite(Number(opponent.score)) && own.score != null && opponent.score != null
               ? `${Number(own.score) > Number(opponent.score) ? "W" : "L"} ${own.score}–${opponent.score}` : "";
-            return <label key={row.gameId}><input type="checkbox" checked={selected.includes(String(row.gameId))} onChange={event => {
-              setSelection(event.target.checked ? [...selected, String(row.gameId)] : selected.filter(id => id !== String(row.gameId)));
-            }} /><span>{String(row.gameDate).slice(0, 10)} {away ? "@" : "vs"} {opponent.teamTricode || opponent.teamName}</span><span>{score}</span></label>;
+            const matchup = `${away ? "@" : "vs"} ${opponent.teamTricode || opponent.teamName}`;
+            return <label key={row.gameId} className={selected.includes(String(row.gameId)) ? styles.gameSelected : ""}>
+              <input type="checkbox" aria-label={`${String(row.gameDate).slice(0, 10)} ${matchup} ${score}`} checked={selected.includes(String(row.gameId))} onChange={event => {
+                setSelection(event.target.checked ? [...selected, String(row.gameId)] : selected.filter(id => id !== String(row.gameId)));
+              }} />
+              <span className={styles.gameMatchup}><strong>{matchup}</strong><span>{gameDateLabel(row.gameDate)}</span></span>
+              <span className={styles.gameResult}><span className={Number(own.score) > Number(opponent.score) ? styles.positive : styles.negative}>{score.slice(0, 1)}</span><span>{score.slice(2)}</span></span>
+            </label>;
           })}
+          </div>
+          <p className={styles.sampleHint}>Select multiple games to compare their combined rotation pattern.</p>
         </div>
-        <div className={styles.chart}>
-          <p>Color shows the share of each minute played across selected games. +/− is the cumulative on-court total from recorded stints.</p>
+        <div className={styles.chartPanel}>
+          <div className={styles.chartToolbar}>
+            <div><h3>Rotation profile</h3><p>{chart.games === 1 ? "1 game" : `${chart.games} games`} in view</p></div>
+            <div className={styles.usageLegend} aria-label="Court time intensity from 0 to 100 percent">
+              <span>Court time</span><span>0%</span><i aria-hidden="true" /><span>100%</span>
+            </div>
+          </div>
+          <div className={styles.chart}>
           {loading && <p role="status">Loading selected games… Showing {chart.games} of {selected.length} selected games.</p>}
           {failed > 0 && <p role="alert">{failed} selected game(s) could not load. Showing {chart.games} of {selected.length} selected games. <button onClick={() => queries.filter(query => query.isError).forEach(query => query.refetch())}>Retry</button></p>}
           {!selected.length && <p>Select one or more games.</p>}
           {datasets.some(data => data._archive?.stale) && <p role="status">Some games use saved lineups while the source is unavailable. Their last verified data is included.</p>}
           {!loading && !failed && selected.length > chart.games && <p role="status">Some selected games have no available lineup intervals.</p>}
           {chart.games > 0 && <table className={styles.heatmap} aria-label="Cumulative substitution patterns">
-            <thead><tr><th>Time</th>{chart.players.map(player => <th key={player.personId}><span>{name(player)}</span></th>)}</tr>
-              <tr><th>Total +/−</th>{chart.players.map(player => <td key={player.personId}>{player.plusMinus == null ? "—" : signed(player.plusMinus)}</td>)}</tr></thead>
+            <caption className={styles.srOnly}>Share of each minute played and total on-court plus/minus across the selected games.</caption>
+            <thead><tr><th scope="col">Time</th>{chart.players.map(player => <th scope="col" key={player.personId}><span>{name(player)}</span></th>)}</tr>
+              <tr><th scope="row">Total +/−</th>{chart.players.map(player => <td className={player.plusMinus > 0 ? styles.positive : player.plusMinus < 0 ? styles.negative : ""} key={player.personId}>{player.plusMinus == null ? "—" : signed(player.plusMinus)}</td>)}</tr></thead>
             <tbody>{chart.rows.map(row => <tr key={`${row.period}:${row.minute}`} className={row.minute === (row.period <= 4 ? regulationMinutes : 5) ? styles.period : ""}>
               <th>{row.minute === (row.period <= 4 ? regulationMinutes : 5) ? (row.period <= 4 ? `Q${row.period}` : `OT${row.period - 4}`) : `${row.minute}:00`}</th>
               {chart.players.map(player => {
                 const seconds = row.cells.get(String(player.personId)) || 0;
                 const fraction = row.games ? seconds / (60 * row.games) : 0;
-                return <td key={player.personId} style={{ background: fraction ? `rgba(249, 128, 32, ${0.12 + fraction * 0.88})` : "#f1f5f9" }}
+                return <td className={styles.usageCell} key={player.personId} style={{ "--usage": `${Math.min(100, Math.max(0, fraction * 100))}%` }}
                   title={`${name(player)} · Q${row.period} ${row.minute}:00 · ${Math.round(fraction * 100)}% played · ${seconds.toFixed(0)} seconds across ${row.games} games`}><span className={styles.srOnly}>{Math.round(fraction * 100)}%</span></td>;
               })}
             </tr>)}</tbody></table>}
+          </div>
+          <div className={styles.chartFooter}><span>Each row represents one minute. Hover a cell for court-time usage.</span><span>+/− totals reflect the games in view.</span></div>
         </div>
       </div>
     </div>
