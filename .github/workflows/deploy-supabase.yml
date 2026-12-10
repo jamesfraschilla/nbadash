@@ -53,6 +53,17 @@ jobs:
           test -n "$SUPABASE_PROJECT_REF"
           test -n "$SUPABASE_URL"
           test -n "$SUPABASE_SERVICE_ROLE_KEY"
+      - name: Bind deployment to the application's Supabase project
+        run: |
+          node --input-type=module <<'JS'
+          import fs from "node:fs";
+          const hostname = new URL(process.env.SUPABASE_URL).hostname;
+          const match = /^([a-z0-9]+)\.supabase\.co$/.exec(hostname);
+          if (!match) throw new Error("Cannot derive the application's Supabase project from its URL.");
+          const target = match[1];
+          if (process.env.SUPABASE_PROJECT_REF !== target) console.warn("Configured deployment project differs from the application URL; using the application's project.");
+          fs.appendFileSync(process.env.GITHUB_ENV, `SUPABASE_PROJECT_REF=${target}\n`);
+          JS
       - name: Apply Playcall note sharing and verify saved content is unchanged
         if: github.event_name == 'workflow_dispatch' && inputs.apply_note_sharing
         run: |
