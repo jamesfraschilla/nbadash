@@ -29,6 +29,8 @@ import {
 } from "../toolVault.js";
 import { createSerialTaskQueue } from "../serialTaskQueue.js";
 import { copyQuarterMinutes, quarterHasMinutes } from "../rotationQuarterCopy.js";
+import { ActualLineups, SubPatternsModal } from "../components/RotationGameLineups.jsx";
+import { useRotationSectionPreferences } from "../useRotationSectionPreferences.js";
 import styles from "./Rotations.module.css";
 
 const GAME_STORAGE_PREFIX = "rotations:game:v1:";
@@ -1909,7 +1911,10 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
   const [standaloneRecordId, setStandaloneRecordId] = useState("");
   const [vaultStatus, setVaultStatus] = useState("");
   const [vaultSaving, setVaultSaving] = useState(false);
-  const [collapsed, setCollapsed] = useState({
+  const [sectionPreferences, toggleSectionPreference, sectionPreferenceError] = useRotationSectionPreferences();
+  const [showActualLineups, setShowActualLineups] = useState(false);
+  const [showSubPatterns, setShowSubPatterns] = useState(false);
+  const [quarterCollapsed, setCollapsed] = useState({
     restrictions: false,
     depth: false,
     q1: false,
@@ -1917,6 +1922,8 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
     q3: false,
     q4: false,
   });
+
+  const collapsed = { ...quarterCollapsed, ...sectionPreferences };
 
   const playersUpdatedAtRef = useRef(0);
   const savedLineupsUpdatedAtRef = useRef(0);
@@ -1983,6 +1990,7 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
   const { data: fetchedGame, isLoading, error } = useGame(gameId, {
     dateStr: dateParam,
     enabled: !standalone && Boolean(gameId),
+    refetchInterval: query => Number(query.state.data?.gameStatus) === 3 ? false : 30_000,
   });
   const game = standalone ? STANDALONE_ROTATIONS_GAME : fetchedGame;
   const periodMinuteCount = getRotationPeriodMinuteCount(game);
@@ -1994,6 +2002,9 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
     [game, standalone]
   );
   const monitoredTeamScope = monitoredTeam?.key || null;
+  const monitoredAway = Boolean(monitoredTeam?.matches(game?.awayTeam));
+  const opponentTeam = monitoredAway ? game?.homeTeam : game?.awayTeam;
+  const actualLineupsVisible = !standalone && showActualLineups && Number(game?.gameStatus) >= 2;
   const rotationsAvailable = standalone || Boolean(monitoredTeamScope);
   const trackedApiPlayers = useMemo(
     () => getTeamBoxScorePlayers(game, monitoredTeamScope),
@@ -2262,8 +2273,6 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
     if (!parsed || typeof parsed !== "object") return;
     setCollapsed((current) => ({
       ...current,
-      restrictions: Boolean(parsed.restrictions),
-      depth: Boolean(parsed.depth),
       q1: Boolean(parsed.q1),
       q2: Boolean(parsed.q2),
       q3: Boolean(parsed.q3),
@@ -2273,8 +2282,8 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
 
   useEffect(() => {
     if (!effectiveGameId || typeof window === "undefined") return;
-    writeLocalStorage(sectionStateStorageKey(effectiveGameId), JSON.stringify(collapsed));
-  }, [collapsed, effectiveGameId]);
+    writeLocalStorage(sectionStateStorageKey(effectiveGameId), JSON.stringify(quarterCollapsed));
+  }, [quarterCollapsed, effectiveGameId]);
 
   useEffect(() => {
     if (playersHydrated) return;
@@ -3543,6 +3552,7 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
   };
 
   const toggleSection = (key) => {
+    if (key === "restrictions" || key === "depth") { toggleSectionPreference(key); return; }
     setCollapsed((current) => ({ ...current, [key]: !current[key] }));
   };
 
@@ -3878,6 +3888,7 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
                   />
                   <span>Show Full Lineups on page</span>
                 </label>
+                <small className={styles.pdfOptionsHint}>Applies to exported PDFs.</small>
               </div>
             )}
           </div>
@@ -4250,7 +4261,16 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
               disabled={!gameHydrated} onClick={openCreateVersionModal}>+</button>
           </div>
         </div>
+        {!standalone && <div className={styles.gameLineupActions}>
+          {opponentTeam && <button type="button" className={styles.secondaryButton} onClick={() => setShowSubPatterns(true)}>
+            {opponentTeam.teamCity || opponentTeam.teamName} Sub Patterns
+          </button>}
+          {Number(game?.gameStatus) >= 2 && <button type="button" className={styles.secondaryButton} aria-pressed={showActualLineups}
+            onClick={() => setShowActualLineups(value => !value)}>Actual Lineups</button>}
+        </div>}
       </header>
+      {sectionPreferenceError && <p role="status">{sectionPreferenceError}</p>}
+      {showSubPatterns && opponentTeam && <SubPatternsModal team={opponentTeam} game={game} regulationMinutes={periodMinuteCount} onClose={() => setShowSubPatterns(false)} />}
 
       <section className={styles.sheetSection}>
         <div className={styles.sectionHeaderRow}>
@@ -4530,15 +4550,13 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
         )}
       </section>
 
+      <div className={actualLineupsVisible ? styles.rotationComparison : undefined}>
+      <div>
       {QUARTERS.map((quarter) => {
         const sectionKey = `q${quarter}`;
-        const showFullLineups = versionDisplayOptions.showFullLineups;
         const pairedNames = hasPairedLineupCells(lineups[quarter]);
-        const fullLineups = showFullLineups ? new Map(
-          getFullLineupRows(lineups[quarter], minuteLabels).map((row) => [row.index, row])
-        ) : null;
         return (
-          <section key={quarter} className={`${styles.sheetSection} ${showFullLineups ? styles.fullLineupsScroll : ""}`}>
+          <section key={quarter} className={styles.sheetSection}>
             <div className={styles.sectionHeaderRow}>
               <button type="button" className={`${styles.sectionHeaderButton} ${styles.quarterHeading}`} onClick={() => toggleSection(sectionKey)}>
                 <span>{quarterLabel(quarter)} Quarter</span>
@@ -4557,36 +4575,11 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
               </button>
             </div>
             {!collapsed[sectionKey] && (
-              <table className={`${styles.rotationTable} ${showFullLineups ? styles.withFullLineups : ""} ${pairedNames ? styles.pairedNames : ""}`}>
-                {showFullLineups && (
-                  <>
-                    <colgroup>
-                      <col className={styles.fullLineupsTime} />
-                      <col span="5" />
-                    </colgroup>
-                    <colgroup><col className={styles.fullLineupsGap} /></colgroup>
-                    <colgroup>
-                      <col className={styles.fullLineupsTime} />
-                      <col span="5" />
-                    </colgroup>
-                  </>
-                )}
+              <table className={`${styles.rotationTable} ${pairedNames ? styles.pairedNames : ""}`}>
                 <thead>
-                  {showFullLineups && (
-                    <tr>
-                      <th colSpan={6} scope="colgroup">Rotation Chart</th>
-                      <th className={styles.fullLineupsGapCell} aria-hidden="true" />
-                      <th colSpan={6} scope="colgroup">Full Lineups</th>
-                    </tr>
-                  )}
                   <tr>
                     <th>Time</th>
                     {POSITION_COLUMNS.map((position) => <th key={`pos-${quarter}-${position}`}>{position}</th>)}
-                    {showFullLineups && <>
-                      <th className={styles.fullLineupsGapCell} aria-hidden="true" />
-                      <th>Time</th>
-                      {POSITION_COLUMNS.map((position) => <th key={`summary-${position}`}>{position}</th>)}
-                    </>}
                   </tr>
                 </thead>
                 <tbody>
@@ -4594,7 +4587,6 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
                     const rowValues = lineups[quarter]?.[minuteIndex] || [];
                     const previousRowValues = getPreviousRowValues(quarter, minuteIndex);
                     const nextRowValues = getNextRowValues(quarter, minuteIndex);
-                    const fullLineup = fullLineups?.get(minuteIndex);
 
                     return (
                       <tr key={`minute-row-${quarter}-${minute}`}>
@@ -4624,7 +4616,7 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
                             previousRowValues,
                             nextRowValues,
                             positionIndex,
-                            hideNamesOnDuplicateRows: versionDisplayOptions.hideNamesOnDuplicateRows,
+                            hideNamesOnDuplicateRows: false,
                             minuteIndex,
                             minuteCount: minuteLabels.length,
                           });
@@ -4732,13 +4724,6 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
                             </td>
                           );
                         })}
-                        {showFullLineups && <td className={styles.fullLineupsGapCell} aria-hidden="true" />}
-                        {fullLineup && <>
-                          <th className={styles.fullLineupCell} scope="row" rowSpan={fullLineup.length}>{fullLineup.time}</th>
-                          {fullLineup.players.map((name, index) => (
-                            <td className={`${styles.fullLineupCell} ${splitLineupCell(name).length > 1 ? styles.pairedCell : styles.fullLineupName}`} key={index} rowSpan={fullLineup.length}>{name}</td>
-                          ))}
-                        </>}
                       </tr>
                     );
                   })}
@@ -4748,6 +4733,9 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
           </section>
         );
       })}
+      </div>
+      {actualLineupsVisible && <ActualLineups game={game} teamId={(monitoredAway ? game?.awayTeam : game?.homeTeam)?.teamId} />}
+      </div>
     </div>
   );
 }

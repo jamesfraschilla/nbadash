@@ -81,7 +81,7 @@ async function shiftDrag(page, source, target, { useCellPadding = false } = {}) 
   await page.keyboard.up("Shift");
 }
 
-test("shift-drag fills from the whole cell and shows the copied names before hiding duplicates again", async ({ page }) => {
+test("shift-drag keeps copied names visible when the PDF duplicate-name option is enabled", async ({ page }) => {
   await openRotations(page);
   await selectPlayer(page, 1, 0);
   await page.getByRole("checkbox", { name: "Hide Names on Duplicate Rows" }).check();
@@ -93,7 +93,7 @@ test("shift-drag fills from the whole cell and shows the copied names before hid
     await expect(cell(row).locator("select")).toHaveValue(player);
     await expect(cell(row).locator("select")).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
   }
-  await expect(cell(3).locator("select")).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  await expect(cell(3).locator("select")).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(cell(0).locator("select")).toHaveValue(player);
   for (const row of [1, 2, 3]) await expect(cell(row).locator("select")).toHaveValue("");
@@ -117,7 +117,7 @@ test("shift-dragging a blank clears cells above and below and preserves the neig
   await expect(cell(0).locator("select")).toHaveValue("");
 });
 
-test("duplicate-name option shows stints in the grid and PDF", async ({ page }, testInfo) => {
+test("duplicate-name option keeps UI names visible and hides PDF duplicates", async ({ page }, testInfo) => {
   await openRotations(page);
   const cell = (row, position) => cells(page, 1).nth(row * 5 + position);
   const players = await cell(0, 0).locator("option").evaluateAll((options) => options.map((option) => option.value).filter((value) => value && value !== "__rotation_multiple_players__").slice(0, 6));
@@ -146,21 +146,12 @@ test("duplicate-name option shows stints in the grid and PDF", async ({ page }, 
     ["", "", "", "", ""],
     [substitute, "", "", "", ""],
   ];
-  for (const [row, names] of displayed.entries()) {
+  for (const [row, names] of lineups.entries()) {
     for (const [position, name] of names.entries()) {
-      await expect(cell(row, position)).toHaveValue(lineups[row][position]);
-      if (name || !lineups[row][position]) await expect.soft(cell(row, position)).not.toHaveCSS("color", hiddenColor, { timeout: 500 });
-      else await expect.soft(cell(row, position)).toHaveCSS("color", hiddenColor, { timeout: 500 });
+      await expect(cell(row, position)).toHaveValue(name);
+      await expect(cell(row, position)).not.toHaveCSS("color", hiddenColor);
     }
   }
-  await expect(cells(page, 2).nth(0)).not.toHaveCSS("color", hiddenColor);
-  await expect(cell(1, 0).locator("..")).toHaveCSS("border-top-style", "hidden");
-  await expect(cell(1, 1).locator("..")).toHaveCSS("border-top-style", "solid");
-  await expect(cell(2, 1).locator("..")).toHaveCSS("border-top-style", "hidden");
-  await expect(cell(4, 0).locator("..")).toHaveCSS("border-top-style", "solid");
-  await expect(cell(5, 0).locator("..")).toHaveCSS("border-top-style", "solid");
-  await expect(cell(1, 0).locator("../..").locator("td").first()).toHaveCSS("border-top-style", "solid");
-  await expect(cells(page, 2).nth(0).locator("..")).toHaveCSS("border-top-style", "solid");
   await cell(0, 0).locator("xpath=ancestor::table").screenshot({ path: testInfo.outputPath("rotations-stint-grid.png") });
 
   await page.evaluate(() => {
@@ -227,10 +218,9 @@ test("full lineups align with substitutions and two-player cells survive drag, s
 
   await page.getByRole("checkbox", { name: "Show Full Lineups on page" }).check();
   const q1 = cell(1, 0, 0).locator("xpath=ancestor::table");
-  await expect(q1.getByRole("rowheader", { name: "12", exact: true })).toHaveAttribute("rowspan", "3");
-  await expect(q1.getByRole("rowheader", { name: "9", exact: true }).locator("..")).toContainText(pair);
-  await expect(q1.getByRole("rowheader", { name: "10", exact: true })).toHaveCount(0);
-  await expect(cell(2, 0, 0).locator("xpath=ancestor::table").getByRole("rowheader", { name: "12", exact: true })).toBeVisible();
+  await expect(q1.getByRole("columnheader", { name: "Full Lineups", exact: true })).toHaveCount(0);
+  await expect(q1.locator("thead tr")).toHaveCount(1);
+  await expect(q1.locator("tbody tr")).toHaveCount(12);
 
   await page.evaluate(() => {
     window.open = () => null;
@@ -267,7 +257,7 @@ test("full lineups align with substitutions and two-player cells survive drag, s
   await expect(page).toHaveURL(/rotation=[0-9a-f-]+/);
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   await page.reload();
-  await expect(q1.getByRole("rowheader", { name: "9", exact: true })).toBeVisible();
+  await expect(q1.getByRole("columnheader", { name: "Full Lineups", exact: true })).toHaveCount(0);
   await expect(cell(1, 4, 0)).toHaveValue(pair);
   await expect(depth).toHaveValue(`${bub} / ${bc}`);
 });

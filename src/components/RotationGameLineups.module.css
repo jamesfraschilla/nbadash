@@ -1,0 +1,29 @@
+.actual { min-width: 580px; background: var(--cell-bg); color: var(--cell-text); border: 1px solid var(--border); align-self: start; }
+.actual h2 { font-size: 20px; padding: 12px; margin: 0; }
+.lineups { width: 100%; border-collapse: collapse; font-size: 14px; }
+.lineups td, .lineups th { border: 1px solid var(--border); padding: 8px; text-align: left; vertical-align: top; white-space: nowrap; }
+.positive { color: #168344; font-weight: bold; }
+.negative { color: #d42c36; font-weight: bold; }
+.overlay { position: fixed; inset: 0; z-index: 1500; background: #0009; display: flex; padding: 24px; }
+.modal { background: #fff; color: #0f172a; border-radius: 14px; width: 100%; max-width: 1700px; margin: auto; max-height: calc(100dvh - 48px); display: flex; flex-direction: column; box-shadow: 0 20px 80px #0005; overflow: hidden; }
+.modal header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid #e2e8f0; }
+.modal h2, .modal p { margin: 0 0 8px; }
+.modal button { border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+.content { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: 0; }
+.gameList { overflow: auto; padding: 14px; border-right: 1px solid #e2e8f0; }
+.gameList label { display: flex; gap: 10px; align-items: center; padding: 12px 4px; font-size: 14px; cursor: pointer; }
+.gameList label span:last-child { color: #64748b; margin-left: auto; white-space: nowrap; }
+.gameList input { width: 18px; height: 18px; accent-color: #f98020; flex-shrink: 0; }
+.chart { overflow: auto; padding: 20px; }
+.chart > p { font-size: 14px; color: #64748b; max-width: 760px; }
+.heatmap { border-collapse: separate; border-spacing: 3px; min-width: 650px; width: 100%; font-size: 13px; }
+.heatmap thead tr:first-child th { height: 130px; vertical-align: bottom; position: relative; }
+.heatmap thead th span { writing-mode: vertical-rl; transform: rotate(180deg); padding: 8px 0; }
+.heatmap td { min-width: 36px; height: 21px; text-align: center; }
+.heatmap tr > :first-child { width: 70px; min-width: 70px; }
+.heatmap thead tr:nth-child(2) > * { height: 30px; }
+.heatmap th { white-space: nowrap; text-align: right; padding-right: 8px; }
+.period > * { border-top: 2px solid #cbd5e1; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 800px) { .overlay { padding: 8px; } .modal { max-height: calc(100dvh - 16px); } .content { grid-template-columns: 1fr; overflow: auto; } .gameList { max-height: 220px; } .chart { overflow: auto; } }
+@media print { .actual, .overlay { display: none; } }

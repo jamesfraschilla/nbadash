@@ -1,3 +1,4 @@
+import { archiveMinutes } from "./minutesArchive.js";
 import { gLeagueHeadshotOverrides } from "./gLeagueHeadshotOverrides.js";
 import { refreshNbaHeadshotUrl } from "./playerHeadshotPolicy.js";
 import nbaCupSchedule2026_27 from "./data/nbaCupGames2026_27.json" with { type: "json" };
@@ -1960,7 +1961,9 @@ export async function fetchMinutes(gameId, options = {}) {
     const minutesData = normalizeOpeningMinutesData(normalizeSummerLeagueMinutesData(gameId, response.minutes), null);
     if (!options.game && !needsOpeningStintRepair(minutesData) && minutesData?.gameStatus !== 3) return minutesData;
     const game = options.game || await fetchGame(gameId).catch(() => null);
-    return normalizeOpeningMinutesData(minutesData, game);
+    const normalized = normalizeOpeningMinutesData(minutesData, game);
+    void archiveMinutes(normalized);
+    return normalized;
   } catch (error) {
     if (options.optional && error?.status === 404) {
       return null;
