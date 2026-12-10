@@ -8,6 +8,7 @@ on:
       - ".github/workflows/deploy-supabase.yml"
       - "scripts/supabase-deployment-manifest.mjs"
       - "scripts/verify-supabase-production.mjs"
+      - "scripts/check-rotation-schema.mjs"
   workflow_dispatch:
     inputs:
       apply_note_sharing:

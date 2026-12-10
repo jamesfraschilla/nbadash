@@ -166,6 +166,7 @@ test("actual quarters share the scripted minute grid, fractional substitutions, 
   ] }));
   await page.addInitScript(() => localStorage.setItem("pregame:players:v2:washington", JSON.stringify({ updatedAt: Date.now(), players: [11,12,13,14,15,16].map(personId => ({ id: `p${personId}`, personId: String(personId), name: `P${personId}`, display: `P${personId}`, cap: 48 })) })));
   await setup(page, 2, periods);
+  await expect(page.getByRole("button", { name: "Add rotation version", exact: true })).toBeEnabled();
   const order = [12,11,13,14,15];
   for (const [index, personId] of order.entries()) await page.locator('td[data-quarter="1"][data-minute-index="0"] select').nth(index).selectOption(`P${personId}`);
   await page.getByRole("button", { name: "Actual Lineups", exact: true }).click();
