@@ -182,7 +182,7 @@ test("duplicate-name option keeps UI names visible and hides PDF duplicates", as
   await expect(cell(1, 0).locator("..")).toHaveCSS("border-top-style", "solid");
 });
 
-test("full lineups align with substitutions and two-player cells survive drag, save and PDF export", async ({ page }, testInfo) => {
+test("full lineups align with substitutions and three-player cells survive drag, save and PDF export", async ({ page }, testInfo) => {
   await openRotations(page);
   const cell = (quarter, row, position) => cells(page, quarter).nth(row * 5 + position);
   const [bub, bc, tre, kg, fifth, substitute] = await cell(1, 0, 0).locator("option").evaluateAll(
@@ -197,17 +197,33 @@ test("full lineups align with substitutions and two-player cells survive drag, s
   const depth = page.getByRole("button", { name: "Reset Depth Chart" }).locator("xpath=ancestor::section[1]").locator("select").first();
   await expect(depth.locator("option").first()).toHaveText("*Multiple*");
   await depth.selectOption({ label: "*Multiple*" });
-  const depthDialog = page.getByRole("dialog", { name: "Select two players" });
+  const depthDialog = page.getByRole("dialog", { name: "Select multiple players" });
   await depthDialog.getByRole("combobox", { name: "First player" }).selectOption(bub);
   await depthDialog.getByRole("combobox", { name: "Second player" }).selectOption(bc);
-  await depthDialog.getByRole("button", { name: "Use both players" }).click();
+  await depthDialog.getByRole("button", { name: "Use selected players" }).click();
   await expect(depth).toHaveValue(`${bub} / ${bc}`);
+  await depth.selectOption({ label: "*Multiple*" });
+  await depthDialog.getByRole("combobox", { name: "Third player (optional)" }).selectOption(tre);
+  await depthDialog.getByRole("button", { name: "Use selected players" }).click();
+  await expect(depth).toHaveValue(`${bub} / ${bc} / ${tre}`);
   await cell(1, 3, 0).selectOption({ label: "*Multiple*" });
-  const dialog = page.getByRole("dialog", { name: "Select two players" });
+  const dialog = page.getByRole("dialog", { name: "Select multiple players" });
   await expect(dialog.getByRole("combobox", { name: "First player" })).toHaveValue(substitute);
   await dialog.getByRole("combobox", { name: "Second player" }).selectOption(bub);
-  await dialog.getByRole("button", { name: "Use both players" }).click();
-  const pair = `${substitute} / ${bub}`;
+  const third = dialog.getByRole("combobox", { name: "Third player (optional)" });
+  await expect(third.locator(`option[value="${bub}"]`)).toHaveCount(0);
+  await expect(third.locator(`option[value="${substitute}"]`)).toHaveCount(0);
+  await third.selectOption(bc);
+  await dialog.getByRole("button", { name: "Use selected players" }).click();
+  await cell(1, 3, 0).selectOption({ label: "*Multiple*" });
+  await expect(third).toHaveValue(bc);
+  await third.selectOption("");
+  await dialog.getByRole("button", { name: "Use selected players" }).click();
+  await expect(cell(1, 3, 0)).toHaveValue(`${substitute} / ${bub}`);
+  await cell(1, 3, 0).selectOption({ label: "*Multiple*" });
+  await third.selectOption(bc);
+  await dialog.getByRole("button", { name: "Use selected players" }).click();
+  const pair = `${substitute} / ${bub} / ${bc}`;
   await expect(cell(1, 3, 0)).toHaveValue(pair);
   await expect(cell(1, 0, 0)).toHaveCSS("font-size", "12.5px");
   await expect(cell(1, 3, 0)).toHaveCSS("font-size", "11.5px");
@@ -259,5 +275,5 @@ test("full lineups align with substitutions and two-player cells survive drag, s
   await page.reload();
   await expect(q1.getByRole("columnheader", { name: "Full Lineups", exact: true })).toHaveCount(0);
   await expect(cell(1, 4, 0)).toHaveValue(pair);
-  await expect(depth).toHaveValue(`${bub} / ${bc}`);
+  await expect(depth).toHaveValue(`${bub} / ${bc} / ${tre}`);
 });

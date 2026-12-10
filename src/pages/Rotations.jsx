@@ -3940,30 +3940,30 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
         <div className={styles.modalOverlay} onClick={() => setMultipleTarget(null)}>
           <div className={styles.modalCard} role="dialog" aria-modal="true" aria-labelledby="multiple-players-title"
             onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape") setMultipleTarget(null); }}>
-            <h3 id="multiple-players-title" className={styles.modalTitle}>Select two players</h3>
-            {["First", "Second"].map((label, index) => (
+            <h3 id="multiple-players-title" className={styles.modalTitle}>Select multiple players</h3>
+            {["First", "Second", "Third"].map((label, index) => (
               <label key={label} className={styles.multiPlayerField}>
-                {label} player
+                {label} player{index === 2 ? " (optional)" : ""}
                 <select value={multipleTarget.players[index]} onChange={(event) => {
                   const value = event.target.value;
                   setMultipleTarget((current) => ({
                     ...current, players: current.players.map((name, i) => i === index ? value : name),
                   }));
                 }}>
-                  <option value="">Choose a player</option>
-                  {playerOptions.filter((name) => name !== multipleTarget.players[1 - index]).map((name) => (
+                  <option value="">{index === 2 ? "None" : "Choose a player"}</option>
+                  {playerOptions.filter((name) => !multipleTarget.players.some((selected, i) => i !== index && selected === name)).map((name) => (
                     <option key={name} value={name}>{name}</option>
                   ))}
                 </select>
               </label>
             ))}
-            <button type="button" className={styles.modalPrimary} disabled={multipleTarget.versionId !== activeVersionId || !multipleTarget.players.every(Boolean)} onClick={() => {
+            <button type="button" className={styles.modalPrimary} disabled={multipleTarget.versionId !== activeVersionId || !multipleTarget.players.slice(0, 2).every(Boolean)} onClick={() => {
               const { quarter, minuteIndex, positionIndex, depthRow, players: selected } = multipleTarget;
-              const value = selected.join(PLAYER_PAIR_SEPARATOR);
+              const value = selected.filter(Boolean).join(PLAYER_PAIR_SEPARATOR);
               if (depthRow === undefined) updateLineupCell(quarter, minuteIndex, positionIndex, value);
               else updateDepthCell(depthRow, positionIndex, value);
               setMultipleTarget(null);
-            }}>Use both players</button>
+            }}>Use selected players</button>
             <button type="button" className={styles.modalSecondary} onClick={() => setMultipleTarget(null)}>Cancel</button>
           </div>
         </div>
@@ -4353,7 +4353,7 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
           </table>
         )}
         {!collapsed.restrictions && hasPlayerPairs && (
-          <p className={styles.totalsNote}>A two-player cell counts as one lineup slot. Individual minute totals include single-player cells.</p>
+          <p className={styles.totalsNote}>A multiple-player cell counts as one lineup slot. Individual minute totals include single-player cells.</p>
         )}
       </section>
 
@@ -4518,7 +4518,7 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
                               const selected = splitLineupCell(depthCell.name).filter((name) => playerOptions.includes(name));
                               setMultipleTarget({
                                 depthRow: rowIndex, positionIndex: columnIndex, versionId: activeVersionId,
-                                players: [selected[0] || "", selected[1] || ""],
+                                players: [selected[0] || "", selected[1] || "", selected[2] || ""],
                               });
                             } else {
                               updateDepthCell(rowIndex, columnIndex, selectedValue);
@@ -4716,7 +4716,7 @@ function RotationsEditor({ standalone = false, linkedGameId, linkedGameDate, inG
                                   const value = event.target.value;
                                   if (value === MULTIPLE_PLAYERS_OPTION) {
                                     const selected = splitLineupCell(cellState.value).filter((name) => playerOptions.includes(name));
-                                    setMultipleTarget({ quarter, minuteIndex, positionIndex, versionId: activeVersionId, players: [selected[0] || "", selected[1] || ""] });
+                                    setMultipleTarget({ quarter, minuteIndex, positionIndex, versionId: activeVersionId, players: [selected[0] || "", selected[1] || "", selected[2] || ""] });
                                   } else {
                                     updateLineupCell(quarter, minuteIndex, positionIndex, value);
                                   }
