@@ -113,6 +113,7 @@ test("Graphics Rotations and the game dashboard share every named version", asyn
   };
   const other = { ...game, gameId: "0022601218", gameDate: "2026-12-10",
     homeTeam: { teamId: "1610612754", teamTricode: "IND" } };
+  await page.addInitScript(games => localStorage.setItem("nba-dashboard-season-games:v2:2026-27", JSON.stringify({ updatedAt: Date.now(), games })), [game, other]);
   await page.route("**/functions/v1/**", (route) => route.fulfill({ status: 503, json: {} }));
   await page.route("**/functions/v1/team-games?**", (route) => route.fulfill({ json: { games: [game, other] } }));
   await page.route("**/functions/v1/game-metadata", (route) => route.fulfill({ json: { game } }));
@@ -200,6 +201,7 @@ test("Select Game stays mounted while loading and follows the live Wizards game 
   let final = false;
   let releaseNextLoad;
   const nextLoad = new Promise((resolve) => { releaseNextLoad = resolve; });
+  await page.addInitScript(games => localStorage.setItem("nba-dashboard-season-games:v2:2026-27", JSON.stringify({ updatedAt: Date.now(), games })), [past, live, next]);
   await page.route("**/functions/v1/**", (route) => route.fulfill({ status: 503, json: {} }));
   await page.route("**/functions/v1/team-games?**", (route) => route.fulfill({ json: { games: [past, { ...live, gameStatus: 1 }, next] } }));
   await page.route("**/functions/v1/scoreboard", (route) => route.fulfill({ json: route.request().postDataJSON().date === live.gameDate

@@ -82,9 +82,9 @@ test("drawing locks after Save, persists through resize/reload, and uses separat
   await section.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(board).toHaveCSS("touch-action", "none");
   await expect(section.getByLabel("Drawing thickness")).toHaveValue("4");
-  await board.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+  await board.hover({ position: { x: 40, y: 40 } });
   const box = await board.boundingBox();
-  await page.mouse.move(box.x + 40, box.y + 40);
   await page.mouse.down();
   await page.mouse.move(box.x + 180, box.y + 140, { steps: 10 });
   await page.mouse.up();
