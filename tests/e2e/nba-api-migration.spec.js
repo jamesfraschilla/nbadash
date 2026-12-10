@@ -8,6 +8,7 @@ test('scoreboard, full game, period, minutes and recovery use the new server con
   game.boxScore.home.totals = { points: 2 };
   game.boxScore.away.totals = { points: 4 };
   game.teamStats = { home: {}, away: {} };
+  await page.route("**/functions/v1/team-games?**", route => route.fulfill({ json: { games: [] } }));
   const calls = [];
   let omitPlayByPlay = false;
   let primaryGameUnavailable = false;
