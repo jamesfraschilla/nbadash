@@ -136,7 +136,7 @@ export function SubPatternsModal({ team, game, onClose, regulationMinutes = 12 }
           {!loading && !failed && selected.length > chart.games && <p role="status">Some selected games have no available lineup intervals.</p>}
           {chart.games > 0 && <table className={styles.heatmap} aria-label="Cumulative substitution patterns">
             <caption className={styles.srOnly}>Share of each minute played and total on-court plus/minus across the selected games.</caption>
-            <thead><tr><th scope="col">Time</th>{chart.players.map(player => <th scope="col" key={player.personId}><span>{name(player)}</span></th>)}</tr>
+            <thead><tr><th scope="col">Time</th>{chart.players.map(player => <th scope="col" key={player.personId}><span title={name(player)}>{name(player)}</span></th>)}</tr>
               <tr><th scope="row">Total +/−</th>{chart.players.map(player => <td className={player.plusMinus > 0 ? styles.positive : player.plusMinus < 0 ? styles.negative : ""} key={player.personId}>{player.plusMinus == null ? "—" : signed(player.plusMinus)}</td>)}</tr></thead>
             <tbody>{chart.rows.map(row => <tr key={`${row.period}:${row.minute}`} className={row.minute === (row.period <= 4 ? regulationMinutes : 5) ? styles.period : ""}>
               <th>{row.minute === (row.period <= 4 ? regulationMinutes : 5) ? (row.period <= 4 ? `Q${row.period}` : `OT${row.period - 4}`) : `${row.minute}:00`}</th>

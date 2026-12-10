@@ -59,7 +59,7 @@
 .heatmap { border-collapse: separate; border-spacing: 2px; min-width: 100%; width: max-content; table-layout: fixed; font-size: 12px; }
 .heatmap thead th, .heatmap thead td { position: sticky; z-index: 3; background: var(--bg); }
 .heatmap thead tr:first-child th { height: 48px; top: 0; vertical-align: bottom; border-bottom: 1px solid var(--pattern-line); padding: 8px 5px; }
-.heatmap thead th span { display: block; max-width: 94px; overflow-wrap: break-word; font-size: 12px; font-weight: 600; }
+.heatmap thead th span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-height: 28px; line-height: 14px; max-width: 94px; overflow: hidden; overflow-wrap: anywhere; font-size: 12px; font-weight: 600; }
 .heatmap th, .heatmap td { box-sizing: border-box; text-align: center; min-width: 74px; width: 84px; }
 .heatmap tbody td { height: 23px; }
 .heatmap tr > :first-child { min-width: 70px; width: 70px; text-align: left; padding-left: 8px; }
