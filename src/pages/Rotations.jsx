@@ -1260,6 +1260,18 @@ function getFittedPdfPlayerNameFontSize(font, playerNames, cellWidth) {
   return Math.max(PDF_MIN_PLAYER_NAME_FONT_SIZE, Math.min(PDF_BASE_QUARTER_NAME_FONT_SIZE, maxAllowedFontSize));
 }
 
+// Three alternatives fit more legibly on two balanced lines than on one tiny line.
+function getPdfPlayerNameLines(font, value) {
+  const names = splitLineupCell(value);
+  if (names.length !== 3) return [value];
+  const candidates = [
+    [names[0], names.slice(1).join(PLAYER_PAIR_SEPARATOR)],
+    [names.slice(0, 2).join(PLAYER_PAIR_SEPARATOR), names[2]],
+  ];
+  const width = (lines) => Math.max(...lines.map((line) => font.widthOfTextAtSize(line, 1)));
+  return width(candidates[0]) <= width(candidates[1]) ? candidates[0] : candidates[1];
+}
+
 function drawPdfCell(page, {
   x,
   y,
@@ -1268,6 +1280,7 @@ function drawPdfCell(page, {
   text = "",
   font,
   fontSize = 10,
+  textLines = [text],
   fillColor,
   textColor,
   borderColor,
@@ -1303,25 +1316,31 @@ function drawPdfCell(page, {
   }
 
   if (text) {
-    const textWidth = font.widthOfTextAtSize(text, fontSize);
-    const textX = x + Math.max(0, (width - textWidth) / 2);
-    const textY = y + height - (textRowHeight + fontSize) / 2 + 1;
-    page.drawText(text, {
-      x: textX,
-      y: textY,
-      size: fontSize,
-      font,
-      color: textColor,
-    });
-
-    if (strikeThrough) {
-      page.drawLine({
-        start: { x: textX, y: textY + (fontSize * 0.45) },
-        end: { x: textX + textWidth, y: textY + (fontSize * 0.45) },
-        thickness: 1,
+    const lineHeight = fontSize * 1.1;
+    const blockHeight = fontSize + (textLines.length - 1) * lineHeight;
+    const firstBaseline = y + height - (textRowHeight + blockHeight) / 2 + 1
+      + blockHeight - fontSize;
+    textLines.forEach((line, index) => {
+      const textWidth = font.widthOfTextAtSize(line, fontSize);
+      const textX = x + Math.max(0, (width - textWidth) / 2);
+      const textY = firstBaseline - index * lineHeight;
+      page.drawText(line, {
+        x: textX,
+        y: textY,
+        size: fontSize,
+        font,
         color: textColor,
       });
-    }
+
+      if (strikeThrough) {
+        page.drawLine({
+          start: { x: textX, y: textY + (fontSize * 0.45) },
+          end: { x: textX + textWidth, y: textY + (fontSize * 0.45) },
+          thickness: 1,
+          color: textColor,
+        });
+      }
+    });
   }
 }
 
@@ -1417,6 +1436,9 @@ function drawPdfQuarterTable(page, font, x, topY, width, quarter, lineups, hideN
     POSITION_COLUMNS.forEach((_, index) => {
       const cellState = fullLineups ? null : getExportQuarterCellState(lineups, quarter, row.index, index, hideNamesOnDuplicateRows, minuteLabels);
       const display = fullLineups ? { text: row.players[index], fillColor: pdfColors.white } : getExportCellDisplay(cellState, pdfColors);
+      const textLines = getPdfPlayerNameLines(font, display.text);
+      const fittedSize = getFittedPdfPlayerNameFontSize(font, textLines, playerColWidth);
+      const heightLimit = textLines.length > 1 ? (rowHeight - 4) / 2.1 : nameSize;
       drawPdfCell(page, {
         x: x + timeColWidth + index * playerColWidth,
         y: rowY,
@@ -1425,7 +1447,8 @@ function drawPdfQuarterTable(page, font, x, topY, width, quarter, lineups, hideN
         textRowHeight: rowHeight,
         text: display.text,
         font,
-        fontSize: Math.min(nameSize, getFittedPdfPlayerNameFontSize(font, [display.text], playerColWidth)),
+        textLines,
+        fontSize: Math.min(nameSize, fittedSize, heightLimit),
         fillColor: display.fillColor,
         textColor: pdfColors.bodyText,
         borderColor: pdfColors.border,

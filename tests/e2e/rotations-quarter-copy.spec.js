@@ -267,7 +267,16 @@ test("full lineups align with substitutions and three-player cells survive drag,
   expect(text.filter((value) => value === "9")).toHaveLength(3);
   expect(text).not.toContain("9:00");
   expect(text.some((value) => value.includes("Hold Shift"))).toBe(false);
-  expect(text).toContain(pair);
+  expect(text).not.toContain(pair);
+  expect(text.join(" / ")).toContain(pair);
+
+  await page.getByRole("checkbox", { name: "Show Full Lineups on page" }).uncheck();
+  await page.evaluate(() => { window.rotationsTestPdf = null; });
+  await page.getByRole("button", { name: "Export PDF", exact: true }).click();
+  await exportDialog.getByRole("button", { name: "Single Card" }).click();
+  await page.waitForFunction(() => Boolean(window.rotationsTestPdf));
+  const standardBytes = Uint8Array.from(await page.evaluate(async () => [...new Uint8Array(await window.rotationsTestPdf.arrayBuffer())]));
+  await writeFile(testInfo.outputPath("rotations-stacked-names.pdf"), standardBytes);
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/rotation=[0-9a-f-]+/);
