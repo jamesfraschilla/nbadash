@@ -586,7 +586,7 @@ export default function Kpis() {
               </section>
             ))}
           </div>
-          {isWashingtonTeam(game?.homeTeam) || isWashingtonTeam(game?.awayTeam) ? <KpiReportTables key={gameId} gameId={gameId} /> : null}
+          {isWashingtonTeam(game?.homeTeam) || isWashingtonTeam(game?.awayTeam) ? <KpiReportTables key={gameId} gameId={gameId} game={game} /> : null}
         </>
       ) : null}
 

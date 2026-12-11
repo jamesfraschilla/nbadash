@@ -3414,7 +3414,7 @@ export default function Game({ variant = "full" }) {
             />
           ) : null}
 
-          {isWashingtonGame ? <GameKpiTables gameId={gameId} /> : null}
+          {isWashingtonGame ? <GameKpiTables gameId={gameId} game={game} /> : null}
 
           {showAdvancedLayout ? <SectionErrorBoundary name="Advanced statistics" key={`advanced:${gameId}`} render={() => (<>
           <StatBars

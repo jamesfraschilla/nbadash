@@ -65,9 +65,9 @@ test('player rows are supplied by report data, retain zero/negative values and d
     const host = document.createElement('div');
     host.id = 'imported-report-fixture';
     document.body.append(host);
-    createRoot(host).render(React.createElement(Reports, { gameId: 'test-import', report: {
-      finishingPossessions: { rows: [{ id: 'imported-42', player: '#42 Imported Player', values: { dreb: 0, defTotal: -2 } }], totals: { defTotal: -2 } },
-      totals: { rows: [{ id: 'imported-42', player: '#42 Imported Player', values: { totalRating: '-0.14' } }] },
+    createRoot(host).render(React.createElement(Reports, { gameId: 'test-import', game: { gameId: 'test-import', gameStatus: 3, feedAvailability: { source: 'nba-api' }, homeTeam: { teamId: 1610612764 }, boxScore: { home: { teamId: 1610612764, players: [{ personId: 42, reboundsDefensive: 0 }] } } }, report: {
+      finishingPossessions: { rows: [{ id: 'imported-42', nbaPlayerId: 42, player: '#42 Imported Player', values: { dreb: 99, defTotal: -2 } }], totals: { defTotal: -2 } },
+      totals: { rows: [{ id: 'imported-42', nbaPlayerId: 42, player: '#42 Imported Player', values: { totalRating: '-0.14' } }] },
     } }));
   });
   const fixture = page.locator('#imported-report-fixture');

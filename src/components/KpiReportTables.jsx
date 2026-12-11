@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { KPI_REPORT_SECTIONS } from "../kpiReportDefinitions.js";
+import { applyOfficialKpiStats, NBA_KPI_FIELDS } from "../kpiOfficialStats.js";
 import styles from "./KpiReportTables.module.css";
 
 function cellValue(value) {
@@ -20,7 +21,7 @@ function ReportTable({ definition, data = {}, seasonGames }) {
         <caption className={styles.visuallyHidden}>{definition.title}</caption>
         <thead><tr>
           <th scope="col" className={styles.player}>Player</th>
-          {definition.columns.map((column) => <th scope="col" key={column.key} className={emphasisClass(column)}>
+          {definition.columns.map((column) => <th scope="col" key={column.key} className={emphasisClass(column)} title={Object.hasOwn(NBA_KPI_FIELDS[definition.key] || {}, column.key) ? "Official NBA data only; blank until the exact statistic and player match are available." : undefined}>
             <span>{column.label}</span>
             {column.context && <small className={styles.context}>{column.context}</small>}
             {column.weight && <small className={styles.weight}>{column.weight}</small>}
@@ -45,7 +46,8 @@ function ReportTable({ definition, data = {}, seasonGames }) {
 
 // The future XML adapter supplies per-section rows and values. Leaving report
 // empty renders blank reports and never borrows names from a current roster.
-export default function KpiReportTables({ gameId, report = {}, compact = false }) {
+export default function KpiReportTables({ gameId, game, report = {}, compact = false }) {
+  const officialReport = useMemo(() => applyOfficialKpiStats(report, game, gameId), [report, game, gameId]);
   const root = useRef(null);
   const [error, setError] = useState("");
   const openFullscreen = async () => {
@@ -54,22 +56,22 @@ export default function KpiReportTables({ gameId, report = {}, compact = false }
   };
   return <section ref={root} className={`${styles.reports} ${compact ? styles.compact : ""}`} aria-label="Game KPI reports" data-game-id={gameId}>
     <div className={styles.heading}>
-      <div><h2>Game KPI Tables</h2><p>Player rows and values will come from XML data.</p></div>
+      <div><h2>Game KPI Tables</h2><p>Player rows come from XML. Designated stats use official NBA data; unavailable stats remain blank.</p></div>
       <button type="button" className={styles.fullscreenButton} onClick={openFullscreen}>Full Screen</button>
       <button type="button" className={styles.exitFullscreen} onClick={() => { void document.exitFullscreen(); }}>Exit Full Screen</button>
     </div>
     {error && <p role="alert">{error}</p>}
     <div className={styles.stack}>{KPI_REPORT_SECTIONS.map((definition) => <ReportTable key={definition.key}
-      definition={definition} data={report?.[definition.key]} seasonGames={report?.seasonGames} />)}</div>
+      definition={definition} data={officialReport?.[definition.key]} seasonGames={officialReport?.seasonGames} />)}</div>
   </section>;
 }
 
-export function GameKpiTables({ gameId }) {
+export function GameKpiTables({ gameId, game }) {
   const [collapsed, setCollapsed] = useState(true);
   return <section className={`${styles.dashboard} ${collapsed ? "" : styles.expanded}`} aria-label="KPIs">
     <button type="button" className={styles.toggle} aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)}>
       <span>KPIs</span><span aria-hidden="true">{collapsed ? "+" : "−"}</span>
     </button>
-    {!collapsed && <KpiReportTables gameId={gameId} compact />}
+    {!collapsed && <KpiReportTables gameId={gameId} game={game} compact />}
   </section>;
 }

@@ -28,6 +28,8 @@ async function setup(page, context) {
   Object.assign(game.boxScore.home.players[0], { firstName: 'Home', familyName: 'Player', turnovers: 1, foulsPersonal: 1 });
   await context.route('https://clips.nba.com/**', route => route.fulfill({ contentType: 'text/html', body: '<title>NBA Clip test</title><p>Clip destination</p>' }));
   await page.route('**/game-metadata', route => route.fulfill({ json: route.request().postDataJSON().minutesGameId ? { minutes } : { game } }));
+  // Keep segment totals independent of production snapshot/cache records.
+  await page.route('**/rest/v1/**', route => route.fulfill({ json: [] }));
   await page.route('**/scoreboard', route => route.fulfill({ json: [game] }));
   await page.route('**/boxscore_*.json', route => route.fulfill({ json: {} }));
   await page.goto(`/#/g/${game.gameId}`);

@@ -147,3 +147,27 @@ report rows, independently of NBA rosters. XML parsing, field mapping, calculati
 and persistence await the source format and criteria. The top three KPI metrics
 retain their existing editing and storage behavior. Legacy Defense/Offense KPI
 payloads and storage keys are retained without being overwritten by the new layout.
+
+### Authoritative NBA columns in player KPI reports
+
+`src/kpiOfficialStats.js` overrides XML player values and totals for DREB, OREB,
+assists, SP, HA, turnovers, steals and blocks. The six traditional counts use the
+raw keyed NBA game box score, validated by game/team identity and explicitly
+resolved `nbaPlayerId`. Labels and row membership still come from the report.
+Report totals sum those matched players, excluding team/dead-ball rebounds; an
+incomplete or duplicate player mapping leaves the affected total blank. Missing
+NBA data never falls back to XML, a guessed name match, or a PBP estimate.
+Protected season averages stay blank pending official season scope/ingestion.
+
+Read-only API verification on December 11, 2026, for game `0022601218` confirmed
+all six traditional counts and `TWH_PASS_POTENTIAL_AST` in Query Tool game/player.
+However, the latter includes both made and missed shots. SP is specifically a
+missed-shot potential assist, so neither the full potential-assist count nor
+unverified subtraction of assists is used. HA means secondary/hockey assist,
+not defensive assist. The current Player measure/event catalogs expose no exact
+secondary-assist field. Tracking `PASS` event rows returned pass counts and
+locations without shot outcome/secondary-assist attribution. SP and HA therefore
+remain NBA-only but blank until an exact entitled source is verified; next-morning
+availability alone does not resolve the missing fields. See the NBA
+[glossary](https://cdn-uat.nba.com/stats/help/glossary) for the distinct definitions.
+No XML upload/parser or scoring formulas are enabled by this source policy.
