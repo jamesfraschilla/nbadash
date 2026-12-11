@@ -67,6 +67,25 @@ The nightly and daily workflows also perform production database writes. Do not 
 
 `rotation_history_and_preferences.sql` adds that archive and independent, owner-scoped preference rows. Preference writes use per-section revisions and idempotent operation IDs. Failed saves remain queued on the device and retry on focus, reconnection, and a 30-second interval. Cross-device conflicts keep the newer server value and show a notice. The deployment workflow applies the additive schema and runs rolled-back isolation/conflict checks before attesting it.
 
+## Challenge coverage recovery
+
+The current-season challenge recovery pass runs before daily maintenance. It
+compares completed NBA games after the latest official PDF coverage date against
+the existing challenge ledger. Missing events require a known challenging team,
+a confirmed PBP outcome, a final game marker, and final scores that reconcile with
+the schedule. Recovery appends missing rows; existing PDF evidence, challenge IDs,
+manual decisions and context tags remain intact. PBP rows remain distinguishable
+from PDF records; missing original-whistle attribution stays in review. Video links
+remain reserved for official PDF video; clock clips are separate.
+
+Nightly ingestion runs at 12:05 UTC and daily maintenance has an additional
+12:35 UTC morning retry so an overnight Wizards game-window refusal does
+not leave the next day's summaries stale. Both retain the game-window guard and
+serialize database work through the existing maintenance concurrency group.
+Challenge summaries refresh before larger foul-category aggregates. A timeout in
+one cache is recorded as a failed maintenance pass, while independent summaries
+continue refreshing and the next pass retries the incomplete refresh.
+
 ## Transition and half-court efficiency
 
 The Transition - First 8 Seconds card counts possessions with a field-goal attempt,

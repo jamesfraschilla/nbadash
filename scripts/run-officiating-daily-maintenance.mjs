@@ -5,17 +5,11 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { assertOutsideWizardsGameWindow } from "./lib/game-window-guard.mjs";
 
+import { refreshOfficiatingCaches } from "./lib/officiating-cache-refresh.mjs";
+
 const CURRENT_SEASON = "2026-27";
 const SEASON_START = Date.parse("2026-10-03T00:00:00-04:00");
-const CACHE_NAMES = [
-  "nba_authoritative_coach_challenge_events_cache",
-  "nba_official_call_category_rollups_cache",
-  "nba_team_call_category_rollups_cache",
-  "nba_team_official_net_call_rollups_cache",
-  "nba_officiating_overview_rollups_cache",
-  "nba_official_profiles_cache",
-  "nba_team_profiles_cache",
-];
+
 
 function hasFlag(name) {
   return process.argv.includes(`--${name}`);
@@ -128,15 +122,17 @@ async function main() {
   }
   const sourceTime = Math.max(...sourceTimes);
   let refreshed = false;
+  let cacheFailures = [];
   if (sourceTime > cacheTime) {
     const startedAt = Date.now();
-    for (const cacheName of CACHE_NAMES) {
+    const refreshResult = await refreshOfficiatingCaches(async (cacheName) => {
       const { error } = await supabase.rpc("refresh_nba_officiating_cache_for_season", {
         target_season: CURRENT_SEASON,
         target_cache: cacheName,
       });
-      if (error) throw new Error(`${cacheName} refresh failed: ${error.message}`);
-    }
+      if (error) throw new Error(error.message);
+    });
+    cacheFailures = refreshResult.failures;
     const { error: recordError } = await supabase
       .from("nba_officiating_cache_refreshes")
       .upsert({
@@ -144,11 +140,11 @@ async function main() {
         refreshed_at: new Date().toISOString(),
         duration_ms: Date.now() - startedAt,
         row_count: 0,
-        status: "success",
-        error_message: null,
+        status: cacheFailures.length ? "failed" : "success",
+        error_message: cacheFailures.length ? JSON.stringify(cacheFailures) : null,
       }, { onConflict: "cache_name" });
     if (recordError) throw new Error(`Failed recording cache refresh: ${recordError.message}`);
-    refreshed = true;
+    refreshed = refreshResult.refreshed.length > 0;
   }
 
   // Maintenance is not latency-sensitive. Avoid six simultaneous aggregates
@@ -172,9 +168,9 @@ async function main() {
     await crewIntegrityIssues(supabase),
   ];
 
-  const audit = { season: CURRENT_SEASON, refreshed, crewIssues, missingCallOfficials, missingChallengeCrew, missingChallengeTeams, missingChallengeOutcomes, shootingFoulIntegrity };
+  const audit = { season: CURRENT_SEASON, refreshed, cacheFailures, crewIssues, missingCallOfficials, missingChallengeCrew, missingChallengeTeams, missingChallengeOutcomes, shootingFoulIntegrity };
   console.log(JSON.stringify(audit, null, 2));
-  if (crewIssues || missingCallOfficials || missingChallengeCrew || missingChallengeTeams || missingChallengeOutcomes || shootingFoulIntegrity.mismatch) process.exitCode = 1;
+  if (cacheFailures.length || crewIssues || missingCallOfficials || missingChallengeCrew || missingChallengeTeams || missingChallengeOutcomes || shootingFoulIntegrity.mismatch) process.exitCode = 1;
 }
 
 main().catch((error) => {

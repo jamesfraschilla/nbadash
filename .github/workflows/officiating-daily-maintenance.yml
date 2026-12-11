@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: "5 5 * * *"
       timezone: "America/New_York"
+    # Recover after overnight runs blocked by the Wizards game-window guard.
+    - cron: "35 12 * * *"
   workflow_dispatch:
 
 permissions:
@@ -29,6 +31,14 @@ jobs:
       - run: npm ci
       - name: Install challenge PDF parser
         run: python -m pip install pdfplumber
+      - name: Recover recent missing challenges without replacing existing records
+        id: challenge-coverage
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NBA_API_KEY: ${{ secrets.NBA_API_KEY }}
+        run: node scripts/sync-recent-challenge-coverage.mjs --apply
       - name: Check both season pages daily and reconcile updated official challenge PDFs
         id: challenge-sync
         continue-on-error: true
@@ -65,7 +75,7 @@ jobs:
             node scripts/run-officiating-daily-maintenance.mjs
           fi
       - name: Report challenge reconciliation failure
-        if: steps.challenge-sync.outcome == 'failure'
+        if: steps.challenge-sync.outcome == 'failure' || steps.challenge-coverage.outcome == 'failure'
         run: |
           echo "::error::Official challenge-log reconciliation failed; daily rollup maintenance and integrity checks still completed."
           exit 1
@@ -75,6 +85,7 @@ jobs:
           name: challenge-attribution-audit-daily
           path: |
             output/challenge-attribution-audit/*-report.json
+            output/challenge-coverage-recovery/*-report.json
             output/challenge-clock-repair/**/report.json
           retention-days: 14
           if-no-files-found: ignore
