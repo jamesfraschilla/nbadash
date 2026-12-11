@@ -122,7 +122,8 @@ claim of exact parity with Trailblaze. Source: https://live.trailblaze.rs/g/0022
 
 ## Statistic clip lists
 
-Supported player box-score values and selected Creating, Disruption, Transition,
+Supported player and team box-score values (including team shooting percentages)
+and selected Creating, Disruption, Transition,
 and Misc values open a play list from the selected game segment. Selecting a play
 uses the existing NBA Clips time-based link in one named video tab; opening the
 list itself does not launch video. Shooting lists include made/missed filters,

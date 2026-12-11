@@ -40,6 +40,9 @@ test('stat lists open no video automatically; selections and navigation reuse on
   await rebound.click();
   const dialog = page.getByRole('dialog', { name: 'Alex Guard · Rebounds' });
   await expect(dialog).toBeVisible();
+  await expect(rebound).toHaveCSS('text-decoration-line', 'none');
+  await expect(dialog).not.toContainText('Select a play to open NBA Clips');
+  await expect(dialog).not.toContainText('NBA Clips access and video availability depend');
   expect(context.pages()).toHaveLength(1);
   await expect(dialog).toContainText('10 matching plays · 9 clip links');
   const plays = dialog.getByRole('list', { name: 'Matching plays' }).getByRole('button');
@@ -59,6 +62,7 @@ test('stat lists open no video automatically; selections and navigation reuse on
   await plays.nth(1).click();
   await expect.poll(() => video.url()).not.toBe(firstUrl);
   expect(context.pages()).toHaveLength(2);
+  await expect(dialog.getByText('Selected', { exact: true })).toHaveCount(0);
   const secondUrl = video.url();
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
   await expect.poll(() => video.url()).not.toBe(secondUrl);
@@ -132,4 +136,27 @@ test('a blocked popup is reported and closing a list never opens another window'
   expect(context.pages()).toHaveLength(1);
   await dialog.getByRole('button', { name: 'Close play list' }).click();
   expect(context.pages()).toHaveLength(1);
+});
+
+
+test('box-score team totals open combined team plays and respect the game segment', async ({ page, context }) => {
+  await setup(page, context);
+  await page.getByRole('button', { name: 'CHA: Rebounds 10 — view plays', exact: true }).click();
+  const rebounds = page.getByRole('dialog', { name: 'CHA · Rebounds' });
+  await expect(rebounds.getByRole('list', { name: 'Matching plays' }).getByRole('button')).toHaveCount(10);
+  await expect(rebounds).toContainText('Offensive rebound · Alex Guard');
+  expect(context.pages()).toHaveLength(1);
+  await rebounds.getByRole('button', { name: 'Close play list' }).click();
+  await page.getByRole('button', { name: 'CHA: Field goals 2-4 — view plays', exact: true }).click();
+  const shots = page.getByRole('dialog', { name: 'CHA · Field goals' });
+  await expect(shots.getByRole('list', { name: 'Matching plays' }).getByRole('button')).toHaveCount(4);
+  await shots.getByRole('button', { name: 'Missed (2)', exact: true }).click();
+  await expect(shots.getByRole('list', { name: 'Matching plays' }).getByRole('button')).toHaveCount(2);
+  await shots.getByRole('button', { name: 'Close play list' }).click();
+  await page.getByRole('button', { name: 'CHA: Field goals 50.0% — view plays', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'CHA · Field goals' }).getByRole('list', { name: 'Matching plays' }).getByRole('button')).toHaveCount(4);
+  await page.getByRole('dialog').getByRole('button', { name: 'Close play list' }).click();
+  await page.locator('select').filter({ has: page.locator('option[value="q1"]') }).first().selectOption('q1');
+  await page.getByRole('button', { name: 'CHA: Rebounds 8 — view plays', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'CHA · Rebounds' }).getByRole('list', { name: 'Matching plays' }).getByRole('button')).toHaveCount(8);
 });

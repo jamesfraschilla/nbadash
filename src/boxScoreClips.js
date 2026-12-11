@@ -129,3 +129,27 @@ export function buildTeamStatClipIndex(game, segment = "all") {
   });
   return new Map([...index].map(([key, entries]) => [key, [...entries.values()]]));
 }
+
+
+export function buildTeamBoxScoreClipIndex(game, segment = "all", playerIndex = buildBoxScoreClipIndex(game, segment)) {
+  const index = new Map();
+  for (const side of ["away", "home"]) {
+    const teamId = game?.[`${side}Team`]?.teamId;
+    if (!teamId) continue;
+    for (const player of game.boxScore?.[side]?.players || []) {
+      const name = [player.firstName, player.familyName].filter(Boolean).join(" ")
+        || player.fullName || player.name || `Player ${player.personId}`;
+      for (const stat of Object.keys(BOX_SCORE_CLIP_STATS)) {
+        const key = `${teamId}:${stat}`;
+        for (const entry of playerIndex.get(`${player.personId}:${stat}`) || []) {
+          if (!index.has(key)) index.set(key, new Map());
+          index.get(key).set(entry.id, { ...entry, detail: `${entry.detail} · ${name}` });
+        }
+      }
+    }
+  }
+  return new Map([...index].map(([key, entries]) => [key, [...entries.values()].sort((a, b) =>
+    Number(a.action.period) - Number(b.action.period)
+    || clockSeconds(b.action.clock) - clockSeconds(a.action.clock)
+    || Number(a.action.orderNumber ?? a.action.actionNumber ?? 0) - Number(b.action.orderNumber ?? b.action.actionNumber ?? 0))]));
+}

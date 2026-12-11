@@ -7,7 +7,7 @@
 .summary { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
 .summary strong { color: var(--text); }
 .close { border: 0; color: var(--text); background: transparent; font: inherit; font-size: 30px; line-height: 1; cursor: pointer; padding: 0 4px; }
-.hint, .footer { color: var(--muted); line-height: 1.5; font-size: 13px; }
+.hint { color: var(--muted); line-height: 1.5; font-size: 13px; }
 .notice { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.4; background: var(--panel-strong); }
 .toolbar, .filters, .navigation { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .toolbar { justify-content: space-between; margin: 16px 0 12px; gap: 12px; }
@@ -24,5 +24,4 @@
 .play strong { font-size: 14px; }
 .play > span { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .clipLabel { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.footer { margin: 14px 0 0; font-size: 11px; }
 @media (max-width: 600px) { .content { padding: 16px; } .header h2 { font-size: 20px; } .list button { grid-template-columns: 68px 1fr; gap: 8px; } .clipLabel { grid-column: 2; } .toolbar { align-items: flex-start; } }

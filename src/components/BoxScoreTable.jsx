@@ -139,6 +139,7 @@ export default function BoxScoreTable({
   if (!boxScore) return null;
 
   const players = Array.isArray(boxScore.players) ? boxScore.players : [];
+  const totalStats = boxScore.totals ? playerLine(boxScore.totals) : {};
   const columns = (variant === "atc"
     ? [
       "MIN",
@@ -280,7 +281,7 @@ export default function BoxScoreTable({
                       key={col}
                       className={`${shadedColumns.has(col) ? styles.shadedColumn : ""} ${atcSeparator ? styles.atcSeparator : ""}`}
                     >
-                      {value}
+                      <StatClipValue team={{ teamId, teamTricode: teamLabel, teamName }} stat={col} value={value}>{value}</StatClipValue>
                     </td>
                   );
                 })}
@@ -326,7 +327,7 @@ export default function BoxScoreTable({
                       key={col}
                       className={`${shadedColumns.has(col) ? styles.shadedColumn : ""} ${atcSeparator ? styles.atcSeparator : ""}`}
                     >
-                      {value}
+                      <StatClipValue team={{ teamId, teamTricode: teamLabel, teamName }} stat={col} value={totalStats[col]}>{value}</StatClipValue>
                     </td>
                   );
                 })}

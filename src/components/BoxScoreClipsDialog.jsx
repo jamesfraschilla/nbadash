@@ -49,7 +49,6 @@ export default function BoxScoreClipsDialog({ selection, entries, segmentLabel, 
           <button type="button" className={styles.close} onClick={onClose} aria-label="Close play list">×</button>
         </header>
         {["catchShoot", "driving", "cutting"].includes(stat) && <p className={styles.notice}>These plays are identified from play-by-play descriptions. NBA tracking totals can include plays that cannot be identified individually in this feed.</p>}
-        <p className={styles.hint}>Select a play to open NBA Clips. All selections reuse one video tab.</p>
         {(represented !== expected || entries.some((entry) => !entry.url)) && <p className={styles.notice}>Play-by-play coverage may differ from the box score. Plays without clip timing are marked unavailable.</p>}
         <div className={styles.toolbar}>
           <div className={styles.filters}>{filters.map(([key, label]) => <button type="button" key={key}
@@ -64,11 +63,10 @@ export default function BoxScoreClipsDialog({ selection, entries, segmentLabel, 
         <ol className={styles.list} aria-label="Matching plays">{visible.map((entry) => <li key={entry.id}>
           <button type="button" disabled={!entry.url} aria-current={entry.id === activeId ? "true" : undefined} onClick={() => open(entry)}>
             <span className={styles.clock}>{entry.label}</span><span className={styles.play}><strong>{entry.detail}</strong><span>{entry.description}</span></span>
-            <span className={styles.clipLabel}>{entry.url ? entry.id === activeId ? "Selected" : "Open clip ↗" : "Clip unavailable"}</span>
+            <span className={styles.clipLabel}>{entry.url ? "Open clip ↗" : "Clip unavailable"}</span>
           </button>
         </li>)}</ol>
         {!visible.length && <p className={styles.hint}>No matching plays in this filter.</p>}
-        <p className={styles.footer}>NBA Clips access and video availability depend on the NBA service.</p>
       </div>
     </dialog>
   );

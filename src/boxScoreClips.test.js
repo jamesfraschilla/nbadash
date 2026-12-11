@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBoxScoreClipIndex, buildTeamStatClipIndex, boxScoreClipClock, openBoxScoreClip } from "./boxScoreClips.js";
+import { buildBoxScoreClipIndex, buildTeamStatClipIndex, buildTeamBoxScoreClipIndex, boxScoreClipClock, openBoxScoreClip } from "./boxScoreClips.js";
 import { aggregateSegmentStats } from "./segmentStats.js";
 
 const event = (id, clock, actionType, extra = {}) => ({ actionNumber: id, orderNumber: id, period: 1, clock,
@@ -120,4 +120,25 @@ test("clip selection uses one named NBA tab and reopens after closure", async ()
   assert.equal(await openBoxScoreClip(url, { open: () => null }), false);
   assert.equal(await openBoxScoreClip("https://example.com", browser), false);
   assert.equal(await openBoxScoreClip("not a url", browser), false);
+});
+
+
+test("team box-score totals combine teammates chronologically, without opponents or duplicate source events", () => {
+  const g = fixture([
+    event(1, "10:00", "rebound", { subType: "defensive" }),
+    event(2, "11:00", "rebound", { personId: 2, subType: "offensive" }),
+    event(3, "9:00", "rebound", { personId: 3, teamId: 20 }),
+    event(4, "8:00", "rebound", { personId: 0 }),
+    event(5, "7:00", "3pt", { shotResult: "Made", assistPersonId: 2 }),
+    event(6, "6:00", "rebound", { personId: 2, period: 2 }),
+  ]);
+  g.boxScore = { away: { players: [{ personId: 1, firstName: "Alex", familyName: "Guard" }, { personId: 2, firstName: "Big", familyName: "Center" }] }, home: { players: [{ personId: 3 }] } };
+  const index = buildTeamBoxScoreClipIndex(g);
+  assert.deepEqual(index.get("10:REB").map(e => e.action.actionNumber), [2, 1, 6]);
+  assert.equal(index.get("10:OREB").length, 1);
+  assert.equal(index.get("20:REB").length, 1);
+  assert.match(index.get("10:REB")[0].detail, /Big Center/);
+  assert.equal(index.get("10:AST").length, 1);
+  assert.equal(index.get("10:PTS").reduce((s, e) => s + e.points, 0), 3);
+  assert.equal(buildTeamBoxScoreClipIndex(g, "q1").get("10:REB").length, 2);
 });

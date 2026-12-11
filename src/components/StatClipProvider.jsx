@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { buildBoxScoreClipIndex, buildTeamStatClipIndex } from "../boxScoreClips.js";
+import { buildBoxScoreClipIndex, buildTeamStatClipIndex, buildTeamBoxScoreClipIndex } from "../boxScoreClips.js";
 import { StatClipContext } from "./StatClipContext.js";
 import BoxScoreClipsDialog from "./BoxScoreClipsDialog.jsx";
 
@@ -7,7 +7,8 @@ const segmentLabels = { all: "Full game", q1: "1st Quarter", q2: "2nd Quarter", 
 export default function StatClipProvider({ game, segment, children }) {
   const [selection, setSelection] = useState(null);
   const players = useMemo(() => buildBoxScoreClipIndex(game, segment), [game, segment]);
-  const teams = useMemo(() => buildTeamStatClipIndex(game, segment), [game, segment]);
+  const teams = useMemo(() => new Map([...buildTeamStatClipIndex(game, segment),
+    ...buildTeamBoxScoreClipIndex(game, segment, players)]), [game, segment, players]);
   const context = useMemo(() => ({ players, teams, select: setSelection }), [players, teams]);
   const entries = selection ? (selection.team ? teams : players).get(selection.key) || [] : [];
   return <StatClipContext.Provider value={context}>{children}
