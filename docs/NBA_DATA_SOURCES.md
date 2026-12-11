@@ -161,13 +161,21 @@ Protected season averages stay blank pending official season scope/ingestion.
 
 Read-only API verification on December 11, 2026, for game `0022601218` confirmed
 all six traditional counts and `TWH_PASS_POTENTIAL_AST` in Query Tool game/player.
-However, the latter includes both made and missed shots. SP is specifically a
-missed-shot potential assist, so neither the full potential-assist count nor
-unverified subtraction of assists is used. HA means secondary/hockey assist,
-not defensive assist. The current Player measure/event catalogs expose no exact
-secondary-assist field. Tracking `PASS` event rows returned pass counts and
-locations without shot outcome/secondary-assist attribution. SP and HA therefore
-remain NBA-only but blank until an exact entitled source is verified; next-morning
-availability alone does not resolve the missing fields. See the NBA
-[glossary](https://cdn-uat.nba.com/stats/help/glossary) for the distinct definitions.
+SP is defined for these KPIs as **Potential Assists − Assists**, per the user's
+specified formula. The existing postgame Query Tool player request now includes
+`BASE_AST` and `TWH_PASS_POTENTIAL_AST`; it matches game, team, final scores and
+player, requires the assist count to agree with the traditional box score, and
+rejects missing, negative or contradictory inputs. Zero-filled team tracking
+without evidence of actual passing coverage stays unavailable. The adapter
+publishes `potentialAssists` and the derived `assistOpportunities`; the latter
+fills SP and its report-player total, never XML. For game `0022601218`, Trae's
+23 potential assists minus 12 assists gives SP 11. This is an explicitly defined
+KPI calculation; the NBA's tracking definition and scorekeeper assist rules need
+not describe identical sets of plays. See the NBA
+[glossary](https://cdn-uat.nba.com/stats/help/glossary).
+
+HA means secondary/hockey assist, not defensive assist. The current Player
+measure/event catalogs expose no exact secondary-assist field. Tracking `PASS`
+event rows returned counts/locations without secondary-assist attribution. HA
+remains NBA-only and blank until an exact entitled source is verified.
 No XML upload/parser or scoring formulas are enabled by this source policy.

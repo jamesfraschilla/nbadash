@@ -47,7 +47,7 @@ export async function fetchNbaGameTracking(game, apiKey, fetcher = fetch) {
   return result.home.drives + result.away.drives > 0 ? result : null;
 }
 
-const PLAYER_RATING_MEASURES = ["ADV_TM_POSS", "ADV_OPP_POSS", "ADV_OFF_RATING", "ADV_DEF_RATING"];
+const PLAYER_RATING_MEASURES = ["ADV_TM_POSS", "ADV_OPP_POSS", "ADV_OFF_RATING", "ADV_DEF_RATING", "BASE_AST", "TWH_PASS_POTENTIAL_AST"];
 
 export async function addNbaQueryPlayerRatings(game, apiKey, fetcher = fetch) {
   const { players } = await fetchQueryToolGame(game, apiKey, "player", PLAYER_RATING_MEASURES, fetcher) || {};
@@ -64,14 +64,22 @@ export async function addNbaQueryPlayerRatings(game, apiKey, fetcher = fetch) {
       && Number(row.opponentScore) === game.boxScore[opponent].totals.points);
     const byPlayer = new Map(rows.map((row) => [String(row.playerId), row.stats]));
     if (byPlayer.size !== rows.length) continue;
+    // Tracking can be zero-filled before coverage arrives. Require evidence of
+    // actual passing coverage before accepting even a legitimate player zero.
+    const hasPassing = rows.some(row => Number.isInteger(row.stats?.PASS_POTENTIAL_AST) && row.stats.PASS_POTENTIAL_AST > 0);
     boxScore[side] = { ...box, players: box.players.map((player) => {
       const stats = byPlayer.get(String(player.personId));
       if (!stats) return player;
+      const { AST: assists, PASS_POTENTIAL_AST: potentialAssists } = stats;
+      const passing = hasPassing && [assists, potentialAssists].every(value => Number.isInteger(value) && value >= 0)
+        && assists === player.assists && potentialAssists >= assists
+        ? { potentialAssists, assistOpportunities: potentialAssists - assists } : {};
+      const enriched = { ...player, ...passing };
       const { TM_POSS: offensivePossessions, OPP_POSS: defensivePossessions,
         OFF_RATING: offensiveRating, DEF_RATING: defensiveRating } = stats;
       if (![offensivePossessions, defensivePossessions].every((value) => Number.isInteger(value) && value > 0)
-          || ![offensiveRating, defensiveRating].every((value) => Number.isFinite(value) && value >= 0)) return player;
-      return { ...player, offensivePossessions, defensivePossessions, offensiveRating, defensiveRating };
+          || ![offensiveRating, defensiveRating].every((value) => Number.isFinite(value) && value >= 0)) return enriched;
+      return { ...enriched, offensivePossessions, defensivePossessions, offensiveRating, defensiveRating };
     }) };
   }
   return { ...game, boxScore };

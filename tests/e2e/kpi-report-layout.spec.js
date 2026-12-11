@@ -65,8 +65,9 @@ test('player rows are supplied by report data, retain zero/negative values and d
     const host = document.createElement('div');
     host.id = 'imported-report-fixture';
     document.body.append(host);
-    createRoot(host).render(React.createElement(Reports, { gameId: 'test-import', game: { gameId: 'test-import', gameStatus: 3, feedAvailability: { source: 'nba-api' }, homeTeam: { teamId: 1610612764 }, boxScore: { home: { teamId: 1610612764, players: [{ personId: 42, reboundsDefensive: 0 }] } } }, report: {
+    createRoot(host).render(React.createElement(Reports, { gameId: 'test-import', game: { gameId: 'test-import', gameStatus: 3, feedAvailability: { source: 'nba-api' }, homeTeam: { teamId: 1610612764 }, boxScore: { home: { teamId: 1610612764, players: [{ personId: 42, reboundsDefensive: 0, assistOpportunities: 11 }] } } }, report: {
       finishingPossessions: { rows: [{ id: 'imported-42', nbaPlayerId: 42, player: '#42 Imported Player', values: { dreb: 99, defTotal: -2 } }], totals: { defTotal: -2 } },
+      creatingAdvantages: { rows: [{ nbaPlayerId: 42, player: '#42 Imported Player', values: { sp: 999 } }] },
       totals: { rows: [{ id: 'imported-42', nbaPlayerId: 42, player: '#42 Imported Player', values: { totalRating: '-0.14' } }] },
     } }));
   });
@@ -75,6 +76,7 @@ test('player rows are supplied by report data, retain zero/negative values and d
   await expect(finishing.getByRole('rowheader', { name: '#42 Imported Player', exact: true })).toBeVisible();
   await expect(finishing.locator('tbody td').nth(1)).toHaveText('0');
   await expect(finishing.locator('tbody td').nth(5)).toHaveText('-2');
+  await expect(fixture.getByRole('table', { name: titles[1], exact: true }).locator('tbody td').nth(2)).toHaveText('11');
   await expect(fixture.getByRole('table', { name: 'Totals', exact: true }).locator('tbody td').last()).toHaveText('-0.14');
 });
 

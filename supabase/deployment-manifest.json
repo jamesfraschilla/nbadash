@@ -299,7 +299,7 @@
     {
       "name": "game-metadata",
       "entrypoint": "supabase/functions/game-metadata/index.ts",
-      "sha256": "12dab475e364d2e35055c1defdeca0180e9fa841fa03808f2c7aecf1e7d820d8",
+      "sha256": "ebfb85ca6cd6c77deffe4c0e62f1fbcaeee84b082253c60c81d0576044254bf6",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
