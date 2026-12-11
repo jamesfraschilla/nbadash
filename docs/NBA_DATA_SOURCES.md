@@ -136,3 +136,14 @@ PBP statistics, including the 24–16 transition window and Dynamite 3 definitio
 C&S/tracking totals can differ from individually identifiable PBP events; the list
 labels this limitation. Player lists match primary and secondary player IDs and
 deduplicate shot-attached versus standalone assist, steal and block records.
+
+## Player KPI report layouts
+
+The lower KPI area contains Finishing Possessions, Creating Advantages,
+Defensive Activity, and Totals. `src/kpiReportDefinitions.js` owns the reference
+columns and header weights; it does not calculate scores. Rows, totals and season
+averages remain blank until report data is supplied. Player names are supplied by
+report rows, independently of NBA rosters. XML parsing, field mapping, calculations
+and persistence await the source format and criteria. The top three KPI metrics
+retain their existing editing and storage behavior. Legacy Defense/Offense KPI
+payloads and storage keys are retained without being overwritten by the new layout.

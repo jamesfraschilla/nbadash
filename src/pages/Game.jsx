@@ -81,7 +81,7 @@ import Officials from "../components/Officials.jsx";
 import CapitalCityAtcWorkspace from "../components/CapitalCityAtcWorkspace.jsx";
 import OfficialsExportPanel from "../components/OfficialsExportPanel.jsx";
 import MatchUps from "../components/MatchUps.jsx";
-import { GameKpiTables } from "../components/KpiTables.jsx";
+import { GameKpiTables } from "../components/KpiReportTables.jsx";
 import PlayerHeadshot from "../components/PlayerHeadshot.jsx";
 import TransitionStats from "../components/TransitionStats.jsx";
 import MiscStats from "../components/MiscStats.jsx";
