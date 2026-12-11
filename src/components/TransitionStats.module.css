@@ -26,6 +26,14 @@ html:not([data-theme="dark"]) .container {
   color: var(--text);
 }
 
+.note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+}
+
 .table {
   display: grid;
   grid-template-columns: var(--stats-label-width) repeat(2, var(--stats-value-width));

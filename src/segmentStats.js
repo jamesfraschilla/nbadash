@@ -183,6 +183,110 @@ function addRebound(player, isOffensive) {
   if (isOffensive) player.reboundsOffensive += 1;
 }
 
+// PBP does not always publish a shot clock. Prefer it when supplied; otherwise
+// reconstruct from game-clock time, changes of possession, and 14-second resets.
+// Unknown opening clock time is left unclassified rather than called fast break.
+function aggregateEarlyClockStats(actions, homeId, awayId, pointsForAction, gameId) {
+  const totals = Object.fromEntries([homeId, awayId].map((id) => [id, {
+    transitionPoints: 0, transitionPossessions: 0, transitionTurnovers: 0,
+  }]));
+  const validTeam = (value) => value != null && totals[value] ? String(value) : null;
+  const opponent = (team) => String(team) === String(homeId) ? String(awayId) : String(homeId);
+  let period = null;
+  let state = null;
+  let pending = null;
+  let periodStart = null;
+  for (const action of actions) {
+    const clock = parseClockValue(action.clock);
+    if (action.period !== period) {
+      period = action.period;
+      state = null;
+      pending = null;
+      periodStart = null;
+    }
+    if (action.actionType === "period" && action.subType === "start") {
+      periodStart = periodLengthSeconds(Number(period), gameId);
+    }
+    const team = validTeam(action.possession) || (["2pt", "3pt", "turnover", "freethrow"].includes(action.actionType)
+      ? validTeam(action.teamId) : null);
+    if (team && team !== state?.team) {
+      state = {
+        team, start: pending?.team === team ? pending.clock : periodStart ?? clock,
+        remaining: 24, counted: false, freeThrowEarly: null,
+        known: pending?.team === team || periodStart != null
+          || ["rebound", "steal", "jumpball"].includes(action.actionType),
+      };
+      pending = null;
+      periodStart = null;
+    }
+    if (!state) continue;
+    const actor = validTeam(action.teamId);
+    const type = action.actionType;
+    const text = `${action.subType || ""} ${action.description || ""}`.toLowerCase();
+    const technical = /technical|defensive.?3.?second/.test(text);
+    let shotClock = action.shotClock;
+    shotClock = shotClock == null || shotClock === "" ? null
+      : typeof shotClock === "number" || /^\d+(?:\.\d+)?$/.test(shotClock)
+        ? Number(shotClock) : parseClockValue(shotClock);
+    if (!(shotClock >= 0 && shotClock <= 24)) shotClock = null;
+    const remaining = shotClock ?? (state.known && state.start != null && clock != null
+      ? Math.max(0, state.remaining - (state.start - clock)) : null);
+    const early = remaining != null && remaining >= 16 && remaining <= 24;
+    if (shotClock != null) {
+      state.remaining = shotClock;
+      state.start = clock;
+      state.known = true;
+    }
+    const credit = (eligible, points = 0, turnover = false) => {
+      if (!eligible) return;
+      const stats = totals[state.team];
+      if (!state.counted) stats.transitionPossessions += 1;
+      state.counted = true;
+      stats.transitionPoints += points;
+      if (turnover) stats.transitionTurnovers += 1;
+    };
+    if ((type === "2pt" || type === "3pt") && actor === state.team) {
+      credit(early, pointsForAction(action));
+      state.freeThrowEarly = early;
+      if (action.shotResult === "Made") pending = { team: opponent(actor), clock };
+    } else if (type === "turnover" && actor === state.team) {
+      credit(early, 0, true);
+      pending = { team: opponent(actor), clock };
+    } else if (type === "freethrow" && actor === state.team && !technical) {
+      // Preserve the clock classification of the shot/foul for the whole trip.
+      state.freeThrowEarly ??= early;
+      credit(state.freeThrowEarly, pointsForAction(action));
+      if (/([123]) of \1/.test(text) && action.shotResult === "Made") {
+        pending = { team: opponent(actor), clock };
+      }
+    } else if (type === "foul" && actor !== state.team && !technical) {
+      state.freeThrowEarly = early;
+      if (!/shooting/.test(text)) {
+        state.remaining = Math.max(14, remaining ?? 14);
+        state.start = clock;
+      }
+    }
+    if (type === "rebound" && actor === state.team) {
+      if (action.subType === "offensive") {
+        state.remaining = 14;
+        state.start = clock;
+        state.known = true;
+      } else if (action.subType === "defensive") {
+        state.remaining = 24;
+        state.start = clock;
+        state.known = true;
+      }
+      state.freeThrowEarly = null;
+      pending = null;
+    }
+    if (type === "period" && action.subType === "end") {
+      state = null;
+      pending = null;
+    }
+  }
+  return totals;
+}
+
 export function aggregateSegmentStats({
   gameId = null,
   actions,
@@ -246,9 +350,6 @@ export function aggregateSegmentStats({
       .forEach((action) => countableTechnicalFouls.add(foulActionKey(action)));
   });
   const creditedBlocks = new Set();
-  const creditedTransitionTurnovers = new Set();
-  let currentTransitionPossessionTeamId = null;
-  let currentTransitionPossessionIsFastbreak = false;
 
   const blockKey = (playerId, period, clock) =>
     `${playerId}:${period || "na"}:${clock || "na"}`;
@@ -262,16 +363,6 @@ export function aggregateSegmentStats({
     if (teamTotals[teamId]) teamTotals[teamId].blocks += 1;
   };
 
-  const finalizeTransitionPossession = () => {
-    if (
-      currentTransitionPossessionTeamId != null &&
-      currentTransitionPossessionIsFastbreak &&
-      teamTotals[currentTransitionPossessionTeamId]
-    ) {
-      teamTotals[currentTransitionPossessionTeamId].transitionPossessions += 1;
-    }
-    currentTransitionPossessionIsFastbreak = false;
-  };
 
   const teamTotals = {
     [awayTeam.teamId]: {
@@ -375,13 +466,6 @@ export function aggregateSegmentStats({
       }
     }
 
-    const possessionTeamId = action.possession != null && action.possession !== ""
-      ? String(action.possession)
-      : null;
-    if (possessionTeamId && possessionTeamId !== currentTransitionPossessionTeamId) {
-      finalizeTransitionPossession();
-      currentTransitionPossessionTeamId = possessionTeamId;
-    }
 
     const teamId = action.teamId;
     const isHome = teamId === homeTeam.teamId;
@@ -407,23 +491,9 @@ export function aggregateSegmentStats({
       const isCatchAndShoot3 = action.actionType === "3pt" && !isPullup && !isStepBack;
 
       const qualifiers = action.qualifiers || [];
-      const isFastBreak = qualifiers.includes("fastbreak");
       const isSecondChance = qualifiers.includes("2ndchance") || qualifiers.includes("secondchance");
       const isFromTurnover = qualifiers.includes("fromturnover");
 
-      if (isFastBreak) currentTransitionPossessionIsFastbreak = true;
-
-      if (isFromTurnover) {
-        const opponentId = isHome ? awayTeam.teamId : isAway ? homeTeam.teamId : null;
-        if (opponentId && teamTotals[opponentId]) {
-          const possessionKey = action.possession ?? action.actionNumber;
-          const creditKey = `${opponentId}:${possessionKey}`;
-          if (!creditedTransitionTurnovers.has(creditKey)) {
-            creditedTransitionTurnovers.add(creditKey);
-            teamTotals[opponentId].transitionTurnovers += 1;
-          }
-        }
-      }
 
       if (teamStats) {
         teamStats.fieldGoalsAttempted += 1;
@@ -446,7 +516,6 @@ export function aggregateSegmentStats({
         const points = scoringPoints(action, homeTeam.teamId, awayTeam.teamId);
         if (teamStats) {
           teamStats.points += points;
-          if (isFastBreak) teamStats.transitionPoints += points;
           if (isSecondChance) teamStats.secondChancePoints += points;
           teamStats.fieldGoalsMade += 1;
           if (action.actionType === "3pt") teamStats.threePointersMade += 1;
@@ -501,8 +570,6 @@ export function aggregateSegmentStats({
 
     if (action.actionType === "freethrow") {
       const qualifiers = action.qualifiers || [];
-      const isFastBreak = qualifiers.includes("fastbreak");
-      if (isFastBreak) currentTransitionPossessionIsFastbreak = true;
       if (teamStats) teamStats.freeThrowsAttempted += 1;
       if (action.personId) {
         const player = ensurePlayer(playerMap, action.personId, baseMap.get(action.personId));
@@ -517,7 +584,6 @@ export function aggregateSegmentStats({
         const points = scoringPoints(action, homeTeam.teamId, awayTeam.teamId);
         teamStats.freeThrowsMade += 1;
         teamStats.points += points;
-        if (isFastBreak) teamStats.transitionPoints += points;
         if (qualifiers.includes("2ndchance") || qualifiers.includes("secondchance")) teamStats.secondChancePoints += points;
         if (qualifiers.includes("fromturnover")) teamStats.pointsOffTurnovers += points;
       }
@@ -570,21 +636,14 @@ export function aggregateSegmentStats({
     }
 
     if (action.actionType === "turnover" && action.personId) {
-      const qualifiers = action.qualifiers || [];
-      if (qualifiers.includes("fastbreak")) currentTransitionPossessionIsFastbreak = true;
       const player = ensurePlayer(playerMap, action.personId, baseMap.get(action.personId));
       player.turnovers += 1;
       if (teamStats) {
         teamStats.turnovers += 1;
-        if (qualifiers.includes("fromturnover") || qualifiers.includes("fastbreak")) {
-          teamStats.transitionTurnovers += 1;
-        }
       }
     }
 
     if (action.actionType === "foul" && action.personId) {
-      const qualifiers = action.qualifiers || [];
-      if (qualifiers.includes("fastbreak")) currentTransitionPossessionIsFastbreak = true;
       const isTechnical = String(action.subType || "").toLowerCase().includes("technical");
       // Some player technicals count toward the NBA PF column and others do
       // not. Reconcile them against the official player total, while bonus
@@ -607,7 +666,9 @@ export function aggregateSegmentStats({
     }
   });
 
-  finalizeTransitionPossession();
+  const earlyClock = aggregateEarlyClockStats(orderedActions, homeTeam.teamId, awayTeam.teamId,
+    (action) => scoringPoints(action, homeTeam.teamId, awayTeam.teamId), gameId);
+  Object.entries(earlyClock).forEach(([teamId, stats]) => Object.assign(teamTotals[teamId], stats));
 
   const startersByPeriod = new Map();
   if (minutesData?.periods) {

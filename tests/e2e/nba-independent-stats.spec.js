@@ -6,7 +6,7 @@ test('NBA API play-by-play restores the detailed dashboard with footnoted posses
   game.feedAvailability = { source: 'nba-api', limited: true, playByPlay: true };
   game.teamStats = { home: {}, away: {} };
   game.playByPlayActions = [
-    { actionNumber: 1, orderNumber: 1, period: 1, clock: 'PT11M30S', possession: 1, teamId: 1, actionType: '2pt', shotDistance: 5, shotResult: 'Made', scoreHome: 0, scoreAway: 2 },
+    { actionNumber: 1, orderNumber: 1, period: 1, clock: 'PT11M30S', shotClock: 20, possession: 1, teamId: 1, actionType: '2pt', shotDistance: 5, shotResult: 'Made', scoreHome: 0, scoreAway: 2 },
     { actionNumber: 2, orderNumber: 2, period: 1, clock: 'PT11M00S', possession: 2, teamId: 2, actionType: '2pt', shotDistance: 12, shotResult: 'Made', scoreHome: 2, scoreAway: 2 },
     { actionNumber: 3, orderNumber: 3, period: 1, clock: 'PT10M00S', possession: 1, teamId: 1, actionType: 'foul', subType: 'offensive', description: 'Offensive Charge Foul' },
     { actionNumber: 4, orderNumber: 4, period: 1, clock: 'PT09M00S', possession: 1, teamId: 1, actionType: 'foul', subType: 'offensive', description: 'OFF.Foul' },
@@ -27,7 +27,10 @@ test('NBA API play-by-play restores the detailed dashboard with footnoted posses
   await expect(page.getByRole('heading', { name: 'Four Factors' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Shot Profile' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Shot Efficiency' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Transition' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Transition - First 8 Seconds' })).toBeVisible();
+  const transition = page.getByRole('heading', { name: 'Transition - First 8 Seconds' }).locator('..');
+  await expect(transition.getByText('PTS', { exact: true }).locator('..').locator(':scope > div')).toHaveText(['PTS', '2', '0']);
+
   await expect(page.getByRole('heading', { name: 'Misc' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Creating' })).toBeVisible();
   await expect(page.getByText('3P Rate', { exact: true })).toBeVisible();

@@ -99,7 +99,7 @@ test("qualified free throws count toward second-chance and turnover scoring with
   assert.equal(stats.points, 2);
   assert.equal(stats.pointsOffTurnovers, 2);
   assert.equal(stats.secondChancePoints, 2);
-  assert.equal(stats.transitionPoints, 2);
+  assert.equal(stats.transitionPoints, 0);
 });
 
 test("Kill totals normalize team IDs, ignore marker possessions, and treat missed free throws as scoreless", () => {
@@ -197,7 +197,7 @@ test("segment box-score fouls exclude technicals omitted from the official PF to
   assert.equal(aggregated.playerMap.get(101).foulsPersonal, 1);
 });
 
-test("transition stats count fastbreak possessions once and include free throws", () => {
+test("transition stats count early-clock possessions once and include free throws", () => {
   const aggregated = aggregateSegmentStats({
     gameId: "0022500001",
     actions: [
@@ -210,6 +210,7 @@ test("transition stats count fastbreak possessions once and include free throws"
         teamId: AWAY.teamId,
         actionType: "freethrow",
         shotResult: "Made",
+        shotClock: 18,
         qualifiers: ["fastbreak"],
         personId: 101,
       },
@@ -222,6 +223,7 @@ test("transition stats count fastbreak possessions once and include free throws"
         teamId: AWAY.teamId,
         actionType: "freethrow",
         shotResult: "Made",
+        shotClock: 18,
         qualifiers: ["fastbreak"],
         personId: 101,
       },
@@ -234,6 +236,7 @@ test("transition stats count fastbreak possessions once and include free throws"
         teamId: HOME.teamId,
         actionType: "3pt",
         shotResult: "Made",
+        shotClock: 18,
         qualifiers: ["fastbreak"],
         personId: 202,
       },
@@ -436,4 +439,108 @@ test("summer league lineup timing accepts non-ISO play-by-play clocks", () => {
   });
 
   assert.equal(aggregated.playerMap.get(201).minutes, 60);
+});
+
+function earlyClockTotals(actions, segment = "all") {
+  return aggregateSegmentStats({ actions, segment, homeTeam: HOME, awayTeam: AWAY,
+    basePlayers: [], minutesData: null, currentPeriod: 2, currentClock: "0:00", isLive: true }).teamTotals;
+}
+const event = (clock, team, actionType, extra = {}) => ({
+  period: 1, clock, possession: team, teamId: team, actionType, ...extra,
+});
+
+test("first-eight-second boundary uses 24 through 16 inclusive, regardless of fastbreak tags", () => {
+  const cases = [[24, true], [16.01, true], [16, true], [15.99, false], [14, false], [0, false]];
+  for (const [shotClock, included] of cases) {
+    const totals = earlyClockTotals([event("10:00", 1, "3pt", { shotClock, shotResult: "Made", qualifiers: ["fastbreak"] })])[1];
+    assert.equal(totals.transitionPossessions, included ? 1 : 0, `clock ${shotClock}`);
+    assert.equal(totals.transitionPoints, included ? 3 : 0);
+  }
+  assert.equal(earlyClockTotals([event("10:00", 1, "2pt", { shotClock: "PT00M20S", shotResult: "Made" })])[1].transitionPoints, 2);
+});
+
+test("infer the clock after a made basket, turnover/steal and defensive rebound", () => {
+  const totals = earlyClockTotals([
+    event("12:00", 0, "period", { subType: "start" }),
+    event("11:55", 1, "turnover"),
+    event("11:55", 2, "steal"),
+    event("11:52", 2, "3pt", { shotResult: "Made" }),
+    event("11:44", 1, "2pt", { shotResult: "Missed" }),
+    event("11:43", 2, "rebound", { subType: "defensive" }),
+    event("11:34.9", 2, "2pt", { shotResult: "Made", qualifiers: ["fastbreak"] }),
+  ]);
+  assert.equal(totals[1].transitionPossessions, 2); // 5-second turnover and 8-second miss
+  assert.equal(totals[1].transitionTurnovers, 1);
+  assert.equal(totals[2].transitionPossessions, 1);
+  assert.equal(totals[2].transitionPoints, 3); // 8.1-second basket excluded
+});
+
+test("14-second offensive-rebound reset cannot create another early-clock score", () => {
+  const totals = earlyClockTotals([
+    event("11:00", 1, "rebound", { subType: "defensive" }),
+    event("10:57", 1, "2pt", { shotResult: "Missed" }),
+    event("10:56", 1, "rebound", { subType: "offensive" }),
+    event("10:54", 1, "2pt", { shotResult: "Made", qualifiers: ["fastbreak", "2ndchance"] }),
+  ])[1];
+  assert.equal(totals.transitionPossessions, 1);
+  assert.equal(totals.transitionPoints, 0);
+  assert.equal(totals.secondChancePoints, 2);
+});
+
+test("shooting-foul free throws inherit the early clock once, including an and-one", () => {
+  const totals = earlyClockTotals([
+    event("11:00", 1, "rebound", { subType: "defensive" }),
+    event("10:54", 2, "foul", { possession: 1, subType: "shooting" }),
+    event("10:54", 1, "freethrow", { subType: "1 of 2", shotResult: "Made" }),
+    event("10:54", 1, "freethrow", { subType: "2 of 2", shotResult: "Made" }),
+    event("10:49", 2, "2pt", { shotResult: "Made" }),
+    event("10:49", 1, "foul", { possession: 2, subType: "shooting" }),
+    event("10:49", 2, "freethrow", { subType: "1 of 1", shotResult: "Made" }),
+  ]);
+  assert.equal(totals[1].transitionPossessions, 1);
+  assert.equal(totals[1].transitionPoints, 2);
+  assert.equal(totals[2].transitionPossessions, 1);
+  assert.equal(totals[2].transitionPoints, 3);
+});
+
+test("technical free throws and unknown opening time are not early-clock possessions", () => {
+  const totals = earlyClockTotals([
+    event("11:00", 1, "2pt", { shotResult: "Made", qualifiers: ["fastbreak"] }),
+    event("10:59", 2, "freethrow", { subType: "technical", shotClock: 23, shotResult: "Made" }),
+    event("10:40", 2, "2pt", { shotResult: "Missed" }),
+  ]);
+  assert.equal(totals[1].transitionPossessions, 0);
+  assert.equal(totals[2].transitionPossessions, 0);
+});
+
+test("defensive non-shooting fouls retain 20 seconds but reset a low clock to 14", () => {
+  for (const [foulClock, shotClock, expected] of [["10:56", "10:54", 1], ["10:45", "10:44", 0]]) {
+    const totals = earlyClockTotals([
+      event("11:00", 1, "rebound", { subType: "defensive" }),
+      event(foulClock, 2, "foul", { possession: 1, subType: "personal" }),
+      event(shotClock, 1, "2pt", { shotResult: "Made" }),
+    ]);
+    assert.equal(totals[1].transitionPossessions, expected);
+  }
+});
+
+test("period and segment boundaries reset the clock even for the same team", () => {
+  const actions = [
+    event("0:02", 1, "2pt", { shotClock: 20, shotResult: "Missed" }),
+    event("0:00", 1, "period", { subType: "end" }),
+    { ...event("12:00", 1, "period", { subType: "start" }), period: 2 },
+    { ...event("11:52", 1, "2pt", { shotResult: "Made" }), period: 2 },
+  ];
+  assert.equal(earlyClockTotals(actions)[1].transitionPossessions, 2);
+  assert.equal(earlyClockTotals(actions, "q2")[1].transitionPossessions, 1);
+});
+
+
+test("published shot clock works without possession or game-clock fields; invalid clocks do not qualify", () => {
+  const totals = earlyClockTotals([
+    { period: 1, teamId: 1, actionType: "2pt", shotClock: 16, shotResult: "Made" },
+    { period: 1, teamId: 2, actionType: "2pt", shotClock: 25, shotResult: "Made" },
+  ]);
+  assert.equal(totals[1].transitionPoints, 2);
+  assert.equal(totals[2].transitionPossessions, 0);
 });

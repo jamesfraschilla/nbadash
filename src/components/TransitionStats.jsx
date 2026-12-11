@@ -30,7 +30,7 @@ export default function TransitionStats({ awayTeam, homeTeam, awayStats, homeSta
 
   return (
     <section className={styles.container}>
-      <h3 className={styles.title}>Transition</h3>
+      <h3 className={styles.title} title="Possessions with a shot, scoring free-throw trip, or turnover at 24–16 seconds on the shot clock. Uses play-by-play timing when the shot clock is unavailable.">Transition - First 8 Seconds</h3>
       <div className={styles.table}>
         <div className={styles.corner} />
         <div className={styles.teamHeader}>
@@ -58,6 +58,7 @@ export default function TransitionStats({ awayTeam, homeTeam, awayStats, homeSta
           );
         })}
       </div>
+      <p className={styles.note}>24–16 on the shot clock; estimated from play-by-play when needed.</p>
     </section>
   );
 }

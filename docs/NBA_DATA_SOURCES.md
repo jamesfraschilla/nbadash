@@ -66,3 +66,37 @@ The nightly and daily workflows also perform production database writes. Do not 
 `Archive NBA Minutes` captures missing current-season games nightly, refreshes recent finals daily, and spreads older-game correction checks across the week. A manual backfill refreshes all completed games. Its artifact records attempted, stored, and unavailable game IDs; a successful workflow is not a substitute for reviewing coverage. Browser history requests are limited to four at a time and display successfully loaded selections when others fail.
 
 `rotation_history_and_preferences.sql` adds that archive and independent, owner-scoped preference rows. Preference writes use per-section revisions and idempotent operation IDs. Failed saves remain queued on the device and retry on focus, reconnection, and a 30-second interval. Cross-device conflicts keep the newer server value and show a notice. The deployment workflow applies the additive schema and runs rolled-back isolation/conflict checks before attesting it.
+
+## Transition and half-court efficiency
+
+The Transition - First 8 Seconds card counts possessions with a field-goal attempt,
+scoring free-throw trip, or turnover at 24 through 16 seconds remaining on the shot
+clock, inclusive. A possession counts once, including misses and turnovers; free
+throws inherit the associated shot/foul classification. Technical free throws do
+not create transition possessions. Offensive rebounds reset the inferred clock to
+14 seconds, so quick putbacks are not automatically transition points.
+
+Published shot-clock values take precedence. When absent, the dashboard estimates
+remaining shot-clock time from period starts, possession changes, made baskets,
+rebounds, turnovers, and defensive-foul resets. Unknown opening possession timing
+is unclassified. Inbound timing and unreported resets cannot be recovered exactly
+from game-clock-only play-by-play. The card discloses this limitation. The values
+are recomputed for the selected segment instead of reusing legacy fast-break tags
+from saved snapshots.
+
+HC PPP remains an estimate of first-shot half-court efficiency:
+`(points - transition points - second-chance points) / (possessions - transition possessions)`.
+It now uses the first-eight-second transition definition consistently with the
+Transition card.
+
+A read-only comparison for 0022601218 on December 10, 2026 captured both sources
+at halftime, 54–54. The keyed NBA game response had 314 PBP actions and no shot-clock
+field; total possessions were estimated from outcomes (WAS 51, IND 50). Before the
+first-eight-second change, the dashboard's fast-break-tag method gave WAS 7 points
+on 6 transition possessions and IND 2 on 2. Trailblaze reported WAS 10 points at
+21.6% (11 of 51 possessions) and IND 8 at 20% (10 of 50). With second-chance points
+of 6 and 2 respectively, the same formula reproduces the dashboard's previous
+HC PPP of 0.91/1.04 and Trailblaze's published 0.95/1.10 (WAS/IND). This establishes
+a transition-classification difference in the captured sample, not Trailblaze's
+unpublished classification algorithm. The new estimated clock method is not a
+claim of exact parity with Trailblaze. Source: https://live.trailblaze.rs/g/0022601218.

@@ -2108,20 +2108,26 @@ export default function Game({ variant = "full" }) {
     };
   };
 
+  const withEarlyClockStats = (base, computed = {}) => ({
+    ...base,
+    transitionPossessions: computed.transitionPossessions ?? 0,
+    transitionPoints: computed.transitionPoints ?? 0,
+    transitionTurnovers: computed.transitionTurnovers ?? 0,
+  });
   const awayTransitionSource = segment === "all"
     ? mergeTransitionSource(
       finalSnapshotTotals?.[awayTeam?.teamId],
       segmentStats.teamTotals?.[awayTeam?.teamId],
       advancedAwayTotals
     )
-    : advancedAwayTotals;
+    : withEarlyClockStats(advancedAwayTotals, segmentStats.teamTotals?.[awayTeam?.teamId]);
   const homeTransitionSource = segment === "all"
     ? mergeTransitionSource(
       finalSnapshotTotals?.[homeTeam?.teamId],
       segmentStats.teamTotals?.[homeTeam?.teamId],
       advancedHomeTotals
     )
-    : advancedHomeTotals;
+    : withEarlyClockStats(advancedHomeTotals, segmentStats.teamTotals?.[homeTeam?.teamId]);
   const awayTransitionDerived = transitionStatsDerived(awayTransitionSource, awayPossessions);
   const homeTransitionDerived = transitionStatsDerived(homeTransitionSource, homePossessions);
   const addHalfCourtPPP = (totals, transition, possessionsCount) => ({
