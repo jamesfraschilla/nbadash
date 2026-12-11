@@ -1,3 +1,4 @@
+import StatClipValue from "./StatClipValue.jsx";
 import { teamLogoUrl } from "../api.js";
 import styles from "./CreatingDisruption.module.css";
 
@@ -108,10 +109,10 @@ export default function CreatingDisruption({
             <div key={col.key} className={styles.row}>
               <div className={styles.statLabel}>{col.label}</div>
               <div className={styles.statValue}>
-                {col.isDerived ? format(null, derived?.away) : format(awayStats)}
+                <StatClipValue team={awayTeam} stat={col.key} value={col.isDerived ? format(null, derived?.away) : format(awayStats)}>{col.isDerived ? format(null, derived?.away) : format(awayStats)}</StatClipValue>
               </div>
               <div className={styles.statValue}>
-                {col.isDerived ? format(null, derived?.home) : format(homeStats)}
+                <StatClipValue team={homeTeam} stat={col.key} value={col.isDerived ? format(null, derived?.home) : format(homeStats)}>{col.isDerived ? format(null, derived?.home) : format(homeStats)}</StatClipValue>
               </div>
             </div>
           );

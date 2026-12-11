@@ -1,3 +1,4 @@
+import StatClipProvider from "../components/StatClipProvider.jsx";
 import { Link, useSearchParams, useParams } from "react-router-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -2928,6 +2929,7 @@ export default function Game({ variant = "full" }) {
   );
 
   return (
+    <StatClipProvider key={`${gameId}:${segment}`} game={game} segment={segment}>
     <div className={styles.container}>
       {error && <p role="status">Live update delayed. Showing the last valid snapshot while the feed retries.</p>}
       {game._snapshotSavedAt && <p role="status">Saved game snapshot from {new Date(game._snapshotSavedAt).toLocaleString()}. These are not live updates. Reconnecting automatically.</p>}
@@ -3988,5 +3990,6 @@ export default function Game({ variant = "full" }) {
       {useTrialPossessions && <p>* Possession counts, pace, and possession-based ratings are estimates from play-by-play outcomes until official advanced counts are available.</p>}
       </div>
     </div>
+    </StatClipProvider>
   );
 }

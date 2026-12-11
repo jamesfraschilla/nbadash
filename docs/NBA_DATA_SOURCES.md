@@ -119,3 +119,19 @@ HC PPP of 0.91/1.04 and Trailblaze's published 0.95/1.10 (WAS/IND). This establi
 a transition-classification difference in the captured sample, not Trailblaze's
 unpublished classification algorithm. The new estimated clock method is not a
 claim of exact parity with Trailblaze. Source: https://live.trailblaze.rs/g/0022601218.
+
+## Statistic clip lists
+
+Supported player box-score values and selected Creating, Disruption, Transition,
+and Misc values open a play list from the selected game segment. Selecting a play
+uses the existing NBA Clips time-based link in one named video tab; opening the
+list itself does not launch video. Shooting lists include made/missed filters,
+and rebound lists include offensive/defensive filters. Missing clip timing is
+shown as unavailable, with coverage differences disclosed alongside the reported
+total. NBA access and playback availability remain controlled by the NBA service.
+
+Team play lists are emitted from the same event classifications as the displayed
+PBP statistics, including the 24–16 transition window and Dynamite 3 definition.
+C&S/tracking totals can differ from individually identifiable PBP events; the list
+labels this limitation. Player lists match primary and secondary player IDs and
+deduplicate shot-attached versus standalone assist, steal and block records.

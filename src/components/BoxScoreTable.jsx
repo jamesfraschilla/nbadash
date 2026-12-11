@@ -1,3 +1,4 @@
+import StatClipValue from "./StatClipValue.jsx";
 import { formatMinutes } from "../utils.js";
 import styles from "./BoxScoreTable.module.css";
 
@@ -238,11 +239,13 @@ export default function BoxScoreTable({
                       key={col}
                       className={`${shadedColumns.has(col) ? styles.shadedColumn : ""} ${variant === "atc" && col === "PF" ? styles.atcSeparator : ""}`}
                     >
+                      <StatClipValue player={player} stat={col} value={stats[col]}>
                       {col === "PF"
                         ? <span className={pfClass(stats[col], currentPeriod)}>{stats[col]}</span>
                         : col === "MIN" && minutesClassName
                           ? <span className={minutesClassName}>{stats[col]}</span>
                           : ratingEstimated && !estimatedPossessions ? `${stats[col]}*` : stats[col]}
+                      </StatClipValue>
                     </td>
                   );
                 })}

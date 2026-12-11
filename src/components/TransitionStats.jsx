@@ -1,3 +1,4 @@
+import StatClipValue from "./StatClipValue.jsx";
 import { teamLogoUrl } from "../api.js";
 import styles from "./TransitionStats.module.css";
 
@@ -52,8 +53,8 @@ export default function TransitionStats({ awayTeam, homeTeam, awayStats, homeSta
           return (
             <div key={col.key} className={styles.row}>
               <div className={styles.statLabel}>{col.label}</div>
-              <div className={styles.statValue}>{format(derivedAway[col.key], derivedAway)}</div>
-              <div className={styles.statValue}>{format(derivedHome[col.key], derivedHome)}</div>
+              <div className={styles.statValue}><StatClipValue team={awayTeam} stat={col.key} value={derivedAway[col.key]}>{format(derivedAway[col.key], derivedAway)}</StatClipValue></div>
+              <div className={styles.statValue}><StatClipValue team={homeTeam} stat={col.key} value={derivedHome[col.key]}>{format(derivedHome[col.key], derivedHome)}</StatClipValue></div>
             </div>
           );
         })}

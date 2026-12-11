@@ -1,3 +1,4 @@
+import StatClipValue from "./StatClipValue.jsx";
 import { teamLogoUrl } from "../api.js";
 import styles from "./MiscStats.module.css";
 
@@ -41,8 +42,8 @@ export default function MiscStats({ awayTeam, homeTeam, awayStats, homeStats }) 
           return (
             <div key={col.key} className={styles.row}>
               <div className={styles.statLabel} title={col.title}>{col.label}</div>
-              <div className={styles.statValue}>{format(awayStats[col.key])}</div>
-              <div className={styles.statValue}>{format(homeStats[col.key])}</div>
+              <div className={styles.statValue}><StatClipValue team={awayTeam} stat={col.key} value={awayStats[col.key]}>{format(awayStats[col.key])}</StatClipValue></div>
+              <div className={styles.statValue}><StatClipValue team={homeTeam} stat={col.key} value={homeStats[col.key]}>{format(homeStats[col.key])}</StatClipValue></div>
             </div>
           );
         })}

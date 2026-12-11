@@ -186,7 +186,7 @@ function addRebound(player, isOffensive) {
 // PBP does not always publish a shot clock. Prefer it when supplied; otherwise
 // reconstruct from game-clock time, changes of possession, and 14-second resets.
 // Unknown opening clock time is left unclassified rather than called fast break.
-function aggregateEarlyClockStats(actions, homeId, awayId, pointsForAction, gameId) {
+function aggregateEarlyClockStats(actions, homeId, awayId, pointsForAction, gameId, onOutcome) {
   const totals = Object.fromEntries([homeId, awayId].map((id) => [id, {
     transitionPoints: 0, transitionPossessions: 0, transitionTurnovers: 0,
   }]));
@@ -239,6 +239,7 @@ function aggregateEarlyClockStats(actions, homeId, awayId, pointsForAction, game
     }
     const credit = (eligible, points = 0, turnover = false) => {
       if (!eligible) return;
+      onOutcome?.({ teamId: state.team, action, points, turnover });
       const stats = totals[state.team];
       if (!state.counted) stats.transitionPossessions += 1;
       state.counted = true;
@@ -298,6 +299,7 @@ export function aggregateSegmentStats({
   currentPeriod,
   currentClock,
   isLive,
+  onStatEvent,
 }) {
   const predicate = segmentPeriods(segment);
   const livePeriod = isLive ? Number(currentPeriod) || null : null;
@@ -364,6 +366,7 @@ export function aggregateSegmentStats({
   };
 
 
+  const emit = (teamId, stat, action, points = 0) => onStatEvent?.({ teamId, stat, action, points });
   const teamTotals = {
     [awayTeam.teamId]: {
       points: 0,
@@ -501,22 +504,23 @@ export function aggregateSegmentStats({
         if (shotType === "three") teamStats.threePointersAttempted += 1;
         if (shotType === "rim") teamStats.rimFieldGoalsAttempted += 1;
         if (shotType === "mid") teamStats.midFieldGoalsAttempted += 1;
-        if (isDriving) teamStats.drivingFGAttempted += 1;
-        if (isCutting) teamStats.cuttingFGAttempted += 1;
-        if (isCatchAndShoot3) teamStats.catchAndShoot3FGAttempted += 1;
+        if (isDriving) { teamStats.drivingFGAttempted += 1; emit(teamId, "driving", action); }
+        if (isCutting) { teamStats.cuttingFGAttempted += 1; emit(teamId, "cutting", action); }
+        if (isCatchAndShoot3) { teamStats.catchAndShoot3FGAttempted += 1; emit(teamId, "catchShoot", action); }
         if (
           action.actionType === "3pt" &&
           orebInPossession &&
           sameTeam(teamId, possessionTeam)
         ) {
           teamStats.secondChance3FGAttempted += 1;
+          emit(teamId, "dynamite", action);
         }
       }
       if (action.shotResult === "Made") {
         const points = scoringPoints(action, homeTeam.teamId, awayTeam.teamId);
         if (teamStats) {
           teamStats.points += points;
-          if (isSecondChance) teamStats.secondChancePoints += points;
+          if (isSecondChance) { teamStats.secondChancePoints += points; emit(teamId, "secondChancePoints", action, points); }
           teamStats.fieldGoalsMade += 1;
           if (action.actionType === "3pt") teamStats.threePointersMade += 1;
           if (classifyShot(action) === "rim") teamStats.rimFieldGoalsMade += 1;
@@ -524,8 +528,8 @@ export function aggregateSegmentStats({
           if (isDriving) teamStats.drivingFGMade += 1;
           if (isCutting) teamStats.cuttingFGMade += 1;
           if (isCatchAndShoot3) teamStats.catchAndShoot3FGMade += 1;
-          if (qualifiers.includes("fromturnover")) teamStats.pointsOffTurnovers += points;
-          if (qualifiers.includes("pointsinthepaint")) teamStats.paintPoints += points;
+          if (qualifiers.includes("fromturnover")) { teamStats.pointsOffTurnovers += points; emit(teamId, "pointsOffTurnovers", action, points); }
+          if (qualifiers.includes("pointsinthepaint")) { teamStats.paintPoints += points; emit(teamId, "paintPoints", action, points); }
           if (
             action.actionType === "3pt" &&
             orebInPossession &&
@@ -584,8 +588,8 @@ export function aggregateSegmentStats({
         const points = scoringPoints(action, homeTeam.teamId, awayTeam.teamId);
         teamStats.freeThrowsMade += 1;
         teamStats.points += points;
-        if (qualifiers.includes("2ndchance") || qualifiers.includes("secondchance")) teamStats.secondChancePoints += points;
-        if (qualifiers.includes("fromturnover")) teamStats.pointsOffTurnovers += points;
+        if (qualifiers.includes("2ndchance") || qualifiers.includes("secondchance")) { teamStats.secondChancePoints += points; emit(teamId, "secondChancePoints", action, points); }
+        if (qualifiers.includes("fromturnover")) { teamStats.pointsOffTurnovers += points; emit(teamId, "pointsOffTurnovers", action, points); }
       }
     }
 
@@ -627,7 +631,7 @@ export function aggregateSegmentStats({
     if (action.actionType === "steal" && action.personId) {
       const player = ensurePlayer(playerMap, action.personId, baseMap.get(action.personId));
       player.steals += 1;
-      if (teamStats) teamStats.steals += 1;
+      if (teamStats) { teamStats.steals += 1; emit(teamId, "forcedTurnovers", action); }
     }
 
     if (action.actionType === "block" && action.personId) {
@@ -658,6 +662,8 @@ export function aggregateSegmentStats({
     if (action.actionType === "foul" && action.subType === "offensive") {
       const opponentId = isHome ? awayTeam.teamId : isAway ? homeTeam.teamId : null;
       if (opponentId && teamTotals[opponentId]) {
+        emit(opponentId, "offFouls", action);
+        emit(opponentId, "forcedTurnovers", action);
         teamTotals[opponentId].offensiveFoulsDrawn = (teamTotals[opponentId].offensiveFoulsDrawn || 0) + 1;
         if (/\bcharg(?:e|ing)\b/i.test(String(action.description || ""))) {
           teamTotals[opponentId].chargesDrawn = (teamTotals[opponentId].chargesDrawn || 0) + 1;
@@ -667,7 +673,11 @@ export function aggregateSegmentStats({
   });
 
   const earlyClock = aggregateEarlyClockStats(orderedActions, homeTeam.teamId, awayTeam.teamId,
-    (action) => scoringPoints(action, homeTeam.teamId, awayTeam.teamId), gameId);
+    (action) => scoringPoints(action, homeTeam.teamId, awayTeam.teamId), gameId,
+    onStatEvent ? ({ teamId, action, points, turnover }) => {
+      if (points > 0) emit(teamId, "transitionPoints", action, points);
+      if (turnover) emit(teamId, "transitionTurnovers", action);
+    } : undefined);
   Object.entries(earlyClock).forEach(([teamId, stats]) => Object.assign(teamTotals[teamId], stats));
 
   const startersByPeriod = new Map();

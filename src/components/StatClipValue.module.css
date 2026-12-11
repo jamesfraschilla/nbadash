@@ -1,0 +1,3 @@
+.value { display: inline; border: 0; border-radius: 3px; padding: 0 2px; margin: 0 -2px; font: inherit; font-variant-numeric: inherit; color: inherit; background: transparent; cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; text-decoration-color: var(--muted); }
+.value:hover { text-decoration-style: solid; background: var(--row-hover); }
+.value:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
