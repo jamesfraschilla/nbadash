@@ -92,7 +92,15 @@ test('the game dashboard KPI toggle displays the same four report tables', async
   const toggle = page.getByRole('button', { name: 'KPIs', exact: true });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.click();
-  for (const title of titles) await expect(page.getByRole('table', { name: title, exact: true })).toBeVisible();
+  const reports = page.getByRole('region', { name: 'Game KPI reports', exact: true });
+  for (const [index, title] of titles.entries()) {
+    const table = reports.getByRole('table', { name: title, exact: true });
+    await expect(table).toBeVisible();
+    await expect(table.getByRole('columnheader')).toHaveCount([13, 12, 11, 5][index]);
+  }
+  await expect(reports.getByRole('columnheader', { name: /Shot Att #|Poss #/ })).toHaveCount(0);
+  await expect(reports.getByRole('spinbutton')).toHaveCount(0);
+  await expect(reports.getByText(/Enter Poss # and Shot Att # directly/)).toHaveCount(0);
   await toggle.click();
   await expect(page.getByRole('region', { name: 'Game KPI reports', exact: true })).toHaveCount(0);
 });

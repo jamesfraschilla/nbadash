@@ -19,7 +19,8 @@ function cellValue(value) {
   return typeof value === "string" ? value : "";
 }
 
-function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, editManual, manualDisabled }) {
+function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, editManual, manualDisabled, hideManual = false }) {
+  const columns = definition.columns.filter(column => !hideManual || !column.manual);
   const valueCell = (column, value, row) => {
     if (column.manual) {
       if (!row) return cellValue(value);
@@ -51,7 +52,7 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
         <caption className={styles.visuallyHidden}>{definition.title}</caption>
         <thead><tr>
           <th scope="col" className={styles.player}>Player</th>
-          {definition.columns.map((column) => <th scope="col" key={column.key} className={emphasisClass(column)} title={Object.hasOwn(NBA_KPI_FIELDS[definition.key] || {}, column.key) ? "Official NBA data only; blank until the exact statistic and player match are available." : column.calculation}>
+          {columns.map((column) => <th scope="col" key={column.key} className={emphasisClass(column)} title={Object.hasOwn(NBA_KPI_FIELDS[definition.key] || {}, column.key) ? "Official NBA data only; blank until the exact statistic and player match are available." : column.calculation}>
             <span>{column.label}</span>
             {column.context && <small className={styles.context}>{column.context}</small>}
             {column.weight && <small className={styles.weight}>{column.weight}</small>}
@@ -59,14 +60,14 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
         </tr></thead>
         <tbody>{rows.length ? rows.map((row, index) => <tr key={row.id || `${row.player}-${index}`}>
           <th scope="row" className={styles.player}>{cellValue(row.player)}</th>
-          {definition.columns.map((column) => <td key={column.key} className={emphasisClass(column)}>{valueCell(column, row.values?.[column.key], row)}</td>)}
-        </tr>) : <tr><td colSpan={definition.columns.length + 1} className={styles.empty}>No player data loaded.</td></tr>}</tbody>
+          {columns.map((column) => <td key={column.key} className={emphasisClass(column)}>{valueCell(column, row.values?.[column.key], row)}</td>)}
+        </tr>) : <tr><td colSpan={columns.length + 1} className={styles.empty}>No player data loaded.</td></tr>}</tbody>
         <tfoot>
           <tr className={styles.totalRow}><th scope="row" className={styles.player}>Total</th>
-            {definition.columns.map((column) => <td key={column.key} className={emphasisClass(column)}>{valueCell(column, data?.totals?.[column.key])}</td>)}
+            {columns.map((column) => <td key={column.key} className={emphasisClass(column)}>{valueCell(column, data?.totals?.[column.key])}</td>)}
           </tr>
           <tr className={styles.averageRow}><th scope="row" className={styles.player}>Season Avg{Number.isInteger(seasonGames) && seasonGames > 0 ? <small>({seasonGames} games)</small> : null}</th>
-            {definition.columns.map((column) => <td key={column.key}>{cellValue(data?.seasonAverage?.[column.key])}</td>)}
+            {columns.map((column) => <td key={column.key}>{cellValue(data?.seasonAverage?.[column.key])}</td>)}
           </tr>
         </tfoot>
       </table>
@@ -103,14 +104,14 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
       <button type="button" className={styles.exitFullscreen} onClick={() => { void document.exitFullscreen(); }}>Exit Full Screen</button>
     </div>
     <KpiXmlUploader gameId={gameId} game={game} upload={upload} onChange={shared.changeConfig} onFile={shared.changeFile} ready={shared.ready} saving={shared.busy} />
-    <p className={styles.manualHint}>Enter Poss # and Shot Att # directly in each player row. Manual entries are shared for this game; totals appear when every player has an entry. Scores use the displayed weights, and ratings update when the required counts are available.</p>
+    {!compact && <p className={styles.manualHint}>Enter Poss # and Shot Att # directly in each player row. Manual entries are shared for this game; totals appear when every player has an entry. Scores use the displayed weights, and ratings update when the required counts are available.</p>}
     {manualError && <p role="alert">{manualError}</p>}
     <p className={styles.manualHint} role="status">{!shared.ready ? "Loading shared KPI data…" : shared.busy ? "Saving shared KPIs…" : shared.pending ? shared.backupAvailable ? "Unsaved manual entries are kept on this device." : "Unsaved manual entries are only in this tab. Keep it open and retry." : "Shared KPI data is up to date."}</p>
     {shared.error && <p role="alert">{shared.error} <button type="button" onClick={shared.refresh} disabled={shared.busy}>Reload shared KPIs</button></p>}
     {shared.pending > 0 && !shared.busy && <button type="button" onClick={shared.retryEntries} disabled={!shared.ready || !upload}>Retry entries</button>}
     {error && <p role="alert">{error}</p>}
     <div className={styles.stack}>{KPI_REPORT_SECTIONS.map((definition) => <ReportTable key={definition.key}
-      definition={definition} data={officialReport?.[definition.key]} seasonGames={officialReport?.seasonGames} clipIndex={clipIndex} select={setSelection} editManual={editManual} manualDisabled={!shared.ready || !upload} />)}</div>
+      definition={definition} data={officialReport?.[definition.key]} seasonGames={officialReport?.seasonGames} clipIndex={clipIndex} select={setSelection} editManual={editManual} manualDisabled={!shared.ready || !upload} hideManual={compact} />)}</div>
     {selection && <BoxScoreClipsDialog key={selection.key} selection={selection} entries={clipIndex.get(selection.key) || []} segmentLabel="Full game · KPI" onClose={() => setSelection(null)} />}
   </section>;
 }
