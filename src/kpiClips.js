@@ -58,17 +58,25 @@ export function createXmlKpiTimingResolver(game) {
       }
     }
     if (!Number.isFinite(instant) && !exact.length) {
-      for (let i = 1; i < timed.length; i++) {
-        const a = timed[i - 1], b = timed[i];
-        const elapsed = a.seconds - b.seconds;
-        if (a.seconds <= event.seconds || b.seconds >= event.seconds || elapsed <= 0 || elapsed > 30
-          || isStop(a.action) || (isStop(b.action) && !stoppageStart(b.action))
-          || Math.abs((b.instant - a.instant) / 1000 - elapsed) > 2) continue;
-        // Keep untimed whistles/dead balls in the check too. A whistle at b is
-        // the end of this running interval, so it does not invalidate its past.
-        if (periodActions.some(other => isStop(other.action) && other.action !== b.action
-          && other.seconds > b.seconds && other.seconds <= a.seconds)) continue;
-        const nearest = a.seconds - event.seconds <= event.seconds - b.seconds ? a : b;
+      const groups = [];
+      for (const entry of timed) {
+        if (groups.length && Math.abs(groups.at(-1)[0].seconds - entry.seconds) < 0.01) groups.at(-1).push(entry);
+        else groups.push([entry]);
+      }
+      for (let i = 1; i < groups.length; i++) {
+        const before = groups[i - 1], after = groups[i];
+        const from = before[0].seconds, to = after[0].seconds, elapsed = from - to;
+        if (from <= event.seconds || to >= event.seconds || elapsed <= 0 || elapsed > 30) continue;
+        if (periodActions.some(other => isStop(other.action) && other.seconds > to && other.seconds <= from)) continue;
+        // A shot and its rebound commonly share a rounded game clock while
+        // their recorded wall times differ. Compare the whole clock clusters
+        // rather than allowing the delayed rebound to replace the shot anchor.
+        const pairs = before.filter(a => !isStop(a.action)).flatMap(a =>
+          after.filter(b => !isStop(b.action) || stoppageStart(b.action)).map(b => ({ a, b, error: Math.abs((b.instant - a.instant) / 1000 - elapsed) })))
+          .filter(pair => pair.error <= 2).sort((a, b) => a.error - b.error || a.a.instant - b.a.instant || a.b.instant - b.b.instant);
+        if (!pairs.length) continue;
+        const { a, b } = pairs[0];
+        const nearest = from - event.seconds <= event.seconds - to ? a : b;
         instant = nearest.instant + (nearest.seconds - event.seconds) * 1000;
         method = 'Running-clock estimate';
         break;

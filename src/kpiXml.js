@@ -2,7 +2,7 @@ import { HABITS_FIELD, habitsTarget, habitsTags, isHabitsPlayerInstance, isHabit
 import { KPI_REPORT_SECTIONS } from './kpiReportDefinitions.js';
 
 export const normalizeKpiTag = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const aliases = { defensiveRebound: 'dreb', offensiveRebound: 'oreb', assist: 'assists', assistOpportunity: 'sp', potentialAssist: 'sp', secondaryAssist: 'ha', turnover: 'turnovers', steal: 'steals', block: 'blocks', deflection: 'deflectionBallPressure', ballPress: 'deflectionBallPressure', physicality: 'blowUpPhysicality', blowUp: 'blowUpPhysicality', badFoul: 'badFouls', poorSpacing: 'poorSpacingError' };
+const aliases = { defensiveRebound: 'dreb', offensiveRebound: 'oreb', assist: 'assists', assistOpportunity: 'sp', potentialAssist: 'sp', secondaryAssist: 'ha', turnover: 'turnovers', steal: 'steals', block: 'blocks', deflection: 'deflectionBallPressure', deflectionBallPress: 'deflectionBallPressure', ballPress: 'deflectionBallPressure', physicality: 'blowUpPhysicality', blowUp: 'blowUpPhysicality', badFoul: 'badFouls', poorSpacing: 'poorSpacingError' };
 export const KPI_XML_TARGETS = KPI_REPORT_SECTIONS.filter(s => s.key !== 'totals').flatMap(s => s.columns.filter(c => !c.emphasis && !c.manual).map(c => ({
   value: `${s.key}.${c.key}`, label: `${s.title} · ${c.label}${c.context ? ` (${c.context})` : ''}`, aliases: [c.key, c.label, ...Object.keys(aliases).filter(k => aliases[k] === c.key)],
 })));

@@ -75,3 +75,27 @@
 .sortHeader > span:first-child { display: block; text-wrap: balance; }
 .sortHeader:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sortIndicator { position: absolute; top: 0; right: -4px; font-size: 8px; }
+
+/* Narrow headers before falling back to scrolling on small screens. */
+.table { min-width: 900px; }
+.table .player { width: 128px; }
+.table th, .table td { padding: 9px 4px; }
+.sortHeader { padding: 0 2px; }
+.creatingAdvantages { min-width: 840px; }
+.defensiveActivity { min-width: 820px; }
+.totalsTable { min-width: 600px; }
+.compact .table { min-width: 700px; }
+.compact .creatingAdvantages { min-width: 700px; }
+.compact .defensiveActivity { min-width: 680px; }
+.compact .totalsTable { min-width: 560px; }
+.tabBar { position: relative; }
+.exportSlot { position: absolute; right: 48px; top: 50%; transform: translateY(-50%); }
+.exportButton { padding: 6px 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
+.exportButton:hover { background: var(--panel-strong); }
+.exportButton:disabled { opacity: .55; cursor: default; }
+
+.sortHeader .shortLabel { display: none; }
+@media (max-width: 1000px) {
+  .sortHeader > span.hasShortLabel { display: none; }
+  .sortHeader .shortLabel { display: block; text-wrap: balance; }
+}

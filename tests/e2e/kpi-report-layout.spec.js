@@ -127,7 +127,7 @@ for (const compact of [false, true]) test(`every KPI column sorts independently 
       totals: Object.fromEntries(section.columns.map(c => [c.key, 11])),
     }]));
     const players = labels.slice(0, 3).map((_, index) => ({ personId: index + 1,
-      ...Object.fromEntries(['reboundsDefensive', 'reboundsOffensive', 'assists', 'assistOpportunities', 'secondaryAssists', 'turnovers', 'steals', 'blocks'].map(key => [key, [2, 10, 0][index]])) }));
+      ...Object.fromEntries(['reboundsDefensive', 'reboundsOffensive', 'assists', 'assistOpportunities', 'secondaryAssists', 'turnovers', 'steals', 'blocks', 'deflections'].map(key => [key, [2, 10, 0][index]])) }));
     const game = { gameId: 'sort-fixture', gameStatus: 3, feedAvailability: { source: 'nba-api' }, homeTeam: { teamId: 1610612764 }, boxScore: { home: { teamId: 1610612764, players } } };
     const host = document.createElement('div'); host.id = 'sort-fixture'; document.body.append(host);
     (client.createRoot || client.default.createRoot)(host).render(React.createElement(Reports, { gameId: game.gameId, game, report, compact }));
@@ -156,4 +156,23 @@ for (const compact of [false, true]) test(`every KPI column sorts independently 
   }
   const finishing = fixture.getByRole('table', { name: titles[0], exact: true });
   expect(await finishing.locator('tbody th').allTextContents()).toEqual(['#3 Charlie', '#2 Alpha', '#10 Bravo', '#1 Missing']);
+});
+
+test('KPI tables fit iPad widths while phones keep horizontal scrolling', async ({ page }, testInfo) => {
+  const game = await setup(page);
+  await page.setViewportSize({ width: 1032, height: 1376 });
+  const reports = page.getByRole('region', { name: 'Game KPI reports', exact: true });
+  for (const area of await reports.getByRole('region', { name: /table scroll area/ }).all()) { const size = await area.evaluate(e => ({ label: e.getAttribute('aria-label'), scroll: e.scrollWidth, width: e.clientWidth, viewport: innerWidth })); expect(size.scroll, JSON.stringify(size)).toBeLessThanOrEqual(size.width + 1); }
+  await page.goto(`/#/g/${game.gameId}`);
+  await page.getByRole('button', { name: 'KPIs', exact: true }).click();
+  for (const width of [1032, 820]) {
+    await page.setViewportSize({ width, height: 1180 });
+    for (const area of await reports.getByRole('region', { name: /table scroll area/ }).all()) { const size = await area.evaluate(e => ({ label: e.getAttribute('aria-label'), scroll: e.scrollWidth, width: e.clientWidth, viewport: innerWidth })); expect(size.scroll, JSON.stringify(size)).toBeLessThanOrEqual(size.width + 1); }
+    const bounds = await reports.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
+  }
+  await reports.screenshot({ path: testInfo.outputPath('kpi-ipad-width.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await reports.getByRole('region', { name: 'Finishing Possessions table scroll area' }).evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true);
 });

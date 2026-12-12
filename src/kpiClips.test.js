@@ -130,3 +130,26 @@ test('a dead-ball turnover at the end of a verified running bracket does not blo
   assert.equal(result.method, 'Running-clock estimate');
   assert.equal(new URL(result.url).searchParams.get('inTime'), '19000400');
 });
+
+test('Davis Q3 9:35 uses the consistent shot anchors despite delayed rebounds sharing their clocks', () => {
+  const result = timing([
+    shot('9:41', '2026-12-11T01:29:30Z', { period: 3 }),
+    action('9:41', '2026-12-11T01:29:33Z'),
+    shot('9:24', '2026-12-11T01:29:47Z', { personId: 203076 }),
+    action('9:24', '2026-12-11T01:29:49Z'),
+  ], { validTiming: true, period: 3, seconds: 575, clock: '9:35', target: 'creatingAdvantages.screenCutReshape', nbaPlayerId: 203076 });
+  assert.equal(result.method, 'Running-clock estimate');
+  assert.equal(new URL(result.url).searchParams.get('inTime'), '20293600');
+  assert.equal(new URL(result.url).searchParams.get('outTime'), '20294600');
+});
+
+test('same-clock anchor grouping applies to every player and XML metric, not only Davis', () => {
+  for (const target of ['creatingAdvantages.nextAction', 'creatingAdvantages.paintAndKick', 'defensiveActivity.gotScreened']) {
+    const result = timing([
+      shot('9:41', '2026-12-11T01:29:30Z'), action('9:41', '2026-12-11T01:29:33Z'),
+      shot('9:24', '2026-12-11T01:29:47Z'), action('9:24', '2026-12-11T01:29:49Z'),
+    ], { validTiming: true, period: 3, seconds: 575, clock: '9:35', target, nbaPlayerId: '999' });
+    assert.equal(result.method, 'Running-clock estimate');
+    assert.equal(new URL(result.url).searchParams.get('inTime'), '20293600');
+  }
+});

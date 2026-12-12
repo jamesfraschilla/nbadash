@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { sortKpiRows } from "../kpiReportSort.js";
 import { useMemo, useRef, useState } from "react";
 import { KPI_REPORT_SECTIONS } from "../kpiReportDefinitions.js";
 import { applyOfficialKpiStats, NBA_KPI_FIELDS } from "../kpiOfficialStats.js";
@@ -19,12 +21,11 @@ function cellValue(value) {
   return typeof value === "string" ? value : "";
 }
 
-function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, editManual, manualDisabled, hideManual = false }) {
+function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, editManual, manualDisabled, hideManual = false, sort, onSort }) {
   const columns = definition.columns.filter(column => !hideManual || !column.manual);
-  const [sort, setSort] = useState(null);
-  const toggleSort = key => setSort(current => ({ key, direction: current?.key === key
-    ? current.direction === "ascending" ? "descending" : "ascending"
-    : key === "player" ? "ascending" : "descending" }));
+  const toggleSort = key => onSort({ key, direction: sort?.key === key
+    ? sort.direction === "ascending" ? "descending" : "ascending"
+    : key === "player" ? "ascending" : "descending" });
   const sortDirection = key => sort?.key === key ? sort.direction : "none";
   const sortIndicator = key => sort?.key === key && <span className={styles.sortIndicator} aria-hidden="true">{sort.direction === "ascending" ? "▲" : "▼"}</span>;
   const valueCell = (column, value, row) => {
@@ -45,20 +46,7 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
       title={calculationNote || undefined} onClick={() => select({ key, calculationNote, playerName: row?.player || "Total", stat: `kpi:${key}`, label: column.label, value: display === "" ? "—" : display,
         compareCoverage: !column.emphasis, coverageMessage: "Some events have no verified video timing. NBA totals, including SP, may not have individually identifiable plays in the feed." })}>{display === "" ? "—" : display}</button>;
   };
-  const rows = [...(Array.isArray(data?.rows) ? data.rows : [])];
-  if (sort) rows.sort((a, b) => {
-    if (sort.key === "player") {
-      const name = row => String(row.player || "").replace(/^#\d+\s*/, "");
-      return name(a).localeCompare(name(b), undefined, { sensitivity: "base", numeric: true }) * (sort.direction === "ascending" ? 1 : -1);
-    }
-    const number = row => {
-      const value = row.values?.[sort.key];
-      return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
-    };
-    const av = number(a), bv = number(b);
-    if (av === null || bv === null) return av === bv ? 0 : av === null ? 1 : -1;
-    return (av - bv) * (sort.direction === "ascending" ? 1 : -1);
-  });
+  const rows = sortKpiRows(data?.rows, sort);
   const emphasisClass = (column) => column.emphasis === "score" ? styles.score : column.emphasis === "rating" ? styles.rating : "";
   return <section className={styles.card} aria-label={definition.title}>
     <header className={styles.cardHeading}>
@@ -72,8 +60,9 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
         <thead><tr>
           <th scope="col" className={styles.player} aria-sort={sortDirection("player")}><button type="button" className={styles.sortHeader} onClick={() => toggleSort("player")} title="Sort by player">Player{sortIndicator("player")}</button></th>
           {columns.map((column) => <th scope="col" key={column.key} className={emphasisClass(column)} aria-sort={sortDirection(column.key)} title={Object.hasOwn(NBA_KPI_FIELDS[definition.key] || {}, column.key) ? "Official NBA data only; blank until the exact statistic and player match are available." : column.calculation}>
-            <button type="button" className={styles.sortHeader} onClick={() => toggleSort(column.key)} title={`Sort by ${column.label}${column.context ? ` (${column.context})` : ""}`}>
-            <span>{column.label}</span>
+            <button type="button" className={styles.sortHeader} aria-label={[column.label, column.context, column.weight].filter(Boolean).join(" ")} onClick={() => toggleSort(column.key)} title={`Sort by ${column.label}${column.context ? ` (${column.context})` : ""}`}>
+            <span className={column.shortLabel ? styles.hasShortLabel : undefined}>{column.label}</span>
+            {column.shortLabel && <span className={styles.shortLabel} aria-hidden="true">{column.shortLabel}</span>}
             {column.context && <small className={styles.context}>{column.context}</small>}
             {column.weight && <small className={styles.weight}>{column.weight}</small>}
             {sortIndicator(column.key)}</button>
@@ -97,9 +86,12 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
 }
 
 // XML supplies row membership and event counts; NBA-owned columns are applied last.
-export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, compact = false }) {
+export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, compact = false, toolbarTarget }) {
   const shared = useSharedKpiReport(gameId);
   const upload = shared.upload;
+  const [sorts, setSorts] = useState({});
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [selection, setSelection] = useState(null);
   const [manualError, setManualError] = useState("");
   const editManual = (row, section, column, raw) => {
@@ -112,6 +104,14 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
   const countedReport = useMemo(() => applyManualKpiDenominators(nbaReport, shared.manualEntries), [nbaReport, shared.manualEntries]);
   const officialReport = useMemo(() => upload ? calculateKpiReport(countedReport) : countedReport, [upload, countedReport]);
   const clipIndex = useMemo(() => buildKpiClipIndex(officialReport, String(game?.gameId) === String(gameId) ? game : undefined), [officialReport, game, gameId]);
+  const exportPdf = async () => {
+    setExporting(true); setExportError("");
+    try {
+      const { downloadKpiReportPdf } = await import("../kpiReportPdf.js");
+      await downloadKpiReportPdf(officialReport, game, sorts);
+    } catch { setExportError("The KPI PDF could not be exported. Please try again."); }
+    finally { setExporting(false); }
+  };
   const root = useRef(null);
   const [error, setError] = useState("");
   const openFullscreen = async () => {
@@ -119,6 +119,10 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
     catch { setError("Full Screen is unavailable in this browser."); }
   };
   return <section ref={root} className={`${styles.reports} ${compact ? styles.compact : ""}`} aria-label="Game KPI reports" data-game-id={gameId}>
+    {compact && toolbarTarget && createPortal(<button type="button" className={styles.exportButton}
+      disabled={exporting || !shared.ready || !upload || shared.busy || shared.pending > 0 || String(game?.gameId) !== String(gameId)}
+      onClick={exportPdf}>{exporting ? "Exporting…" : "Export"}</button>, toolbarTarget)}
+    {exportError && <p role="alert">{exportError}</p>}
     {!compact && <>
     <div className={styles.heading}>
       <div><h2>Game KPI Tables</h2><p>Player rows come from XML. Designated stats use official NBA data; unavailable stats remain blank.</p></div>
@@ -134,22 +138,23 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
     {error && <p role="alert">{error}</p>}
     </>}
     <div className={styles.stack}>{KPI_REPORT_SECTIONS.map((definition) => <ReportTable key={definition.key}
-      definition={definition} data={officialReport?.[definition.key]} seasonGames={officialReport?.seasonGames} clipIndex={clipIndex} select={setSelection} editManual={editManual} manualDisabled={!shared.ready || !upload} hideManual={compact} />)}</div>
+      definition={definition} data={officialReport?.[definition.key]} seasonGames={officialReport?.seasonGames} clipIndex={clipIndex} select={setSelection} editManual={editManual} manualDisabled={!shared.ready || !upload} hideManual={compact} sort={sorts[definition.key]} onSort={sort => setSorts(current => ({ ...current, [definition.key]: sort }))} />)}</div>
     {selection && <BoxScoreClipsDialog key={selection.key} selection={selection} entries={clipIndex.get(selection.key) || []} segmentLabel="Full game · KPI" onClose={() => setSelection(null)} />}
   </section>;
 }
 
-function FullGameKpiReports({ gameId, fallback }) {
+function FullGameKpiReports({ gameId, fallback, toolbarTarget }) {
   const { data } = useGame(gameId);
-  return <KpiReportTables key={gameId} gameId={gameId} game={data || (!fallback?.segmentDataQuality ? fallback : undefined)} compact />;
+  return <KpiReportTables key={gameId} gameId={gameId} game={data || (!fallback?.segmentDataQuality ? fallback : undefined)} compact toolbarTarget={toolbarTarget} />;
 }
 
 export function GameKpiTables({ gameId, game }) {
   const [collapsed, setCollapsed] = useState(true);
+  const [toolbarTarget, setToolbarTarget] = useState(null);
   return <section className={`${styles.dashboard} ${collapsed ? "" : styles.expanded}`} aria-label="KPIs">
-    <button type="button" className={styles.toggle} aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)}>
+    <div className={styles.tabBar}><button type="button" className={styles.toggle} aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)}>
       <span>KPIs</span><span aria-hidden="true">{collapsed ? "+" : "−"}</span>
-    </button>
-    {!collapsed && <FullGameKpiReports gameId={gameId} fallback={game} />}
+    </button>{!collapsed && <span ref={setToolbarTarget} className={styles.exportSlot} />}</div>
+    {!collapsed && <FullGameKpiReports gameId={gameId} fallback={game} toolbarTarget={toolbarTarget} />}
   </section>;
 }

@@ -12,7 +12,7 @@ async function setup(page, context, sharedBackend, secondaryAssists, playByPlay)
   game.gameId = '0022601218'; game.gameStatus = 3;
   game.feedAvailability = { source: 'nba-api', limited: true, playByPlay: true };
   game.homeTeam.teamId = 1610612764;
-  game.boxScore.home = { teamId: 1610612764, players: [{ personId: 42, firstName: 'Trae', familyName: 'Young', reboundsDefensive: 2, reboundsOffensive: 0, assists: 12, assistOpportunities: 11, turnovers: 1, steals: 1, blocks: 0 }] };
+  game.boxScore.home = { teamId: 1610612764, players: [{ personId: 42, firstName: 'Trae', familyName: 'Young', reboundsDefensive: 2, reboundsOffensive: 0, assists: 12, assistOpportunities: 11, turnovers: 1, steals: 1, blocks: 0, deflections: 1 }] };
   if (secondaryAssists !== undefined) game.boxScore.home.players[0].secondaryAssists = secondaryAssists;
   game.playByPlayActions = playByPlay || ['5:36', '5:00'].map((clock, i) => ({ period: 3, clock, timeActual: `2026-12-11T00:0${i}:00Z`, personId: 42, teamId: 1610612764, actionType: 'rebound', subType: 'defensive', actionNumber: i + 1 }));
   await page.route('**/game-metadata', route => route.fulfill({ json: { game: { ...game, gameId: route.request().postDataJSON().primaryGameId || game.gameId } } }));
@@ -21,7 +21,7 @@ async function setup(page, context, sharedBackend, secondaryAssists, playByPlay)
   await context.route('https://clips.nba.com/**', route => route.fulfill({ contentType: 'text/html', body: 'Video' }));
   await page.goto(`/#/g/${game.gameId}/kpis`);
   await expect(page.getByRole('heading', { name: 'Game KPI Tables' })).toBeVisible();
-  return backend;
+  return Object.assign(backend, { game });
 }
 const upload = async (page, text = xml, name = 'test-kpi.xml') => {
   const replace = page.getByLabel('Replace KPI XML');
@@ -204,6 +204,7 @@ test('manual possessions and shot attempts persist per game and player, includin
   await viewer.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(viewer.getByText('Current XML: replacement.xml', { exact: true })).toBeVisible();
   await deleteXml(page);
+  await expect(page.getByText('No XML uploaded', { exact: true })).toBeVisible();
   await viewer.evaluate(() => { localStorage.setItem('kpi-xml-preview:v1:0022601218', '{"fileName":"stale.xml","parsed":{"instances":[{}],"fieldNames":[]}}'); window.dispatchEvent(new Event('focus')); });
   await expect(viewer.getByText('No XML uploaded', { exact: true })).toBeVisible();
   await viewer.reload();
@@ -398,4 +399,47 @@ test('XML clip lists recover nearby shots and continuous clock estimates with cl
   await dialog.getByRole('button', { name: 'Open first clip' }).click();
   await expect.poll(() => new URL(video.url()).searchParams.get('inTime')).toBe('19010400');
   expect(context.pages()).toHaveLength(2);
+});
+
+test('expanded KPI tab exports a four-page PDF and hides Export when collapsed', async ({ page, context }, testInfo) => {
+  await setup(page, context);
+  await upload(page);
+  await page.getByRole('spinbutton', { name: 'Trae Young: Finishing Possessions · Shot Att # (Defense)', exact: true }).fill('71');
+  await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
+  await page.goto('/#/g/0022601218');
+  const toggle = page.getByRole('button', { name: 'KPIs', exact: true });
+  await expect(page.getByRole('button', { name: 'Export', exact: true })).toHaveCount(0);
+  await toggle.click();
+  const button = page.getByRole('button', { name: 'Export', exact: true });
+  await expect(button).toBeEnabled();
+  const downloadEvent = page.waitForEvent('download'); await button.click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe('KPI-0022601218.pdf');
+  const path = testInfo.outputPath('kpi-export.pdf'); await download.saveAs(path);
+  const { readFile } = await import('node:fs/promises'); const { PDFDocument } = await import('pdf-lib');
+  const pdf = await PDFDocument.load(await readFile(path));
+  expect(pdf.getPageCount()).toBe(4);
+  expect(pdf.getPage(0).getWidth()).toBeGreaterThan(pdf.getPage(0).getHeight());
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await toggle.click(); await expect(button).toHaveCount(0);
+});
+
+test('NBA Deflections override XML and add the official team count to dashboard Disruptions', async ({ page, context }) => {
+  const backend = await setup(page, context);
+  backend.game.boxScore.home.players[0].deflections = 6;
+  backend.game.feedAvailability.limited = false;
+  await page.reload(); await expect(page.getByRole('heading', { name: 'Game KPI Tables' })).toBeVisible();
+  await upload(page, '<root><Instance Player="Trae Young" Code="Deflection / Ball Press" Period="3" GameTime="00:06:24" /></root>');
+  const defense = page.getByRole('table', { name: 'Defensive Activity', exact: true });
+  await expect(defense.getByRole('columnheader', { name: 'Deflections +1', exact: true })).toBeVisible();
+  await expect(defense.locator('tbody').getByRole('button', { name: /Deflections 6 — view plays/ })).toBeVisible();
+  await expect(defense.locator('tfoot tr').first().getByRole('button', { name: /Deflections 6 — view plays/ })).toBeVisible();
+  await page.goto('/#/g/0022601218');
+  const row = page.getByText('Disruptions', { exact: true }).locator('..');
+  await expect(row).toContainText('≥');
+  const original = (await row.locator(':scope > div').allTextContents()).slice(1).map(s => Number(s.replace('≥', '')));
+  backend.game.teamStats = { ...backend.game.teamStats, home: { ...backend.game.teamStats?.home, advancedStats: { deflections: 21 } }, away: { ...backend.game.teamStats?.away, advancedStats: { deflections: 21 } } };
+  await page.reload();
+  await expect(row).not.toContainText('≥');
+  await expect(row.locator(':scope > div')).toHaveText(['Disruptions', String(original[0] + 21), String(original[1] + 21)]);
 });

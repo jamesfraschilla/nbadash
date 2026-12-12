@@ -1,0 +1,50 @@
+const count = value => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+const zeroMinutes = value => /^(?:0+:)*0+(?:\.0+)?$/.test(String(value || '0')) || /^PT(?:0+H)?(?:0+M)?(?:0+(?:\.0+)?S)?$/.test(String(value));
+
+// Optional, published postgame hustle counts. A missing feed is not zero.
+export async function fetchNbaHustle(game, fetcher = fetch) {
+  if (!/^00\d{8}$/.test(game?.gameId || '') || Number(game.gameStatus) !== 3 || game.segmentDataQuality) return null;
+  try {
+    const response = await fetcher(new URL(`https://stats.nba.com/stats/boxscorehustlev2?GameID=${game.gameId}`), {
+      headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0', Referer: 'https://www.nba.com/', Origin: 'https://www.nba.com', 'x-nba-stats-origin': 'stats', 'x-nba-stats-token': 'true' },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!response.ok) return null;
+    const box = (await response.json())?.boxScoreHustle;
+    if (String(box?.gameId) !== game.gameId) return null;
+    const result = {};
+    for (const side of ['home', 'away']) {
+      const team = box[`${side}Team`], official = game.boxScore?.[side];
+      const id = String(game[`${side}Team`]?.teamId);
+      if (!/^[1-9]\d*$/.test(id) || String(team?.teamId) !== id || String(box[`${side}TeamId`]) !== id || String(official?.teamId) !== id
+          || !count(team.statistics?.deflections) || !count(team.statistics?.points) || team.statistics.points !== official.totals?.points
+          || !count(team.statistics?.contestedShots) || team.statistics.contestedShots <= 0 || !Array.isArray(team.players)) continue;
+      const base = new Map((official.players || []).map(p => [String(p.personId), p]));
+      const players = {};
+      let sum = 0, points = 0, contested = 0, valid = team.players.length > 0;
+      for (const player of team.players) {
+        const key = String(player.personId), stats = player.statistics;
+        if (!base.has(key) || Object.hasOwn(players, key) || !count(stats?.deflections) || !count(stats?.points) || !count(stats?.contestedShots)
+            || stats.points !== base.get(key).points) { valid = false; break; }
+        players[key] = stats.deflections;
+        sum += stats.deflections; points += stats.points; contested += stats.contestedShots;
+      }
+      if (valid && sum === team.statistics.deflections && points === team.statistics.points && contested === team.statistics.contestedShots
+          && [...base].every(([key, p]) => Object.hasOwn(players, key) || (zeroMinutes(p.minutes) && p.points === 0))) {
+        result[side] = { players, deflections: sum };
+      }
+    }
+    return Object.keys(result).length ? result : null;
+  } catch { return null; }
+}
+export function applyNbaHustle(game, hustle) {
+  if (!hustle) return game;
+  const boxScore = { ...game.boxScore }, teamStats = { ...game.teamStats };
+  for (const side of ['home', 'away']) {
+    if (!hustle[side] || !boxScore[side]) continue;
+    const { players, deflections } = hustle[side];
+    boxScore[side] = { ...boxScore[side], totals: { ...boxScore[side].totals, deflections }, players: boxScore[side].players.map(p => count(players[String(p.personId)]) ? { ...p, deflections: players[String(p.personId)] } : p) };
+    teamStats[side] = { ...teamStats[side], advancedStats: { ...teamStats[side]?.advancedStats, deflections } };
+  }
+  return { ...game, boxScore, teamStats };
+}

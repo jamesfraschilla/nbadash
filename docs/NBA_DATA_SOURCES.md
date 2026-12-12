@@ -152,7 +152,7 @@ payloads and storage keys are retained without being overwritten by the new layo
 ### Authoritative NBA columns in player KPI reports
 
 `src/kpiOfficialStats.js` overrides XML player values and totals for DREB, OREB,
-assists, SP, HA, turnovers, steals and blocks. The six traditional counts use the
+assists, SP, HA, turnovers, steals, blocks and Deflections. The six traditional counts use the
 raw keyed NBA game box score, validated by game/team identity and explicitly
 resolved `nbaPlayerId`. Labels and row membership still come from the report.
 Report totals sum those matched players, excluding team/dead-ball rebounds; an
@@ -187,6 +187,20 @@ tracking remains blank without blocking the box score. Verified for `0022601218`
 Washington HA 6, including Trae Young 3. Valid individual zeros remain zero.
 Individual assist attribution can differ between the tracking and traditional
 feeds; HA is a separate official tracking statistic and does not replace AST.
+Official Deflections come from the optional postgame NBA Stats endpoint
+`https://stats.nba.com/stats/boxscorehustlev2?GameID=<gameId>`, fetched through
+`game-metadata` in parallel with the other enrichments (four-second timeout).
+Game/team/player identities, final team/player points and hustle player sums
+must reconcile, with positive contested-shot coverage. No zero-filled or partial
+tracking is treated as a known zero. Verified for `0022601218`: both teams have
+21 deflections; Washington includes George 6, Davis 5 and Young 2. The NBA-only
+KPI column is labelled Deflections; the stored `deflectionBallPressure` key and
+older XML aliases remain compatible for event provenance. Team counts populate
+`teamStats.*.advancedStats.deflections`, completing the existing dashboard
+Disruptions formula: steals + blocks + offensive fouls drawn + deflections.
+The full-game count never populates a period/half filter; unpublished hustle
+retains the existing unavailable/lower-bound indication.
+
 The source policy is applied after XML parsing; imported values never bypass it.
 
 ### KPI XML test uploads and clip lists
@@ -233,7 +247,8 @@ with shooting-team context and no intervening recorded stoppage; the clip list
 labels these as **Nearby shot (approximate)** and shows the shot's clock.
 For all XML metrics, in-between clocks can use the nearest endpoint of a
 continuous-play bracket of at most 30 game seconds. Wall/game durations must
-agree within two seconds; an ending foul/violation/timeout/dead-ball turnover or
+agree within two seconds. Same-clock shots/rebounds are compared as a cluster
+so delayed rebound reporting does not hide a matching shot anchor. An ending foul/violation/timeout/dead-ball turnover or
 rebound is permitted, but crossing a stoppage (including untimed entries) is not.
 These links are labelled **Running-clock estimate**. Long unexplained wall-time
 gaps and ambiguous exact clocks remain unavailable. No quarter/OT boundary is
@@ -282,3 +297,11 @@ one point each. BLOW BY / NO STICK remains excluded. Duplicate NBA player
 mappings suppress calculated team totals until the matches are corrected. Existing clip lists continue to use the
 underlying events for weighted and combined ratings. Current-game formulas do
 not create season averages or write derived values into the shared XML record.
+
+The expanded KPI tab bar offers Export after shared data loads. It downloads
+four vector PDF pages, one per report, with white backgrounds, gray headers,
+pink score columns and blue rating columns. Printed pages include the manual
+Shot Att #/Poss # denominators, current per-table sort order, game/date, totals
+and season averages when available. The PDF is generated from report values,
+independent of screen width, horizontal scroll or theme. Dashboard tables use
+narrower minimum widths/header padding on iPads; phones retain horizontal scroll.

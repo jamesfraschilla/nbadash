@@ -112,3 +112,14 @@ test('report totals sum matched players instead of adding team rebounds or unrel
     assert.equal(result.seasonAverage.ha, undefined);
   }
 });
+
+test('Deflections use NBA hustle counts rather than XML ball pressure tags, including zero', () => {
+  for (const deflections of [0, 6]) {
+    const { report, game, player } = fixture(); player.deflections = deflections;
+    const result = applyOfficialKpiStats(report, game, gameId).defensiveActivity;
+    assert.equal(result.rows[0].values.deflectionBallPressure, deflections);
+    assert.equal(result.totals.deflectionBallPressure, deflections);
+  }
+  const { report, game } = fixture();
+  assert.equal(applyOfficialKpiStats(report, game, gameId).defensiveActivity.rows[0].values.deflectionBallPressure, undefined);
+});

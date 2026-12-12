@@ -2,7 +2,7 @@
 export const NBA_KPI_FIELDS = {
   finishingPossessions: { dreb: 'reboundsDefensive', oreb: 'reboundsOffensive' },
   creatingAdvantages: { assists: 'assists', sp: 'assistOpportunities', ha: 'secondaryAssists', turnovers: 'turnovers' },
-  defensiveActivity: { steals: 'steals', blocks: 'blocks' },
+  defensiveActivity: { steals: 'steals', blocks: 'blocks', deflectionBallPressure: 'deflections' },
 };
 
 const id = value => /^\d+$/.test(String(value ?? '')) ? String(value) : '';

@@ -31,7 +31,7 @@ and the source clip intervals overlap. Same-group events remain separate.
 | Disruptions and Ball Pressure | POOR COV | Poor Coverage |
 | Disruptions and Ball Pressure | SCREENED | Got Screened |
 
-DREB, OREB, AST, SP, HA, TO and BLK tags are also recognized for XML event/clip
+DREB, OREB, AST, SP, HA, TO, BLK and DEF + BP tags are also recognized for XML event/clip
 provenance, but never replace NBA-owned numeric values. OREB can appear in both
 Offensive Rebounding and Rebounding; AST/SP/HA can appear in Pass Result and
 Create and Keep Advantage. Result TO is distinct from a defender's FORCED TOV.
