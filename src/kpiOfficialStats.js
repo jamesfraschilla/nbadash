@@ -1,8 +1,7 @@
 // These columns are NBA-owned even when an XML supplies conflicting values.
-// null means the exact requested statistic is not exposed by the verified API.
 export const NBA_KPI_FIELDS = {
   finishingPossessions: { dreb: 'reboundsDefensive', oreb: 'reboundsOffensive' },
-  creatingAdvantages: { assists: 'assists', sp: 'assistOpportunities', ha: null, turnovers: 'turnovers' },
+  creatingAdvantages: { assists: 'assists', sp: 'assistOpportunities', ha: 'secondaryAssists', turnovers: 'turnovers' },
   defensiveActivity: { steals: 'steals', blocks: 'blocks' },
 };
 

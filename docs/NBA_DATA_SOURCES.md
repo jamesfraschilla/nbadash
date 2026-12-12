@@ -175,10 +175,18 @@ KPI calculation; the NBA's tracking definition and scorekeeper assist rules need
 not describe identical sets of plays. See the NBA
 [glossary](https://cdn-uat.nba.com/stats/help/glossary).
 
-HA means secondary/hockey assist, not defensive assist. The current Player
-measure/event catalogs expose no exact secondary-assist field. Tracking `PASS`
-event rows returned counts/locations without secondary-assist attribution. HA
-remains NBA-only and blank until an exact entitled source is verified.
+HA means secondary/hockey assist. The optional postgame NBA Stats endpoint
+`https://stats.nba.com/stats/boxscoreplayertrackv3?GameID=<gameId>` exposes
+`boxScorePlayerTrack.*Team.players[].statistics.secondaryAssists`. Our
+`game-metadata` API fetches it server-side (four-second timeout, no NBA API key
+sent to the public Stats host) in parallel with Query Tool enrichment. It checks
+game/team/player identity, team assists against the traditional box,
+all participating players, nonzero team passing coverage, and player sums against
+team tracking assists/passes/secondary assists. Missing, delayed or inconsistent
+tracking remains blank without blocking the box score. Verified for `0022601218`:
+Washington HA 6, including Trae Young 3. Valid individual zeros remain zero.
+Individual assist attribution can differ between the tracking and traditional
+feeds; HA is a separate official tracking statistic and does not replace AST.
 The source policy is applied after XML parsing; imported values never bypass it.
 
 ### KPI XML test uploads and clip lists
@@ -258,7 +266,7 @@ fixtures, not an override of production source precedence.
 A missing required count keeps the dependent score/rating pending. Missing or
 zero denominators keep rates pending without suppressing available weighted
 scores. Hovering the pending cell (or opening its play list) identifies the
-missing inputs. Unknown NBA HA remains pending. Untagged NSB cells stay blank but contribute no
+missing inputs. Unavailable NBA HA remains pending. Untagged NSB cells stay blank but contribute no
 penalty to the calculation, as explicitly requested; tagged NSB counts subtract
 one point each. BLOW BY / NO STICK remains excluded. Duplicate NBA player
 mappings suppress calculated team totals until the matches are corrected. Existing clip lists continue to use the

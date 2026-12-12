@@ -7,12 +7,13 @@ const xml = `<file><ALL_INSTANCES>
 <Instance Player="Trae Young" Code="DREB" Period="3" GameTime="00:06:24" />
 <Instance Player="Trae Young" Code="Unfamiliar Tag" Period="3" GameTime="00:06:24" />
 </ALL_INSTANCES></file>`;
-async function setup(page, context, sharedBackend) {
+async function setup(page, context, sharedBackend, secondaryAssists) {
   const { game } = minutesFixture();
   game.gameId = '0022601218'; game.gameStatus = 3;
   game.feedAvailability = { source: 'nba-api', limited: true, playByPlay: true };
   game.homeTeam.teamId = 1610612764;
   game.boxScore.home = { teamId: 1610612764, players: [{ personId: 42, firstName: 'Trae', familyName: 'Young', reboundsDefensive: 2, reboundsOffensive: 0, assists: 12, assistOpportunities: 11, turnovers: 1, steals: 1, blocks: 0 }] };
+  if (secondaryAssists !== undefined) game.boxScore.home.players[0].secondaryAssists = secondaryAssists;
   game.playByPlayActions = ['5:36', '5:00'].map((clock, i) => ({ period: 3, clock, timeActual: `2026-12-11T00:0${i}:00Z`, personId: 42, teamId: 1610612764, actionType: 'rebound', subType: 'defensive', actionNumber: i + 1 }));
   await page.route('**/game-metadata', route => route.fulfill({ json: { game: { ...game, gameId: route.request().postDataJSON().primaryGameId || game.gameId } } }));
   await page.route('**/rest/v1/**', route => route.fulfill({ json: [] }));
@@ -359,4 +360,17 @@ test('the backup warning is shown only alongside a failed shared save and clears
   await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(backend.store.get('0022601218').manual_entries['TRAE YOUNG']['creatingAdvantages.possessions']).toBe(85);
+});
+
+test('official hockey assists populate player and total cells while XML provides the clip', async ({ page, context }) => {
+  await setup(page, context, undefined, 3);
+  await upload(page, xml.replace('</ALL_INSTANCES>', '<Instance Player="Trae Young" Code="HA" Period="3" GameTime="00:06:24" /></ALL_INSTANCES>'));
+  const table = page.getByRole('table', { name: 'Creating Advantages', exact: true });
+  const cell = table.locator('tbody').getByRole('button', { name: /HA 3 — view plays/ });
+  await expect(cell).toBeVisible();
+  await expect(table.locator('tfoot tr').first().getByRole('button', { name: /HA 3 — view plays/ })).toBeVisible();
+  await cell.click();
+  const dialog = page.getByRole('dialog', { name: 'Trae Young · HA' });
+  await expect(dialog.getByRole('list', { name: 'Matching plays' }).getByRole('button')).toHaveCount(1);
+  await expect(dialog).toContainText('Q3 5:36');
 });

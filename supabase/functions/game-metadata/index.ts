@@ -3,6 +3,7 @@ import { addNbaQueryPlayerRatings, fetchNbaGameTracking } from "./nbaQueryTool.j
 import { fetchNbaMinutes } from "../_shared/nbaMinutes.js";
 import { fetchNbaGame, fetchNbaSegmentBox, fetchNbaPlayByPlay } from "../_shared/nbaGame.js";
 import { fetchNbaLiveRecovery } from "../_shared/nbaLiveRecovery.ts";
+import { fetchNbaSecondaryAssists, applyNbaSecondaryAssists } from "./nbaPlayerTracking.js";
 const MAX_GAME_IDS = 200;
 const REQUEST_DEADLINE_MS = 15_000;
 
@@ -72,11 +73,12 @@ Deno.serve(async (req) => {
       if (body.segment && Number(game.gameStatus) === 3) {
         game = await fetchNbaSegmentBox(game, String(body.segment), key);
       }
-      const [ratedGame, nbaTracking] = body.segment ? [game, null] : await Promise.all([
+      const [ratedGame, nbaTracking, secondaryAssists] = body.segment ? [game, null, null] : await Promise.all([
         addNbaQueryPlayerRatings(game, key),
         fetchNbaGameTracking(game, key),
+        fetchNbaSecondaryAssists(game),
       ]);
-      game = ratedGame;
+      game = applyNbaSecondaryAssists(ratedGame, secondaryAssists);
       return new Response(JSON.stringify({ game: nbaTracking ? { ...game, nbaTracking } : game }), { headers: { ...corsHeaders,
         "Content-Type": "application/json", "Cache-Control": "private, max-age=10" } });
     }
