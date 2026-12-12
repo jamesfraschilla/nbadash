@@ -256,9 +256,37 @@ crossed. All clip windows remain ten real seconds; it never subtracts ten from
 the game clock to infer wall time across a whistle.
 
 NBA DREB/OREB/AST/TO/STL/BLK cells use the existing player clip index (DREB filters
-defensive rebounds). Other cells use their mapped XML instances. SP/HA have no
-individually attributed NBA event feed in this integration; XML can supply clip
-instances without overriding their NBA-owned numeric values. Report totals and
+defensive rebounds). Deflections use the official keyed NBA hustle-event XML
+`/api/hustlestats/{gameId}_HustleStatsGameEvents.xml`: EventType 484, GameClock in
+tenths of a remaining second. Game/team/player identity and individual/team
+counts reconcile with the separate NBA hustle box score before publication as
+`nbaHustleEvents`; this never alters the possession play-by-play array. These
+NBA events use the same PBP timing resolver with standard NBA clip lead/lag.
+Verified for `0022601218`: 42 events, 21 per team; all have clip links (one needs
+an explicitly labelled extended context window). Other cells use mapped XML.
+
+SP/HA numeric totals are still NBA-owned. XML-tagged SP can match the nearest
+own-team missed shot (within ten seconds), starting at least three seconds
+before release to include the pass. Other known XML clocks can use an eligible
+NBA event within fifteen seconds on the same continuous side of a recorded
+stoppage. Unexplained long pauses still prevent a point estimate; a short
+bracket (at most 30 game seconds and 60 real seconds) can instead provide its
+full context plus ten real seconds, labelled **extended clip**, without
+inventing an exact event timestamp. Late-period made baskets and goaltending
+are treated as clock stoppages per NBA timing rules. Verified: George's Q1 6:21
+Screen/Cut/Reshape projects nine seconds backward from the 6:12 turnover, after
+the 6:22 timeout. All 33 SP instances in the supplied Habits XML have links.
+
+A read-only recheck on December 11 found Tracking stream discovery now responds
+200, including processed pass streams, but the returned Tracking Feed subscription
+URL responds 401 Unauthorized with our key. Query Tool PASS events provide
+passer/game-clock data but no potential-assist qualification. Consequently the
+NBA SP total (Potential Assists - Assists) is not represented as an invented list
+of individually identified NBA SP plays; XML attribution is retained until the
+individual pass stream is accessible. Missing XML instances can therefore leave
+SP clip coverage below the official numeric total.
+
+Report totals and
 rating/score cells collect the contributing events with duplicate instances
 removed. Every populated cell opens the same reusable clip dialog; values without
 individual timing disclose missing coverage. Opening a list launches no video;
@@ -305,3 +333,7 @@ Shot Att #/Poss # denominators, current per-table sort order, game/date, totals
 and season averages when available. The PDF is generated from report values,
 independent of screen width, horizontal scroll or theme. Dashboard tables use
 narrower minimum widths/header padding on iPads; phones retain horizontal scroll.
+
+KPI cell values use 15px text in both views. Touch input suppresses the scroll
+region's focus outline and sticky header hover underline; keyboard input restores
+the focus indicator. Table widths and header sizes retain the compact iPad layout.

@@ -277,6 +277,14 @@ The Tracking API discovers streams and handles archived retrievals; consuming th
 
 On November 29, 2026, adding `tracking` to James-NBA Dash was attempted twice in the portal; both saves returned an upstream/invalid JSON error, so the change was not confirmed. James previously reported a 401 for `/tracking/game_streams`. Query Tool approval does not grant Tracking API or Tracking Feed access. Confirm current entitlements and retry a read-only call; consult the NBA about NBA/G League coverage, update timing, and licensing for intended uses.
 
+December 11 read-only verification: `/tracking/game_streams?game_id=0022601218`
+returned 29 discovered streams, including processed pass events. The returned
+`subscribe_earliest` URL for that pass stream still returned 401 Unauthorized
+with our key and the documented SSE headers. Discovery access therefore works;
+individual Tracking Feed access remains unverified/blocked. No archive retrieval
+POST was issued. The keyed hustle game-events XML independently returned 200 and
+42 deflection records for that game.
+
 ## Legacy Mobile Stats Feed
 
 Base: `https://api.nba.com/v0/api/mobilefeed`. The provider marked this legacy product for deprecation at the end of the 2024–25 NBA season and said it would not provide content for 2025 Summer League. Treat present availability and coverage as unverified; prefer supported APIs for new integrations.

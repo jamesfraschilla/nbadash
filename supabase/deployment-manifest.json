@@ -304,7 +304,7 @@
     {
       "name": "game-metadata",
       "entrypoint": "supabase/functions/game-metadata/index.ts",
-      "sha256": "6a663399e678003a5e232a366a7bdee0acefc5bba38323c063b3edd1eaf4ff99",
+      "sha256": "4e0a4e2314dffc37066bf56dbcf0f875feb3633d9c74add3d5431c270e3681e6",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",
@@ -325,6 +325,7 @@
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/game-metadata/index.ts",
         "supabase/functions/game-metadata/nbaHustle.js",
+        "supabase/functions/game-metadata/nbaHustleEvents.ts",
         "supabase/functions/game-metadata/nbaPlayerTracking.js",
         "supabase/functions/game-metadata/nbaQueryTool.js"
       ]

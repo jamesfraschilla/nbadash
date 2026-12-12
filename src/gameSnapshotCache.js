@@ -3,7 +3,7 @@ const KEY = "nba-dashboard:public-game-snapshots:v1";
 const MAX_CHARS = 1_200_000;
 const MAX_ENTRIES = 2;
 const MAX_AGE = 72 * 60 * 60_000;
-const FIELDS = ["gameId", "gameCode", "gameStatus", "gameStatusText", "period", "gameClock", "gameTimeUTC", "gameEt", "seasonYear", "seasonType", "arena", "homeTeam", "awayTeam", "officials", "callsAgainst", "timeouts", "challenges", "teamStats", "boxScore", "playByPlayActions", "feedAvailability", "segmentDataQuality"];
+const FIELDS = ["gameId", "gameCode", "gameStatus", "gameStatusText", "period", "gameClock", "gameTimeUTC", "gameEt", "seasonYear", "seasonType", "arena", "homeTeam", "awayTeam", "officials", "callsAgainst", "timeouts", "challenges", "teamStats", "boxScore", "playByPlayActions", "nbaHustleEvents", "feedAvailability", "segmentDataQuality"];
 let lastWrite = new Map();
 const memory = new WeakMap();
 const storage = () => { try { return globalThis.window?.localStorage; } catch { return null; } };

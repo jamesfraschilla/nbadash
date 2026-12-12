@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { sortKpiRows } from "../kpiReportSort.js";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { KPI_REPORT_SECTIONS } from "../kpiReportDefinitions.js";
 import { applyOfficialKpiStats, NBA_KPI_FIELDS } from "../kpiOfficialStats.js";
 import { applyManualKpiDenominators, parseManualKpiCount } from "../kpiManualDenominators.js";
@@ -113,12 +113,17 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
     finally { setExporting(false); }
   };
   const root = useRef(null);
+  useEffect(() => {
+    const keyboard = () => { if (root.current) root.current.dataset.inputMode = "keyboard"; };
+    window.addEventListener("keydown", keyboard, true);
+    return () => window.removeEventListener("keydown", keyboard, true);
+  }, []);
   const [error, setError] = useState("");
   const openFullscreen = async () => {
     try { await root.current?.requestFullscreen(); }
     catch { setError("Full Screen is unavailable in this browser."); }
   };
-  return <section ref={root} className={`${styles.reports} ${compact ? styles.compact : ""}`} aria-label="Game KPI reports" data-game-id={gameId}>
+  return <section ref={root} onPointerDownCapture={event => { event.currentTarget.dataset.inputMode = event.pointerType === "touch" ? "touch" : "pointer"; }} className={`${styles.reports} ${compact ? styles.compact : ""}`} aria-label="Game KPI reports" data-game-id={gameId}>
     {compact && toolbarTarget && createPortal(<button type="button" className={styles.exportButton}
       disabled={exporting || !shared.ready || !upload || shared.busy || shared.pending > 0 || String(game?.gameId) !== String(gameId)}
       onClick={exportPdf}>{exporting ? "Exporting…" : "Export"}</button>, toolbarTarget)}

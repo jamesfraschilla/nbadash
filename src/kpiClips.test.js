@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { xmlGameClock, buildXmlKpiReport, suggestKpiMetric, matchKpiPlayer, decodeKpiXml } from './kpiXml.js';
-import { xmlKpiClipUrl, createXmlKpiTimingResolver } from './kpiClips.js';
+import { xmlKpiClipUrl, createXmlKpiTimingResolver, buildKpiClipIndex, kpiClipKey } from './kpiClips.js';
 const gameId = '0022601218';
 const action = (clock, timeActual, extra = {}) => ({ clock, timeActual, period: 3, actionType: 'rebound', personId: 42, ...extra });
 const event = { ...xmlGameClock('3', '00:06:24'), validTiming: true, nbaPlayerId: '42' };
@@ -20,9 +20,9 @@ test('XML clips start at the event and end ten real seconds later across whistle
   assert.equal(url.searchParams.get('outTime'), '19001000');
 });
 
-test('missing and ambiguous timestamps stay unavailable; only a confirmed running bracket is interpolated', () => {
+test('missing timestamps stay unavailable and ambiguous short intervals use labeled extended clips', () => {
   assert.equal(xmlKpiClipUrl({ gameId }, event), null);
-  assert.equal(xmlKpiClipUrl({ gameId, playByPlayActions: [action('5:36', '2026-12-11T00:00:00Z'), action('5:36', '2026-12-11T00:00:20Z')] }, event), null);
+  assert.match(timing([action('5:36', '2026-12-11T00:00:00Z'), action('5:36', '2026-12-11T00:00:20Z')]).method, /extended clip/);
   const a = action('5:40', '2026-12-11T00:00:00Z'), b = action('5:30', '2026-12-11T00:00:10Z');
   assert.equal(new URL(xmlKpiClipUrl({ gameId, playByPlayActions: [a, b] }, event)).searchParams.get('inTime'), '19000400');
   assert.equal(new URL(xmlKpiClipUrl({ gameId, playByPlayActions: [a, { ...b, actionType: 'foul' }] }, event)).searchParams.get('inTime'), '19000400');
@@ -87,15 +87,15 @@ test('nearby-shot fallback is limited to Finishing Possessions, the correct shoo
   const result = timing(actions, finishingEvent);
   assert.match(result.method, /Nearby shot.*Q3 5:31.*approximate/);
   assert.equal(new URL(result.url).searchParams.get('outTime'), '19001000');
-  assert.equal(timing(actions), null);
-  assert.equal(timing(actions, { ...finishingEvent, target: 'finishingPossessions.stay' }), null);
-  assert.equal(timing([shot('5:25', '2026-12-11T00:00:00Z')], finishingEvent), null);
+  assert.match(timing(actions).method, /Nearby NBA event/);
+  assert.match(timing(actions, { ...finishingEvent, target: 'finishingPossessions.stay' }).method, /Nearby NBA event/);
+  assert.match(timing([shot('5:25', '2026-12-11T00:00:00Z')], finishingEvent).method, /Nearby NBA event/);
   assert.equal(timing([shot('5:31', '2026-12-11T00:00:00Z', { period: 4 })], finishingEvent), null);
   assert.equal(timing([shot('5:31', '2026-12-11T00:00:00Z', { teamId: 1610612764 })], { ...finishingEvent, target: 'finishingPossessions.stay' }).method.includes('Nearby shot'), true);
 });
 
 test('nearby shots do not jump over an intervening dead ball or choose between tied attempts', () => {
-  assert.equal(timing([shot('5:30', '2026-12-11T00:00:10Z'), action('5:34', '2026-12-11T00:00:02Z', { actionType: 'timeout' })], finishingEvent), null);
+  assert.match(timing([shot('5:30', '2026-12-11T00:00:10Z'), action('5:34', '2026-12-11T00:00:02Z', { actionType: 'timeout' })], finishingEvent).method, /Nearby NBA event/);
   assert.equal(timing([shot('5:30', '2026-12-11T00:00:12Z'), shot('5:42', '2026-12-11T00:00:00Z')], finishingEvent).method, 'Running-clock estimate');
 });
 
@@ -105,24 +105,28 @@ test('running clock uses the nearest endpoint with two-second scorekeeper tolera
   assert.equal(new URL(result.url).searchParams.get('inTime'), '19000600');
 });
 
-test('running-clock estimates reject hidden/untimed stoppages, dead-ball rebounds, long gaps and clock reversals', () => {
+test('one-sided estimates use the clear side of a stoppage and reject unexplained gaps or clock reversals', () => {
   const a = shot('5:40', '2026-12-11T00:00:00Z'), b = shot('5:30', '2026-12-11T00:00:10Z');
   for (const stop of [
     action('5:38', undefined, { actionType: 'foul' }),
     action('5:38', '2026-12-11T00:00:02Z', { actionType: 'violation' }),
     action('5:38', '2026-12-11T00:00:02Z', { actionType: 'rebound', personId: null }),
     action('5:38', '2026-12-11T00:00:02Z', { actionType: 'turnover', subType: 'out-of-bounds' }),
-  ]) assert.equal(timing([a, stop, b]), null);
-  assert.equal(timing([a, { ...b, timeActual: '2026-12-11T00:00:15Z' }]), null);
+  ]) {
+    assert.match(timing([a, stop, b]).method, /Nearby NBA event/);
+    assert.equal(timing([a, stop, { ...b, clock: '5:00', timeActual: '2026-12-11T00:00:40Z' }]), null);
+  }
+  assert.match(timing([a, { ...b, timeActual: '2026-12-11T00:00:15Z' }]).method, /extended clip/);
   assert.equal(timing([a, { ...b, clock: '5:50' }]), null);
-  assert.equal(timing([a, { ...b, clock: '4:40', timeActual: '2026-12-11T00:01:00Z' }]), null);
+  assert.match(timing([a, { ...b, clock: '4:40', timeActual: '2026-12-11T00:01:00Z' }]).method, /Nearby NBA event/);
 });
 
 test('shot-specific cache entries cannot leak into another metric at the same clock', () => {
   const resolve = createXmlKpiTimingResolver({ gameId, playByPlayActions: [shot('5:31', '2026-12-11T00:00:00Z')] });
   assert.ok(resolve(finishingEvent));
-  assert.equal(resolve({ ...finishingEvent, target: 'creatingAdvantages.nextAction' }), null);
-  assert.equal(resolve({ ...finishingEvent, target: 'finishingPossessions.stay' }), null);
+  assert.match(resolve({ ...finishingEvent, target: 'creatingAdvantages.nextAction' }).method, /Nearby NBA event/);
+  assert.match(resolve({ ...finishingEvent, target: 'finishingPossessions.stay' }).method, /Nearby NBA event/);
+  assert.notEqual(resolve(finishingEvent).url, resolve({ ...finishingEvent, target: 'creatingAdvantages.nextAction' }).url);
 });
 
 test('a dead-ball turnover at the end of a verified running bracket does not block an earlier event', () => {
@@ -152,4 +156,85 @@ test('same-clock anchor grouping applies to every player and XML metric, not onl
     assert.equal(result.method, 'Running-clock estimate');
     assert.equal(new URL(result.url).searchParams.get('inTime'), '20293600');
   }
+});
+
+test('George Q1 6:21 can project backward from 6:12 after the 6:22 timeout, for every XML category', () => {
+  const actions = [
+    shot('6:23', '2026-12-11T00:21:09Z', { period: 1, shotResult: 'Made' }),
+    action('6:22', '2026-12-11T00:21:09Z', { period: 1, actionType: 'timeout' }),
+    action('6:22', '2026-12-11T00:21:14Z', { period: 1, actionType: 'substitution' }),
+    action('6:12', '2026-12-11T00:24:13Z', { period: 1, actionType: 'turnover', subType: 'lostball' }),
+  ];
+  for (const target of ['creatingAdvantages.screenCutReshape', 'creatingAdvantages.sp', 'defensiveActivity.gotScreened']) {
+    const result = timing(actions, { validTiming: true, period: 1, seconds: 381, clock: '6:21', nbaPlayerId: 1642273, target });
+    assert.match(result.method, /Nearby NBA event.*Q1 6:12/);
+    assert.equal(new URL(result.url).searchParams.get('inTime'), '19240400');
+    assert.equal(new URL(result.url).searchParams.get('outTime'), '19241400');
+  }
+});
+
+test('SP XML tags match their own team missed shot with the pass visible before release', () => {
+  const sp = { ...event, target: 'creatingAdvantages.sp', teamId: 1610612764 };
+  const result = timing([shot('5:34', '2026-12-11T00:00:02Z', { teamId: 1610612764, shotResult: 'Missed' })], sp);
+  assert.match(result.method, /Nearby missed shot.*SP estimate/);
+  assert.equal(new URL(result.url).searchParams.get('inTime'), '18595900');
+  assert.equal(new URL(result.url).searchParams.get('outTime'), '19000900');
+  const made = timing([shot('5:34', '2026-12-11T00:00:02Z', { teamId: 1610612764, shotResult: 'Made' })], sp);
+  assert.ok(!made || !made.method.includes('missed shot'));
+});
+
+test('ordinary made baskets permit clock calculation but late-period made baskets stop the clock', () => {
+  const make = shot('8:18', '2026-12-11T00:53:57Z', { period: 2, shotResult: 'Made' });
+  const sub = action('8:02', '2026-12-11T00:54:17Z', { period: 2, actionType: 'substitution' });
+  const result = timing([make, sub], { validTiming: true, period: 2, clock: '8:05', seconds: 485, target: 'defensiveActivity.deflectionBallPressure' });
+  assert.equal(new URL(result.url).searchParams.get('inTime'), '19541000');
+  for (const [period, clock, seconds] of [[1, '0:50', 45], [4, '1:50', 105], [5, '1:50', 105]]) {
+    assert.equal(timing([shot(clock, '2026-12-11T00:00:00Z', { period, shotResult: 'Made' })], { validTiming: true, period, seconds }), null);
+  }
+});
+
+test('goaltending is recognized as a dead ball so events after it can anchor to the next play', () => {
+  const result = timing([
+    action('3:20', '2026-12-11T00:28:39Z', { period: 1, actionType: 'turnover', subType: 'offensivegoaltending' }),
+    shot('3:05', '2026-12-11T00:29:10Z', { period: 1, shotResult: 'Missed' }),
+  ], { validTiming: true, period: 1, seconds: 187, target: 'defensiveActivity.deflectionBallPressure' });
+  assert.equal(new URL(result.url).searchParams.get('inTime'), '19290800');
+});
+
+test('Deflections use the official NBA hustle events instead of unrelated XML ball pressure tags', () => {
+  const g = { gameId, playByPlayActions: [action('5:36', '2026-12-11T00:00:00Z')],
+    nbaHustleEvents: { gameId, source: 'nba-hustlestats', deflections: [{ id: 'nba-hustle:1', personId: 42, teamId: 1610612764, validTiming: true, period: 3, seconds: 336, clock: '5:36', description: 'Official deflection' }] } };
+  const r = { defensiveActivity: { rows: [{ id: 'r', player: 'Player', nbaPlayerId: 42 }] }, xmlEvents: [] };
+  const entries = buildKpiClipIndex(r, g).get(kpiClipKey('defensiveActivity', 'deflectionBallPressure', 'r'));
+  assert.equal(entries.length, 1); assert.match(entries[0].description, /NBA hustle/);
+  assert.equal(new URL(entries[0].url).searchParams.get('inTime'), '18595000');
+  assert.equal(new URL(entries[0].url).searchParams.get('outTime'), '19001000');
+  g.nbaHustleEvents.gameId = '0022601219';
+  assert.equal(buildKpiClipIndex(r, g).get(kpiClipKey('defensiveActivity', 'deflectionBallPressure', 'r')).length, 0);
+});
+
+test('an uncertain short pause yields a complete context clip without inventing an event timestamp', () => {
+  const result = timing([shot('7:38', '2026-12-11T00:19:37Z'), shot('7:14', '2026-12-11T00:20:17Z')], { validTiming: true, period: 3, seconds: 446 });
+  assert.equal(result.extended, true);
+  assert.equal(result.timeActual, undefined);
+  assert.match(result.method, /Between NBA plays.*extended clip/);
+  assert.equal(new URL(result.url).searchParams.get('inTime'), '19193700');
+  assert.equal(new URL(result.url).searchParams.get('outTime'), '19202700');
+  assert.equal(timing([shot('7:38', '2026-12-11T00:19:37Z'), shot('7:14', '2026-12-11T00:22:17Z')], { validTiming: true, period: 3, seconds: 446 }), null);
+});
+
+test('turnover clips prefer the actual NBA event and can calculate timing when that event lacks UTC', () => {
+  const g = { gameId, playByPlayActions: [
+    action('5:40', '2026-12-11T00:00:00Z'),
+    action('5:36', '2026-12-11T00:00:04Z', { actionType: 'turnover', actionNumber: 19 }),
+    action('5:30', '2026-12-11T00:00:10Z'),
+  ] };
+  const r = { creatingAdvantages: { rows: [{ id: 'r', player: 'Player', nbaPlayerId: 42 }] }, xmlEvents: [] };
+  const entries = () => buildKpiClipIndex(r, g).get(kpiClipKey('creatingAdvantages', 'turnovers', 'r'));
+  assert.equal(entries()[0].id, 'action:19');
+  assert.equal(new URL(entries()[0].url).searchParams.get('inTime'), '18595400');
+  delete g.playByPlayActions[1].timeActual;
+  assert.equal(entries()[0].id, 'action:19');
+  assert.match(entries()[0].description, /NBA PBP.*Running-clock estimate/);
+  assert.equal(new URL(entries()[0].url).searchParams.get('inTime'), '18595400');
 });

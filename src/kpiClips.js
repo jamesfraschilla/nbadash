@@ -9,12 +9,52 @@ const remaining = clock => {
 const stops = new Set(['timeout', 'foul', 'freethrow', 'substitution', 'instantreplay', 'replay', 'period', 'status', 'violation', 'stoppage', 'ejection']);
 const shots = new Set(['2pt', '3pt']);
 const live = new Set(['2pt', '3pt', 'rebound', 'turnover', 'steal', 'block', 'jumpball']);
-const isStop = action => stops.has(String(action.actionType).toLowerCase())
+const madeClockStop = action => shots.has(action.actionType) && action.shotResult === 'Made'
+  && remaining(action.clock) <= (Number(action.period) >= 4 ? 120 : 60);
+const isStop = action => madeClockStop(action) || stops.has(String(action.actionType).toLowerCase())
   || (action.actionType === 'rebound' && !action.personId)
-  || (action.actionType === 'turnover' && /out.of.bounds|travel|offensive.foul|shot.clock|illegal|double.dribble/i.test(`${action.subType || ''} ${action.description || ''}`));
-const stoppageStart = action => ['foul', 'timeout', 'violation'].includes(action.actionType)
+  || (action.actionType === 'turnover' && /out.of.bounds|travel|offensive.foul|shot.clock|illegal|double.dribble|goaltend/i.test(`${action.subType || ''} ${action.description || ''}`));
+const stoppageStart = action => madeClockStop(action) || ['foul', 'timeout', 'violation'].includes(action.actionType)
   || (['turnover', 'rebound'].includes(action.actionType) && isStop(action));
 const unambiguous = entries => entries.length && entries.at(-1).instant - entries[0].instant <= 2000 ? entries[0] : null;
+
+// Use a short one-sided projection when a known stoppage invalidates only
+// the opposite side. Never project through a whistle or an unexplained pause.
+function nearbyEventEstimate(timed, all, event) {
+  const groups = [...new Set(timed.map(a => a.seconds))].map(seconds => ({ seconds, entries: timed.filter(a => a.seconds === seconds) }));
+  const before = groups.filter(g => g.seconds > event.seconds).sort((a, b) => a.seconds - b.seconds)[0];
+  const after = groups.filter(g => g.seconds < event.seconds).sort((a, b) => b.seconds - a.seconds)[0];
+  if (before && after) {
+    const elapsed = before.seconds - after.seconds;
+    const consistent = before.entries.some(a => after.entries.some(b => Math.abs((b.instant - a.instant) / 1000 - elapsed) <= 2));
+    const knownPause = all.some(a => isStop(a.action) && a.seconds >= after.seconds && a.seconds <= before.seconds);
+    if (!consistent && !knownPause) return null;
+  }
+  const candidates = groups.filter(g => Math.abs(g.seconds - event.seconds) <= 15)
+    .sort((a, b) => Math.abs(a.seconds - event.seconds) - Math.abs(b.seconds - event.seconds) || a.seconds - b.seconds);
+  for (const group of candidates) {
+    const backward = event.seconds > group.seconds;
+    if (all.some(a => isStop(a.action) && (backward
+      ? a.seconds > group.seconds && a.seconds <= event.seconds
+      : a.seconds >= event.seconds && a.seconds <= group.seconds))) continue;
+    const entries = group.entries.filter(a => backward
+      ? live.has(a.action.actionType) || stoppageStart(a.action)
+      : live.has(a.action.actionType) && !isStop(a.action));
+    // Prefer the start of the play/whistle over later administrative activity.
+    const shotEntries = entries.filter(a => shots.has(a.action.actionType));
+    const anchor = unambiguous(shotEntries.length ? shotEntries : entries);
+    if (!anchor) continue;
+    const position = timed.indexOf(anchor);
+    if ((position > 0 && timed[position - 1].seconds < anchor.seconds)
+        || (position + 1 < timed.length && timed[position + 1].seconds > anchor.seconds)) continue;
+    const instant = anchor.instant + (anchor.seconds - event.seconds) * 1000;
+    const periodStart = timed.find(a => a.action.actionType === 'period' && a.action.subType === 'start');
+    const periodEnd = timed.find(a => a.action.actionType === 'period' && a.action.subType === 'end');
+    if ((periodStart && instant < periodStart.instant) || (periodEnd && instant > periodEnd.instant)) continue;
+    return { instant, method: `Nearby NBA event · ${boxScoreClipClock(anchor.action)} (estimate)` };
+  }
+  return null;
+}
 
 // Clock arithmetic requires a continuous-play bracket. Shot-based metrics may
 // instead use the nearest shot, explicitly labelled as an approximate match.
@@ -31,11 +71,13 @@ export function createXmlKpiTimingResolver(game) {
     const timed = source.filter(a => Number(a.action.period) === event.period);
     const periodActions = all.filter(a => Number(a.action.period) === event.period);
     const finishing = event.target?.startsWith('finishingPossessions.');
-    const offensive = ['oreb', 'crashImpact', 'stay'].includes(event.target?.split('.')[1]);
+    const sp = event.target === 'creatingAdvantages.sp';
+    const offensive = sp || ['oreb', 'crashImpact', 'stay'].includes(event.target?.split('.')[1]);
     const correctShotTeam = a => !event.teamId || !a.action.teamId
       || (String(a.action.teamId) === String(event.teamId)) === offensive;
     const exact = timed.filter(a => Math.abs(a.seconds - event.seconds) < 0.01);
-    let anchor = finishing ? unambiguous(exact.filter(a => shots.has(a.action.actionType) && correctShotTeam(a))) : null;
+    const matchesShot = a => shots.has(a.action.actionType) && correctShotTeam(a) && (!sp || a.action.shotResult === 'Missed');
+    let anchor = finishing || sp ? unambiguous(exact.filter(matchesShot)) : null;
     const playerExact = exact.filter(({ action }) => event.nbaPlayerId && [action.personId, action.assistPersonId, action.stealPersonId, action.blockPersonId].some(id => String(id) === String(event.nbaPlayerId)));
     // Administrative events later at a stopped clock must not obscure an
     // unambiguous live play that occurred when the clock first reached it.
@@ -44,16 +86,17 @@ export function createXmlKpiTimingResolver(game) {
       || (!liveExact.length ? unambiguous(playerExact.length ? playerExact : exact) : null);
     let instant = anchor?.instant;
     let method = 'Exact NBA event';
-    if (!anchor && finishing) {
-      const candidates = timed.filter(a => shots.has(a.action.actionType) && Math.abs(a.seconds - event.seconds) <= 10)
+    if (sp && anchor && matchesShot(anchor)) { instant -= 3000; method = `Nearby missed shot · ${boxScoreClipClock(anchor.action)} (SP estimate)`; }
+    if (!anchor && (finishing || sp)) {
+      const candidates = timed.filter(a => shots.has(a.action.actionType) && (!sp || (matchesShot(a) && a.seconds <= event.seconds + 2)) && Math.abs(a.seconds - event.seconds) <= 10)
         .sort((a, b) => Math.abs(a.seconds - event.seconds) - Math.abs(b.seconds - event.seconds));
       const nearest = candidates[0];
       if (nearest) {
         const tied = candidates.filter(a => Math.abs(Math.abs(a.seconds - event.seconds) - Math.abs(nearest.seconds - event.seconds)) < 0.01 && correctShotTeam(a));
         const shot = unambiguous(tied.sort((a, b) => a.instant - b.instant));
         if (shot && !periodActions.some(a => isStop(a.action) && a.seconds > Math.min(shot.seconds, event.seconds) && a.seconds < Math.max(shot.seconds, event.seconds))) {
-          instant = shot.instant;
-          method = `Nearby shot · ${boxScoreClipClock(shot.action)} (approximate)`;
+          instant = sp ? Math.min(shot.instant - 3000, shot.instant + (shot.seconds - event.seconds) * 1000) : shot.instant;
+          method = sp ? `Nearby missed shot · ${boxScoreClipClock(shot.action)} (SP estimate)` : `Nearby shot · ${boxScoreClipClock(shot.action)} (approximate)`;
         }
       }
     }
@@ -82,8 +125,27 @@ export function createXmlKpiTimingResolver(game) {
         break;
       }
     }
+    if (!Number.isFinite(instant) && !exact.length) {
+      const estimate = nearbyEventEstimate(timed, periodActions, event);
+      if (estimate) { instant = estimate.instant; method = estimate.method; }
+    }
+    // If a short interval contains an unlocated pause, offer its full video
+    // context rather than claiming an exact instant for the tagged action.
+    if (!Number.isFinite(instant)) {
+      const beforeClock = Math.min(...timed.filter(a => a.seconds > event.seconds).map(a => a.seconds));
+      const afterClock = Math.max(...timed.filter(a => a.seconds < event.seconds).map(a => a.seconds));
+      const before = exact.length ? exact[0] : timed.find(a => a.seconds === beforeClock && (live.has(a.action.actionType) || stoppageStart(a.action)));
+      const after = exact.length ? exact.at(-1) : timed.find(a => a.seconds === afterClock && (live.has(a.action.actionType) || stoppageStart(a.action)));
+      if (before && after && before.instant < after.instant && after.instant - before.instant <= 60000
+          && (exact.length || before.seconds - after.seconds <= 30)) {
+        const url = nbaClipsUrl(game.gameId, { timeActual: new Date(before.instant).toISOString() }, { leadSeconds: 0, lagSeconds: (after.instant - before.instant) / 1000 + 10 });
+        const result = url ? { url, method: `Between NBA plays · ${boxScoreClipClock(before.action)} - ${boxScoreClipClock(after.action)} (extended clip)`, extended: true } : null;
+        cache.set(key, result);
+        return result;
+      }
+    }
     const url = Number.isFinite(instant) ? nbaClipsUrl(game.gameId, { timeActual: new Date(instant).toISOString() }, { leadSeconds: 0, lagSeconds: 10 }) : null;
-    const result = url ? { url, method } : null;
+    const result = url ? { url, method, timeActual: new Date(instant).toISOString() } : null;
     cache.set(key, result);
     return result;
   };
@@ -119,6 +181,23 @@ export function buildKpiClipIndex(report, game) {
           };
         });
         let nba = row.nbaPlayerId && nbaStats[column.key] ? official.get(`${row.nbaPlayerId}:${nbaStats[column.key]}`) || [] : [];
+        if (column.key === 'deflectionBallPressure' && game?.nbaHustleEvents?.source === 'nba-hustlestats'
+            && String(game.nbaHustleEvents.gameId) === String(game.gameId)) {
+          nba = (game.nbaHustleEvents.deflections || []).filter(e => String(e.personId) === String(row.nbaPlayerId) && String(e.teamId) === String(report.teamId || 1610612764)).map(e => {
+            const timing = xmlTiming({ ...e, nbaPlayerId: e.personId, target: `${section.key}.${column.key}` });
+            return { id: e.id, action: { ...e, timeActual: timing?.timeActual }, label: boxScoreClipClock(e),
+              url: timing?.extended ? timing.url : timing ? nbaClipsUrl(game.gameId, { timeActual: timing.timeActual }) : null,
+              detail: `Deflections · ${row.player}`, description: `${e.description} · NBA hustle${timing ? ` · ${timing.method}` : ''}` };
+          });
+        }
+        nba = nba.map(entry => {
+          if (entry.url) return entry;
+          const seconds = remaining(entry.action?.clock);
+          const timing = xmlTiming({ validTiming: Number.isFinite(seconds), period: Number(entry.action?.period), seconds,
+            clock: entry.action?.clock, nbaPlayerId: row.nbaPlayerId, target: `${section.key}.${column.key}`, teamId: report.teamId || 1610612764 });
+          return timing ? { ...entry, url: timing.extended ? timing.url : nbaClipsUrl(game.gameId, { timeActual: timing.timeActual }),
+            description: `${entry.description} · NBA PBP · ${timing.method}` } : entry;
+        });
         if (column.key === 'dreb') nba = nba.filter(e => e.category === 'defensive');
         buckets[column.key] = nba.length ? nba : xml;
       }

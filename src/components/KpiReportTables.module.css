@@ -99,3 +99,9 @@
   .sortHeader > span.hasShortLabel { display: none; }
   .sortHeader .shortLabel { display: block; text-wrap: balance; }
 }
+
+.reports[data-input-mode="touch"] .tableWrap:focus,
+.reports[data-input-mode="touch"] .tableWrap:focus-visible { outline: none; }
+.reports[data-input-mode="touch"] .sortHeader:hover { text-decoration: none; }
+
+.table tbody td, .table tfoot td { font-size: 15px; }

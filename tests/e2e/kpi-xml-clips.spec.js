@@ -194,11 +194,17 @@ test('manual possessions and shot attempts persist per game and player, includin
   await setup(viewer, fresh, backend);
   await expect(viewer.getByText('Current XML: shared-habits.xml', { exact: true })).toBeVisible();
   await expect(viewer.getByRole('table', { name: 'Finishing Possessions', exact: true }).locator('tbody')).toContainText('Trae Young');
-  const beforeXmlReads = backend.requests.filter(r => r.select === 'xml_text').length;
   await page.getByRole('spinbutton', { name: 'Trae Young: Creating Advantages · Poss #', exact: true }).fill('85');
   await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
   await viewer.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(viewer.getByRole('spinbutton', { name: 'Trae Young: Creating Advantages · Poss #', exact: true })).toHaveValue('85');
+  // Establish the steady-state baseline after the first cross-browser update;
+  // development StrictMode may overlap the two initial document loads.
+  const beforeXmlReads = backend.requests.filter(r => r.select === 'xml_text').length;
+  await page.getByRole('spinbutton', { name: 'Trae Young: Creating Advantages · Poss #', exact: true }).fill('86');
+  await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
+  await viewer.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(viewer.getByRole('spinbutton', { name: 'Trae Young: Creating Advantages · Poss #', exact: true })).toHaveValue('86');
   expect(backend.requests.filter(r => r.select === 'xml_text').length).toBe(beforeXmlReads);
   await upload(page, xml.replaceAll('Trae Young', 'New Player'), 'replacement.xml');
   await viewer.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -442,4 +448,39 @@ test('NBA Deflections override XML and add the official team count to dashboard 
   await page.reload();
   await expect(row).not.toContainText('≥');
   await expect(row.locator(':scope > div')).toHaveText(['Disruptions', String(original[0] + 21), String(original[1] + 21)]);
+});
+
+test('SP uses a nearby missed shot and official Deflections use the NBA hustle event list', async ({ page, context }) => {
+  const backend = await setup(page, context, undefined, undefined, [
+    { period: 3, clock: '5:34', actionType: '3pt', shotResult: 'Missed', teamId: 1610612764, personId: 99, timeActual: '2026-12-11T00:00:02Z' },
+    { period: 3, clock: '5:00', actionType: 'turnover', teamId: 1610612764, personId: 42, timeActual: '2026-12-11T00:01:00Z' },
+  ]);
+  backend.game.nbaHustleEvents = { gameId: '0022601218', source: 'nba-hustlestats', deflections: [{ id: 'nba-hustle:2027', personId: 42, teamId: 1610612764, period: 3, seconds: 300, clock: '5:00', validTiming: true, description: 'Young - Deflection' }] };
+  await page.reload(); await expect(page.getByRole('heading', { name: 'Game KPI Tables' })).toBeVisible();
+  await upload(page, '<root><Instance Player="Trae Young" Code="SP" Period="3" GameTime="00:06:24" /></root>');
+  await page.getByRole('table', { name: 'Creating Advantages', exact: true }).locator('tbody').getByRole('button', { name: /SP 11 — view plays/ }).click();
+  let dialog = page.getByRole('dialog', { name: 'Trae Young · SP' });
+  await expect(dialog).toContainText('Nearby missed shot');
+  await expect(dialog.getByRole('button', { name: 'Open first clip' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Close play list' }).click();
+  await page.getByRole('table', { name: 'Defensive Activity', exact: true }).locator('tbody').getByRole('button', { name: /Deflections 1 — view plays/ }).click();
+  dialog = page.getByRole('dialog', { name: 'Trae Young · Deflections' });
+  await expect(dialog).toContainText('NBA hustle');
+  await expect(dialog).not.toContainText('· XML');
+  await expect(dialog.getByRole('button', { name: 'Open first clip' })).toBeEnabled();
+});
+
+test.describe('iPad touch feedback', () => {
+  test.use({ hasTouch: true, viewport: { width: 1032, height: 1376 } });
+  test('touching a KPI cell leaves no table outline while keyboard navigation keeps its focus indicator', async ({ page, context }) => {
+    await setup(page, context); await upload(page);
+    const table = page.getByRole('table', { name: 'Finishing Possessions', exact: true });
+    const area = page.getByRole('region', { name: 'Finishing Possessions table scroll area', exact: true });
+    await table.getByRole('columnheader', { name: 'Player', exact: true }).getByRole('button').tap();
+    await area.focus();
+    await expect(area).toHaveCSS('outline-style', 'none');
+    await expect(table.locator('tbody').getByRole('button', { name: /Box Out 2 — view plays/ })).toHaveCSS('font-size', '15px');
+    await page.keyboard.press('ArrowRight'); await area.focus();
+    await expect(area).toHaveCSS('outline-style', 'solid');
+  });
 });
