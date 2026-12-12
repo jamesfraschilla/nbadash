@@ -447,14 +447,6 @@
       "position": "F"
     },
     {
-      "personId": "1629673",
-      "firstName": "Jordan",
-      "familyName": "Poole",
-      "fullName": "Jordan Poole",
-      "jerseyNum": "3",
-      "position": "G"
-    },
-    {
       "personId": "1630224",
       "firstName": "Jalen",
       "familyName": "Green",
@@ -519,12 +511,28 @@
       "position": "G"
     },
     {
+      "personId": "1629611",
+      "firstName": "Terance",
+      "familyName": "Mann",
+      "fullName": "Terance Mann",
+      "jerseyNum": "14",
+      "position": "G-F"
+    },
+    {
       "personId": "1631255",
       "firstName": "Karlo",
       "familyName": "Matković",
       "fullName": "Karlo Matković",
       "jerseyNum": "17",
       "position": "F-C"
+    },
+    {
+      "personId": "1629008",
+      "firstName": "Michael",
+      "familyName": "Porter Jr.",
+      "fullName": "Michael Porter Jr.",
+      "jerseyNum": "17",
+      "position": "F"
     },
     {
       "personId": "1642274",
@@ -549,14 +557,6 @@
       "fullName": "Bennedict Mathurin",
       "jerseyNum": "24",
       "position": "G-F"
-    },
-    {
-      "personId": "1630530",
-      "firstName": "Trey",
-      "familyName": "Murphy III",
-      "fullName": "Trey Murphy III",
-      "jerseyNum": "25",
-      "position": "F"
     },
     {
       "personId": "1630180",
@@ -2021,6 +2021,14 @@
       "position": "F"
     },
     {
+      "personId": "1629673",
+      "firstName": "Jordan",
+      "familyName": "Poole",
+      "fullName": "Jordan Poole",
+      "jerseyNum": "3",
+      "position": "G"
+    },
+    {
       "personId": "1642962",
       "firstName": "Drake",
       "familyName": "Powell",
@@ -2061,27 +2069,11 @@
       "position": "F-C"
     },
     {
-      "personId": "1629611",
-      "firstName": "Terance",
-      "familyName": "Mann",
-      "fullName": "Terance Mann",
-      "jerseyNum": "14",
-      "position": "G-F"
-    },
-    {
       "personId": "1641761",
       "firstName": "Grant",
       "familyName": "Nelson",
       "fullName": "Grant Nelson",
       "jerseyNum": "16",
-      "position": "F"
-    },
-    {
-      "personId": "1629008",
-      "firstName": "Michael",
-      "familyName": "Porter Jr.",
-      "fullName": "Michael Porter Jr.",
-      "jerseyNum": "17",
       "position": "F"
     },
     {
@@ -2099,6 +2091,14 @@
       "fullName": "Noah Clowney",
       "jerseyNum": "21",
       "position": "F-C"
+    },
+    {
+      "personId": "1630530",
+      "firstName": "Trey",
+      "familyName": "Murphy III",
+      "fullName": "Trey Murphy III",
+      "jerseyNum": "25",
+      "position": "F"
     },
     {
       "personId": "203944",
@@ -2723,7 +2723,7 @@
       "firstName": "Dejounte",
       "familyName": "Murray",
       "fullName": "Dejounte Murray",
-      "jerseyNum": "4",
+      "jerseyNum": "5",
       "position": "G"
     },
     {
