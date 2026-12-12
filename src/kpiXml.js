@@ -139,8 +139,9 @@ export function buildXmlKpiReport(upload, game) {
   }
   for (const target of mappedTargets) {
     const [section, key] = target.split('.');
-    for (const row of report[section].rows) row.values[key] ??= 0;
-    report[section].totals[key] = report[section].rows.reduce((sum, row) => sum + row.values[key], 0);
+    if (key !== 'nsb') for (const row of report[section].rows) row.values[key] ??= 0;
+    const explicit = report[section].rows.filter(row => row.values[key] !== undefined);
+    report[section].totals[key] = explicit.length ? explicit.reduce((sum, row) => sum + row.values[key], 0) : undefined;
   }
   return report;
 }

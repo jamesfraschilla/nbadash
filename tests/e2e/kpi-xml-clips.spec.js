@@ -252,3 +252,48 @@ test('failed replacements keep the shared file and failed manual edits stay avai
   await expect(page.getByText('Current XML: newest.xml', { exact: true })).toBeVisible();
   expect(backend.store.get('0022601218').xml_text).not.toBeNull();
 });
+
+test('weighted scores use NBA counts and ratings recalculate from shared manual denominators', async ({ page, context }) => {
+  await setup(page, context);
+  const tags = ['Box Out', 'Opp OREB', 'Missed Box Out', 'Crash Impact', 'Stay'];
+  const complete = `<root>${tags.map(Stat => `<Instance Player="Trae Young" Stat="${Stat}" Period="3" GameTime="00:06:24" />`).join('')}</root>`;
+  await upload(page, complete);
+  const finishing = page.getByRole('table', { name: 'Finishing Possessions', exact: true });
+  const row = finishing.locator('tbody tr');
+  await expect(row.locator('td').nth(5)).toHaveText('4');
+  await expect(row.locator('td').nth(11)).toHaveText('0');
+  await expect(row.locator('td').nth(13)).toHaveText('—');
+  await page.getByRole('spinbutton', { name: 'Trae Young: Finishing Possessions · Shot Att # (Defense)', exact: true }).fill('10');
+  await page.getByRole('spinbutton', { name: 'Trae Young: Finishing Possessions · Shot Att # (Offense)', exact: true }).fill('5');
+  await expect(row.locator('td').nth(6)).toHaveText('0.40');
+  await expect(row.locator('td').nth(12)).toHaveText('0.00');
+  await expect(row.locator('td').nth(13)).toHaveText('0.20');
+  await expect(finishing.locator('tfoot tr').first().locator('td').nth(13)).toHaveText('0.20');
+  await expect(page.getByRole('table', { name: 'Totals', exact: true }).locator('tbody td').first()).toHaveText('0.20');
+  await row.getByRole('button', { name: /Def Total 4 — view plays/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Trae Young · Def Total' })).toContainText('Dashboard: 4');
+  await page.getByRole('button', { name: 'Close play list' }).click();
+  await page.getByRole('spinbutton', { name: 'Trae Young: Finishing Possessions · Shot Att # (Defense)', exact: true }).fill('20');
+  await expect(row.locator('td').nth(13)).toHaveText('0.10');
+  await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(row.locator('td').nth(13)).toHaveText('0.10');
+});
+
+test('blank NSB leaves the cell empty without blocking scores; explicit tags apply the penalty', async ({ page, context }) => {
+  await setup(page, context);
+  const stats = ['Deflection / Ball Press', 'Blow Up / Physicality', 'Bad Foul', 'Poor Coverage', 'Got Screened'];
+  const document = (withNsb = false) => `<root>${[...stats, ...(withNsb ? ['NSB'] : [])].map(Stat => `<Instance Player="Trae Young" Stat="${Stat}" Period="3" GameTime="00:06:24" />`).join('')}</root>`;
+  await upload(page, document());
+  const table = page.getByRole('table', { name: 'Defensive Activity', exact: true });
+  const row = table.locator('tbody tr');
+  await expect(row.locator('td').nth(8)).toHaveText('');
+  await expect(row.locator('td').nth(9)).toHaveText('2');
+  await page.getByRole('spinbutton', { name: 'Trae Young: Defensive Activity · Poss #', exact: true }).fill('10');
+  await expect(row.locator('td').nth(10)).toHaveText('0.20');
+  await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
+  await upload(page, document(true));
+  await expect(row.locator('td').nth(8)).toHaveText('1');
+  await expect(row.locator('td').nth(9)).toHaveText('1');
+  await expect(row.locator('td').nth(10)).toHaveText('0.10');
+});

@@ -144,7 +144,8 @@ Defensive Activity, and Totals. `src/kpiReportDefinitions.js` owns the reference
 columns and header weights; it does not calculate scores. Rows, totals and season
 averages remain blank until report data is supplied. Player names are supplied by
 report rows, independently of NBA rosters. Browser test imports and field mapping
-are available; score calculations and shared ingestion await the final criteria. The top three KPI metrics
+and shared ingestion are available. `kpiCalculations.js` derives weighted scores
+and ratings from the resolved NBA/XML counts and manual denominators. The top three KPI metrics
 retain their existing editing and storage behavior. Legacy Defense/Offense KPI
 payloads and storage keys are retained without being overwritten by the new layout.
 
@@ -207,7 +208,8 @@ per player/metric; missing metrics remain blank. Names are supplied by the XML;
 only exact unique full-name or jersey/surname matches resolve NBA identity
 without a manual player selection. Official values are applied after import.
 Manual Poss # and Shot Att # fields override XML values and are shared per game.
-Scores, ratings and season averages still await the owner's calculation criteria.
+Scores and ratings use the reference-table formulas described below. Season
+averages await a defined season sample and historical report inputs.
 
 Period 1–4 uses a 12-minute elapsed GameTime; period 5+ uses five-minute overtime.
 GameTime is `HH:MM:SS[.sss]`: Q3 `00:06:24` becomes Q3 5:36. XML clip windows
@@ -232,3 +234,30 @@ label groups and repeated team/timeline copies. The automatic Habits profile
 handles those explicitly; see [Habits XML mapping](KPI_HABITS_IMPORT.md) for the
 verified tag-to-column map, exclusions, source-count differences and manual denominator entry.
 BLOW BY / NO STICK is excluded and never mapped to NSB. Existing generic XML previews remain supported.
+
+### KPI scores and ratings
+
+The calculation layer runs after official NBA values and shared manual entries
+are resolved. It uses the displayed scoring weights. Defensive rebounding score
+is `3×DREB + Box Out − 2×Opp OREB − Missed Box Out`; offensive rebounding score is
+`4×OREB + Crash Impact − Stay`. Each side is divided by its own manually entered
+shot attempts. Total Reb Score is the mean of those two rates. Creating
+Advantages and Defensive Activity use their weighted sums divided by their
+respective manual Poss #. The Totals table adds the three category ratings.
+
+Footer rates use summed numerators and denominators, not the mean of player
+rates. Calculations retain full precision; only displayed ratings are rounded to
+two decimals. Small negative values that round to zero display as `0.00`.
+Regression fixtures transcribed from the screenshots reproduce all nine player
+overall ratings and the `0.42` team overall rating. These are mathematical
+fixtures, not an override of production source precedence.
+
+A missing required count keeps the dependent score/rating pending. Missing or
+zero denominators keep rates pending without suppressing available weighted
+scores. Hovering the pending cell (or opening its play list) identifies the
+missing inputs. Unknown NBA HA remains pending. Untagged NSB cells stay blank but contribute no
+penalty to the calculation, as explicitly requested; tagged NSB counts subtract
+one point each. BLOW BY / NO STICK remains excluded. Duplicate NBA player
+mappings suppress calculated team totals until the matches are corrected. Existing clip lists continue to use the
+underlying events for weighted and combined ratings. Current-game formulas do
+not create season averages or write derived values into the shared XML record.

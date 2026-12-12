@@ -49,7 +49,7 @@ export default function KpiXmlUploader({ gameId, game, upload, onChange, onFile,
         <label>Player field<select value={upload.playerField} onChange={e => update({ playerField: e.target.value })}><option value="">Choose a field</option>{upload.parsed.fieldNames.map(f => <option key={f}>{f}</option>)}</select></label>
         <label>Stat field<select value={upload.metricField} onChange={e => update({ metricField: e.target.value, mappings: {} })}><option value="">Choose a field</option>{upload.parsed.profile === "habits" && <option value="@habits">Habits export (all KPI groups)</option>}{upload.parsed.fieldNames.map(f => <option key={f}>{f}</option>)}</select></label>
       </fieldset>
-      <p>Each mapped instance counts as one event. NBA-owned values stay official. Scores and ratings await your calculation rules.</p>
+      <p>Each mapped instance counts as one event. NBA-owned values stay official. Scores use the displayed weights; ratings also need your manual possession and shot-attempt entries.</p>
       <fieldset className={styles.mappingGrid} disabled={disabled}>{tags.map(tag => <label key={tag}>{tag}<select aria-label={`Map XML stat ${tag}`} value={upload.mappings[tag] ?? suggestKpiMetric(tag)} onChange={e => update({ mappings: { ...upload.mappings, [tag]: e.target.value } })}>
         <option value="">Not mapped</option>{KPI_XML_TARGETS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
       </select></label>)}</fieldset>

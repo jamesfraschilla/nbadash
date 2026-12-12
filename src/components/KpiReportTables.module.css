@@ -69,3 +69,4 @@
 .disabled { opacity: .5; cursor: default; }
 .importActions button:disabled { opacity: .5; cursor: default; }
 .importActions > span { min-width: 0; overflow-wrap: anywhere; flex: 1 1 220px; }
+.pendingCalculation { color: var(--muted); cursor: help; }

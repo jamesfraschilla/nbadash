@@ -56,3 +56,14 @@ test('XML uploads decode UTF-8 and UTF-16 byte orders without corrupting labels'
   assert.equal(suggestKpiMetric('- BOX OUT'), 'finishingPossessions.missedBoxOut');
   assert.equal(suggestKpiMetric('+ BOX OUT'), 'finishingPossessions.boxOut');
 });
+
+test('NSB cells stay blank for players without an explicit tag, even when another player has one', () => {
+  const upload = { playerField: 'Player', metricField: '@habits', parsed: { instances: [
+    { id: 'a', fields: { code: ['#1 FIRST'], Player: ['#1 FIRST'], 'Disruptions and Ball Pressure': ['NSB'] } },
+    { id: 'b', fields: { code: ['#2 SECOND'], Player: ['#2 SECOND'], 'Disruptions and Ball Pressure': ['BLOW BY / NO STICK'] } },
+  ] } };
+  const report = buildXmlKpiReport(upload);
+  assert.equal(report.defensiveActivity.rows[0].values.nsb, 1);
+  assert.equal(report.defensiveActivity.rows[1].values.nsb, undefined);
+  assert.equal(report.defensiveActivity.totals.nsb, 1);
+});

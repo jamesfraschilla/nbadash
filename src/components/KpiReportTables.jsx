@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { KPI_REPORT_SECTIONS } from "../kpiReportDefinitions.js";
 import { applyOfficialKpiStats, NBA_KPI_FIELDS } from "../kpiOfficialStats.js";
 import { applyManualKpiDenominators, parseManualKpiCount } from "../kpiManualDenominators.js";
+import { calculateKpiReport, formatKpiCalculation } from "../kpiCalculations.js";
 import { useSharedKpiReport } from "../useSharedKpiReport.js";
 import KpiXmlUploader from "./KpiXmlUploader.jsx";
 import BoxScoreClipsDialog from "./BoxScoreClipsDialog.jsx";
@@ -28,10 +29,13 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
     }
     const key = kpiClipKey(definition.key, column.key, row?.id);
     const entries = clipIndex.get(key) || [];
-    const display = cellValue(value);
-    if (!entries.length && display === "") return "";
+    const display = column.emphasis && typeof value === "number" ? formatKpiCalculation(definition.key, column.key, value) : cellValue(value);
+    const missing = (row ? row.calculationMissing : data.calculationMissing)?.[column.key] || [];
+    const calculationNote = missing.length ? `Needs ${missing.join(", ")}.` : "";
+    if (!entries.length && display === "") return calculationNote && (data.rows || []).length
+      ? <span className={styles.pendingCalculation} title={calculationNote} aria-label={`${column.label}: ${calculationNote}`}>—</span> : "";
     return <button type="button" className={clipStyles.value} aria-label={`${row?.player || "Total"}: ${definition.title} · ${column.label} ${display === "" ? "—" : display} — view plays`}
-      onClick={() => select({ key, playerName: row?.player || "Total", stat: `kpi:${key}`, label: column.label, value: display === "" ? "—" : display,
+      title={calculationNote || undefined} onClick={() => select({ key, calculationNote, playerName: row?.player || "Total", stat: `kpi:${key}`, label: column.label, value: display === "" ? "—" : display,
         compareCoverage: !column.emphasis, coverageMessage: "Some events have no verified video timing. NBA totals, including SP, may not have individually identifiable plays in the feed." })}>{display === "" ? "—" : display}</button>;
   };
   const rows = Array.isArray(data?.rows) ? data.rows : [];
@@ -41,12 +45,13 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
       <h3>{definition.title}</h3>
       {definition.subtitle && <span>{definition.subtitle}</span>}
     </header>
+    {data.calculationWarning && <p className={styles.manualHint}>{data.calculationWarning}</p>}
     <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={`${definition.title} table scroll area`}>
       <table className={`${styles.table} ${styles[definition.key] || ""} ${definition.key === "totals" ? styles.totalsTable : ""}`}>
         <caption className={styles.visuallyHidden}>{definition.title}</caption>
         <thead><tr>
           <th scope="col" className={styles.player}>Player</th>
-          {definition.columns.map((column) => <th scope="col" key={column.key} className={emphasisClass(column)} title={Object.hasOwn(NBA_KPI_FIELDS[definition.key] || {}, column.key) ? "Official NBA data only; blank until the exact statistic and player match are available." : undefined}>
+          {definition.columns.map((column) => <th scope="col" key={column.key} className={emphasisClass(column)} title={Object.hasOwn(NBA_KPI_FIELDS[definition.key] || {}, column.key) ? "Official NBA data only; blank until the exact statistic and player match are available." : column.calculation}>
             <span>{column.label}</span>
             {column.context && <small className={styles.context}>{column.context}</small>}
             {column.weight && <small className={styles.weight}>{column.weight}</small>}
@@ -82,7 +87,8 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
   };
   const importedReport = useMemo(() => upload ? buildXmlKpiReport(upload, game) : report, [upload, game, report]);
   const nbaReport = useMemo(() => applyOfficialKpiStats(importedReport, game, gameId), [importedReport, game, gameId]);
-  const officialReport = useMemo(() => applyManualKpiDenominators(nbaReport, shared.manualEntries), [nbaReport, shared.manualEntries]);
+  const countedReport = useMemo(() => applyManualKpiDenominators(nbaReport, shared.manualEntries), [nbaReport, shared.manualEntries]);
+  const officialReport = useMemo(() => upload ? calculateKpiReport(countedReport) : countedReport, [upload, countedReport]);
   const clipIndex = useMemo(() => buildKpiClipIndex(officialReport, String(game?.gameId) === String(gameId) ? game : undefined), [officialReport, game, gameId]);
   const root = useRef(null);
   const [error, setError] = useState("");
@@ -97,7 +103,7 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
       <button type="button" className={styles.exitFullscreen} onClick={() => { void document.exitFullscreen(); }}>Exit Full Screen</button>
     </div>
     <KpiXmlUploader gameId={gameId} game={game} upload={upload} onChange={shared.changeConfig} onFile={shared.changeFile} ready={shared.ready} saving={shared.busy} />
-    <p className={styles.manualHint}>Enter Poss # and Shot Att # directly in each player row. Manual entries are shared for this game; totals appear when every player has an entry.</p>
+    <p className={styles.manualHint}>Enter Poss # and Shot Att # directly in each player row. Manual entries are shared for this game; totals appear when every player has an entry. Scores use the displayed weights, and ratings update when the required counts are available.</p>
     {manualError && <p role="alert">{manualError}</p>}
     <p className={styles.manualHint} role="status">{!shared.ready ? "Loading shared KPI data…" : shared.busy ? "Saving shared KPIs…" : shared.pending ? "Unsaved manual entries are kept on this device." : "Shared KPI data is up to date."}</p>
     {shared.error && <p role="alert">{shared.error} <button type="button" onClick={shared.refresh} disabled={shared.busy}>Reload shared KPIs</button></p>}

@@ -55,7 +55,10 @@ row reordering, NBA identity mapping changes, XML replacement and XML deletion.
 Failed edits keep an unsaved browser draft until explicitly retried. Clearing an individual field
 removes that value; zero is a valid entered count. Totals are shown only when all
 listed players have an entry. Manual inputs carry no invented clip timestamps.
-Final weighted-score/rating criteria remain separate from denominator entry.
+Weighted scores and ratings are calculated from the displayed weights and the
+manual entries; see [KPI calculation rules](NBA_DATA_SOURCES.md#kpi-scores-and-ratings).
+Missing NBA HA keeps dependent scores pending. Blank NSB stays blank and adds
+no penalty; explicit NSB events subtract one point each.
 Season averages also require a defined season sample. XML start/end fields are
 video offsets, not elapsed basketball clocks; Period/GameTime continue to drive
 NBA clip matching using the owner's elapsed-time convention.
