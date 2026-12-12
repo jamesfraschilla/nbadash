@@ -191,9 +191,10 @@ The source policy is applied after XML parsing; imported values never bypass it.
 
 ### KPI XML test uploads and clip lists
 
-The KPI page and expanded dashboard KPI panel use dedicated shared Supabase
+The KPI page and expanded dashboard KPI panel read dedicated shared Supabase
 `game_kpi_reports` rows. Upload XML, Replace XML and Delete XML apply to that game
-for all viewers; the current filename stays visible. The complete decoded XML,
+for all viewers; these controls and the current filename appear on the KPI page.
+The dashboard panel displays only the tables, without manual denominator columns. The complete decoded XML,
 field/player mappings and manual entries persist in the database, independently
 of browser caches. Source parsing/validation happens before publication. Failed
 replacements retain the shared file. File IDs and per-cell preconditions protect
@@ -225,10 +226,19 @@ averages await a defined season sample and historical report inputs.
 Period 1–4 uses a 12-minute elapsed GameTime; period 5+ uses five-minute overtime.
 GameTime is `HH:MM:SS[.sss]`: Q3 `00:06:24` becomes Q3 5:36. XML clip windows
 start at that event and end **10 wall-clock seconds later**, with no video lead-in.
-`kpiClips.js` requires an official PBP timestamp anchor; ambiguous stopped clocks
-stay unavailable. In-between clocks are interpolated only inside consecutive
-non-stoppage event brackets whose wall/game durations agree. It never subtracts
-10 from the game clock to infer wall time across a whistle.
+`kpiClips.js` prefers an exact official live-play anchor, ignoring later
+administrative entries at that clock when the live play is unambiguous.
+Finishing Possessions can use the nearest shot within ten game-clock seconds,
+with shooting-team context and no intervening recorded stoppage; the clip list
+labels these as **Nearby shot (approximate)** and shows the shot's clock.
+For all XML metrics, in-between clocks can use the nearest endpoint of a
+continuous-play bracket of at most 30 game seconds. Wall/game durations must
+agree within two seconds; an ending foul/violation/timeout/dead-ball turnover or
+rebound is permitted, but crossing a stoppage (including untimed entries) is not.
+These links are labelled **Running-clock estimate**. Long unexplained wall-time
+gaps and ambiguous exact clocks remain unavailable. No quarter/OT boundary is
+crossed. All clip windows remain ten real seconds; it never subtracts ten from
+the game clock to infer wall time across a whistle.
 
 NBA DREB/OREB/AST/TO/STL/BLK cells use the existing player clip index (DREB filters
 defensive rebounds). Other cells use their mapped XML instances. SP/HA have no

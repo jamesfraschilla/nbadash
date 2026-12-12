@@ -7,14 +7,14 @@ const xml = `<file><ALL_INSTANCES>
 <Instance Player="Trae Young" Code="DREB" Period="3" GameTime="00:06:24" />
 <Instance Player="Trae Young" Code="Unfamiliar Tag" Period="3" GameTime="00:06:24" />
 </ALL_INSTANCES></file>`;
-async function setup(page, context, sharedBackend, secondaryAssists) {
+async function setup(page, context, sharedBackend, secondaryAssists, playByPlay) {
   const { game } = minutesFixture();
   game.gameId = '0022601218'; game.gameStatus = 3;
   game.feedAvailability = { source: 'nba-api', limited: true, playByPlay: true };
   game.homeTeam.teamId = 1610612764;
   game.boxScore.home = { teamId: 1610612764, players: [{ personId: 42, firstName: 'Trae', familyName: 'Young', reboundsDefensive: 2, reboundsOffensive: 0, assists: 12, assistOpportunities: 11, turnovers: 1, steals: 1, blocks: 0 }] };
   if (secondaryAssists !== undefined) game.boxScore.home.players[0].secondaryAssists = secondaryAssists;
-  game.playByPlayActions = ['5:36', '5:00'].map((clock, i) => ({ period: 3, clock, timeActual: `2026-12-11T00:0${i}:00Z`, personId: 42, teamId: 1610612764, actionType: 'rebound', subType: 'defensive', actionNumber: i + 1 }));
+  game.playByPlayActions = playByPlay || ['5:36', '5:00'].map((clock, i) => ({ period: 3, clock, timeActual: `2026-12-11T00:0${i}:00Z`, personId: 42, teamId: 1610612764, actionType: 'rebound', subType: 'defensive', actionNumber: i + 1 }));
   await page.route('**/game-metadata', route => route.fulfill({ json: { game: { ...game, gameId: route.request().postDataJSON().primaryGameId || game.gameId } } }));
   await page.route('**/rest/v1/**', route => route.fulfill({ json: [] }));
   const backend = await mockSharedKpiReports(page, sharedBackend);
@@ -373,4 +373,29 @@ test('official hockey assists populate player and total cells while XML provides
   const dialog = page.getByRole('dialog', { name: 'Trae Young · HA' });
   await expect(dialog.getByRole('list', { name: 'Matching plays' }).getByRole('button')).toHaveCount(1);
   await expect(dialog).toContainText('Q3 5:36');
+});
+
+test('XML clip lists recover nearby shots and continuous clock estimates with clear timing labels', async ({ page, context }) => {
+  await setup(page, context, undefined, undefined, [
+    { period: 3, clock: '5:31', actionType: '3pt', teamId: 1610612754, personId: 99, timeActual: '2026-12-11T00:00:00Z' },
+    { period: 3, clock: '4:40', actionType: '2pt', teamId: 1610612764, personId: 42, timeActual: '2026-12-11T00:01:00Z' },
+    { period: 3, clock: '4:30', actionType: 'foul', personId: 99, timeActual: '2026-12-11T00:01:10Z' },
+  ]);
+  await upload(page, xml.replace('</ALL_INSTANCES>', '<Instance Player="Trae Young" Code="Paint &amp; Kick" Period="3" GameTime="00:07:24" /></ALL_INSTANCES>'));
+  await page.getByRole('table', { name: 'Finishing Possessions', exact: true }).locator('tbody').getByRole('button', { name: /Box Out 2 — view plays/ }).click();
+  let dialog = page.getByRole('dialog', { name: 'Trae Young · Box Out' });
+  await expect(dialog).toContainText('Nearby shot · Q3 5:31 (approximate)');
+  await expect(dialog.getByRole('button', { name: 'Open first clip' })).toBeEnabled();
+  const popup = context.waitForEvent('page');
+  await dialog.getByRole('button', { name: 'Open first clip' }).click();
+  const video = await popup; await video.waitForURL('https://clips.nba.com/**');
+  expect(new URL(video.url()).searchParams.get('inTime')).toBe('19000000');
+  expect(new URL(video.url()).searchParams.get('outTime')).toBe('19001000');
+  await page.bringToFront(); await dialog.getByRole('button', { name: 'Close play list' }).click();
+  await page.getByRole('table', { name: 'Creating Advantages', exact: true }).locator('tbody').getByRole('button', { name: /Paint & Kick 1 — view plays/ }).click();
+  dialog = page.getByRole('dialog', { name: 'Trae Young · Paint & Kick' });
+  await expect(dialog).toContainText('Running-clock estimate');
+  await dialog.getByRole('button', { name: 'Open first clip' }).click();
+  await expect.poll(() => new URL(video.url()).searchParams.get('inTime')).toBe('19010400');
+  expect(context.pages()).toHaveLength(2);
 });
