@@ -182,13 +182,22 @@ The source policy is applied after XML parsing; imported values never bypass it.
 
 ### KPI XML test uploads and clip lists
 
-The KPI page and expanded dashboard KPI panel have an **Upload XML** control and
-sample export. Imports are per-game browser previews under the new
-`kpi-xml-preview:v1:<gameId>` key; they do not publish shared data or modify saved
-rotation charts. A new valid file replaces the preview, never appends counts.
-Malformed XML, entity declarations, files over 5 MB/20,000 instances and explicit
-GameID mismatches are rejected while retaining the previous import. Clear import
-removes this game's preview. Browser storage failure is disclosed.
+The KPI page and expanded dashboard KPI panel use dedicated shared Supabase
+`game_kpi_reports` rows. Upload XML, Replace XML and Delete XML apply to that game
+for all viewers; the current filename stays visible. The complete decoded XML,
+field/player mappings and manual entries persist in the database, independently
+of browser caches. Source parsing/validation happens before publication. Failed
+replacements retain the shared file. File IDs and per-cell preconditions protect
+concurrent edits; deletion removes the stored XML text and leaves a tombstone so
+old browser previews cannot restore it. Old local previews are never auto-published.
+
+The bounded `mutate_game_kpi_report` RPC follows the existing public dashboard
+collaboration model. Clients cannot directly update the table. Metadata-only
+polls every ten seconds (and on focus/reconnection) fetch XML content only when
+its file ID changes. Manual saves send a single small cell update, never the
+whole XML. Failed manual edits keep an explicitly unsaved device draft for retry.
+The additive deployment includes rolled-back upload/replace/delete, independent
+cell, zero, stale-write and game-isolation checks; rotations state is untouched.
 
 `kpiXml.js` supports case-insensitive flat instance fields/attributes and
 Sportscode-style `<label><group>Player</group><text>...</text></label>` values.
@@ -197,6 +206,7 @@ columns; known unambiguous names are suggested. Each mapped instance counts once
 per player/metric; missing metrics remain blank. Names are supplied by the XML;
 only exact unique full-name or jersey/surname matches resolve NBA identity
 without a manual player selection. Official values are applied after import.
+Manual Poss # and Shot Att # fields override XML values and are shared per game.
 Scores, ratings and season averages still await the owner's calculation criteria.
 
 Period 1–4 uses a 12-minute elapsed GameTime; period 5+ uses five-minute overtime.

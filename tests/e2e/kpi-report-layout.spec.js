@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { mockSharedKpiReports } from '../fixtures/sharedKpiReports.js';
 import { minutesFixture } from '../fixtures/minutesExplorer.js';
 
 const titles = ['Finishing Possessions', 'Creating Advantages', 'Defensive Activity', 'Totals'];
@@ -14,6 +15,7 @@ async function setup(page) {
   }, { gameId: game.gameId, preserved });
   await page.route('**/game-metadata', route => route.fulfill({ json: route.request().postDataJSON().minutesGameId ? { minutes } : { game } }));
   await page.route('**/rest/v1/**', route => route.fulfill({ json: [] }));
+  await mockSharedKpiReports(page);
   await page.goto(`/#/g/${game.gameId}/kpis`);
   await expect(page.getByRole('heading', { name: 'Game KPI Tables' })).toBeVisible();
   return game;
@@ -43,6 +45,10 @@ test('four blank KPI reports match the examples while the three existing metric 
   await expect.poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('aria-label'))).toBe('Game KPI reports');
   await reports.getByRole('button', { name: 'Exit Full Screen', exact: true }).click();
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const area of await reports.getByRole('region', { name: /table scroll area/ }).all()) {
+    expect(await area.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.documentElement.dataset.theme = 'light');
   await reports.screenshot({ path: testInfo.outputPath('kpi-reports-mobile-light.png') });

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { mockSharedKpiReports } from '../fixtures/sharedKpiReports.js';
 import { minutesFixture } from '../fixtures/minutesExplorer.js';
 const xml = `<file><ALL_INSTANCES>
 <instance><code>Box Out</code><label><group>Player</group><text>Trae Young</text></label><label><group>Period</group><text>3</text></label><label><group>GameTime</group><text>00:06:24</text></label></instance>
@@ -6,7 +7,7 @@ const xml = `<file><ALL_INSTANCES>
 <Instance Player="Trae Young" Code="DREB" Period="3" GameTime="00:06:24" />
 <Instance Player="Trae Young" Code="Unfamiliar Tag" Period="3" GameTime="00:06:24" />
 </ALL_INSTANCES></file>`;
-async function setup(page, context) {
+async function setup(page, context, sharedBackend) {
   const { game } = minutesFixture();
   game.gameId = '0022601218'; game.gameStatus = 3;
   game.feedAvailability = { source: 'nba-api', limited: true, playByPlay: true };
@@ -15,11 +16,26 @@ async function setup(page, context) {
   game.playByPlayActions = ['5:36', '5:00'].map((clock, i) => ({ period: 3, clock, timeActual: `2026-12-11T00:0${i}:00Z`, personId: 42, teamId: 1610612764, actionType: 'rebound', subType: 'defensive', actionNumber: i + 1 }));
   await page.route('**/game-metadata', route => route.fulfill({ json: { game: { ...game, gameId: route.request().postDataJSON().primaryGameId || game.gameId } } }));
   await page.route('**/rest/v1/**', route => route.fulfill({ json: [] }));
+  const backend = await mockSharedKpiReports(page, sharedBackend);
   await context.route('https://clips.nba.com/**', route => route.fulfill({ contentType: 'text/html', body: 'Video' }));
   await page.goto(`/#/g/${game.gameId}/kpis`);
   await expect(page.getByRole('heading', { name: 'Game KPI Tables' })).toBeVisible();
+  return backend;
 }
-const upload = (page, text = xml) => page.getByLabel('Upload KPI XML').setInputFiles({ name: 'test-kpi.xml', mimeType: 'text/xml', buffer: Buffer.from(text) });
+const upload = async (page, text = xml, name = 'test-kpi.xml') => {
+  const replace = page.getByLabel('Replace KPI XML');
+  const initial = page.getByLabel('Upload KPI XML');
+  await expect.poll(async () => await replace.isEnabled() || await initial.isEnabled()).toBe(true);
+  await (await replace.isEnabled() ? replace : initial).setInputFiles({ name, mimeType: 'text/xml', buffer: Buffer.from(text) });
+  await expect.poll(async () => await replace.isEnabled() || await initial.isEnabled()).toBe(true);
+};
+const deleteXml = async page => { page.once('dialog', dialog => dialog.accept()); await page.getByRole('button', { name: 'Delete XML', exact: true }).click(); };
+async function rawReport(page, backend) {
+  return page.evaluate(async row => {
+    const { buildXmlKpiReport, parseKpiXml } = await import('/nbadash/src/kpiXml.js');
+    return buildXmlKpiReport({ parsed: parseKpiXml(row.xml_text), ...row.config });
+  }, backend.store.get('0022601218'));
+}
 
 test('XML populates event counts, keeps official stats, maps tags, persists, and uses one video tab', async ({ page, context }, testInfo) => {
   await setup(page, context);
@@ -58,7 +74,7 @@ test('XML populates event counts, keeps official stats, maps tags, persists, and
   await page.reload();
   await expect(row.locator('td').nth(9)).toHaveText('1');
   await page.getByRole('region', { name: 'Game KPI reports', exact: true }).screenshot({ path: testInfo.outputPath('kpi-xml-import.png') });
-  await page.getByRole('button', { name: 'Clear import' }).click();
+  await deleteXml(page);
   await expect(finishing).toContainText('No player data loaded.');
 });
 
@@ -91,15 +107,16 @@ test('bad XML and wrong-game imports preserve the previous test report', async (
 });
 
 if (process.env.KPI_AUDIT_XML) test('the supplied Habits export produces the verified player-only KPI counts', async ({ page, context }, testInfo) => {
-  await setup(page, context);
+  const backend = await setup(page, context);
+  await expect(page.getByLabel('Upload KPI XML')).toBeEnabled();
   await page.getByLabel('Upload KPI XML').setInputFiles(process.env.KPI_AUDIT_XML);
   await expect(page.getByText(/Habits export recognized: 458 player instances/)).toBeVisible();
-  const raw = await page.evaluate(async () => {
-    const { buildXmlKpiReport } = await import('/nbadash/src/kpiXml.js');
-    const upload = JSON.parse(localStorage.getItem('kpi-xml-preview:v1:0022601218'));
+  const raw = await page.evaluate(async row => {
+    const { buildXmlKpiReport, parseKpiXml } = await import('/nbadash/src/kpiXml.js');
+    const upload = { parsed: parseKpiXml(row.xml_text), ...row.config };
     const report = buildXmlKpiReport(upload);
     return { profile: upload.parsed.profile, instances: upload.parsed.instances.length, rows: Object.fromEntries(['finishingPossessions', 'creatingAdvantages', 'defensiveActivity'].map(s => [s, report[s].rows.map(r => ({ player: r.player, values: r.values }))])), totals: Object.fromEntries(['finishingPossessions', 'creatingAdvantages', 'defensiveActivity'].map(s => [s, report[s].totals])) };
-  });
+  }, backend.store.get('0022601218'));
   await testInfo.attach('habits-kpi-audit.json', { body: JSON.stringify(raw, null, 2), contentType: 'application/json' });
   expect(raw.instances).toBe(2397);
   expect(raw.rows.finishingPossessions).toHaveLength(9);
@@ -118,15 +135,12 @@ if (process.env.KPI_AUDIT_XML) test('the supplied Habits export produces the ver
 });
 
 test('Habits label groups preserve signs, exclude timeline copies, and deduplicate cross-group rebounds', async ({ page, context }) => {
-  await setup(page, context);
+  const backend = await setup(page, context);
   const labels = pairs => pairs.map(([group, text]) => `<label><group>${group}</group><text>${text}</text></label>`).join('');
   const instance = (code, start, pairs) => `<instance><code>${code}</code><start>${start}</start><end>${start + 8}</end>${labels([['Player', '#3 YOUNG'], ['Period', '3'], ['GameTime', '00:06:24'], ...pairs])}</instance>`;
   const xml = `<file>${instance('#3 YOUNG', 100, [['Defensive Rebounding', '+ BOX OUT']])}${instance('#3 YOUNG', 110, [['Defensive Rebounding', '- BOX OUT']])}${instance('#3 YOUNG', 120, [['Create and Keep Advantage', 'SCR / CUT / RS']])}${instance('#3 YOUNG', 130, [['Disruptions and Ball Pressure', 'SCREENED']])}${instance('#3 YOUNG MINUTES', 140, [['Defensive Rebounding', '+ BOX OUT']])}${instance('Full Game', 150, [['Defensive Rebounding', '+ BOX OUT']])}${instance('#3 YOUNG', 160, [['Offensive Rebounding', 'OREB']])}${instance('#3 YOUNG', 160.2, [['Rebounding', 'OREB']])}</file>`;
   await upload(page, xml);
-  const raw = await page.evaluate(async () => {
-    const { buildXmlKpiReport } = await import('/nbadash/src/kpiXml.js');
-    return buildXmlKpiReport(JSON.parse(localStorage.getItem('kpi-xml-preview:v1:0022601218')));
-  });
+  const raw = await rawReport(page, backend);
   expect(raw.finishingPossessions.rows).toHaveLength(1);
   expect(raw.finishingPossessions.rows[0].player).toBe('#3 YOUNG');
   expect(raw.finishingPossessions.totals.boxOut).toBe(1);
@@ -149,6 +163,7 @@ test('manual possessions and shot attempts persist per game and player, includin
   await offensePoss.fill('85'); await defensePoss.fill('0');
   const finishing = page.getByRole('table', { name: 'Finishing Possessions', exact: true });
   await expect(finishing.locator('tfoot tr').first().locator('td').nth(0)).toHaveText('71');
+  await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
   await page.reload();
   await expect(defenseShots).toHaveValue('71');
   await expect(offenseShots).toHaveValue('63');
@@ -156,7 +171,7 @@ test('manual possessions and shot attempts persist per game and player, includin
   await expect(defensePoss).toHaveValue('0');
   await defenseShots.fill('');
   await expect(finishing.locator('tfoot tr').first().locator('td').nth(0)).toHaveText('');
-  await page.getByRole('button', { name: 'Clear import' }).click();
+  await deleteXml(page);
   await upload(page);
   await expect(offensePoss).toHaveValue('85');
   await expect(defenseShots).toHaveValue('');
@@ -165,4 +180,75 @@ test('manual possessions and shot attempts persist per game and player, includin
   await expect(offensePoss).toHaveValue('');
   await page.goto('/#/g/0022601218/kpis');
   await expect(offensePoss).toHaveValue('85');
+});
+
+ test('shared XML, mappings and manual entries appear in a fresh browser and deletion never restores a local preview', async ({ page, context, browser }) => {
+  const backend = await setup(page, context);
+  await upload(page, xml, 'shared-habits.xml');
+  await expect(page.getByRole('link', { name: 'Sample XML' })).toHaveCount(0);
+  await expect(page.getByLabel('Upload KPI XML')).toBeDisabled();
+  await expect(page.getByLabel('Replace KPI XML')).toBeEnabled();
+  const fresh = await browser.newContext({ baseURL: 'http://127.0.0.1:4174/nbadash/' });
+  const viewer = await fresh.newPage();
+  await setup(viewer, fresh, backend);
+  await expect(viewer.getByText('Current XML: shared-habits.xml', { exact: true })).toBeVisible();
+  await expect(viewer.getByRole('table', { name: 'Finishing Possessions', exact: true }).locator('tbody')).toContainText('Trae Young');
+  const beforeXmlReads = backend.requests.filter(r => r.select === 'xml_text').length;
+  await page.getByRole('spinbutton', { name: 'Trae Young: Creating Advantages · Poss #', exact: true }).fill('85');
+  await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
+  await viewer.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(viewer.getByRole('spinbutton', { name: 'Trae Young: Creating Advantages · Poss #', exact: true })).toHaveValue('85');
+  expect(backend.requests.filter(r => r.select === 'xml_text').length).toBe(beforeXmlReads);
+  await upload(page, xml.replaceAll('Trae Young', 'New Player'), 'replacement.xml');
+  await viewer.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(viewer.getByText('Current XML: replacement.xml', { exact: true })).toBeVisible();
+  await deleteXml(page);
+  await viewer.evaluate(() => { localStorage.setItem('kpi-xml-preview:v1:0022601218', '{"fileName":"stale.xml","parsed":{"instances":[{}],"fieldNames":[]}}'); window.dispatchEvent(new Event('focus')); });
+  await expect(viewer.getByText('No XML uploaded', { exact: true })).toBeVisible();
+  await viewer.reload();
+  await expect(viewer.getByText('No XML uploaded', { exact: true })).toBeVisible();
+  expect(backend.store.get('0022601218').xml_text).toBeNull();
+  await fresh.close();
+});
+
+test('failed replacements keep the shared file and failed manual edits stay available for an explicit retry', async ({ page, context }) => {
+  const backend = await setup(page, context);
+  await upload(page, xml, 'original.xml');
+  backend.failWrites = true;
+  await upload(page, xml.replaceAll('Trae Young', 'Unsaved Player'), 'failed.xml');
+  await expect(page.getByText('Current XML: original.xml', { exact: true })).toBeVisible();
+  expect(backend.store.get('0022601218').file_name).toBe('original.xml');
+  const input = page.getByRole('spinbutton', { name: 'Trae Young: Creating Advantages · Poss #', exact: true });
+  await input.fill('85');
+  await expect(page.getByRole('button', { name: 'Retry entries', exact: true })).toBeVisible();
+  await expect(input).toHaveValue('85');
+  expect(backend.store.get('0022601218').manual_entries['TRAE YOUNG']).toBeUndefined();
+  backend.failWrites = false;
+  await page.getByRole('button', { name: 'Retry entries', exact: true }).click();
+  await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
+  expect(backend.store.get('0022601218').manual_entries['TRAE YOUNG']['creatingAdvantages.possessions']).toBe(85);
+});
+
+ test('a concurrent replacement wins over a stale replace/delete without displaying the losing XML', async ({ page, context }) => {
+  const backend = await setup(page, context);
+  await upload(page, xml, 'original.xml');
+  backend.beforeWrite = p => {
+    if (p.p_action !== 'replace') return;
+    backend.beforeWrite = null;
+    const row = backend.store.get('0022601218');
+    backend.store.set('0022601218', { ...row, revision: row.revision + 1, file_id: 'other-file', file_name: 'other-user.xml', xml_text: xml.replaceAll('Trae Young', 'Other Player') });
+  };
+  await upload(page, xml.replaceAll('Trae Young', 'Losing Player'), 'losing.xml');
+  await expect(page.getByText('Current XML: other-user.xml', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Finishing Possessions', exact: true }).locator('tbody')).toContainText('Other Player');
+  await expect(page.getByRole('table', { name: 'Finishing Possessions', exact: true }).locator('tbody')).not.toContainText('Losing Player');
+  backend.beforeWrite = p => {
+    if (p.p_action !== 'delete') return;
+    backend.beforeWrite = null;
+    const row = backend.store.get('0022601218');
+    backend.store.set('0022601218', { ...row, revision: row.revision + 1, file_id: 'newer-file', file_name: 'newest.xml' });
+  };
+  await deleteXml(page);
+  await expect(page.getByText('Current XML: newest.xml', { exact: true })).toBeVisible();
+  expect(backend.store.get('0022601218').xml_text).not.toBeNull();
 });

@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { KPI_REPORT_SECTIONS } from "../kpiReportDefinitions.js";
 import { applyOfficialKpiStats, NBA_KPI_FIELDS } from "../kpiOfficialStats.js";
-import { applyManualKpiDenominators, manualKpiPlayerKey, manualKpiStorageKey, parseManualKpiCount } from "../kpiManualDenominators.js";
+import { applyManualKpiDenominators, parseManualKpiCount } from "../kpiManualDenominators.js";
+import { useSharedKpiReport } from "../useSharedKpiReport.js";
 import KpiXmlUploader from "./KpiXmlUploader.jsx";
 import BoxScoreClipsDialog from "./BoxScoreClipsDialog.jsx";
 import { buildXmlKpiReport } from "../kpiXml.js";
@@ -17,13 +18,13 @@ function cellValue(value) {
   return typeof value === "string" ? value : "";
 }
 
-function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, editManual }) {
+function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, editManual, manualDisabled }) {
   const valueCell = (column, value, row) => {
     if (column.manual) {
       if (!row) return cellValue(value);
       const label = `${row.player}: ${definition.title} · ${column.label}${column.context ? ` (${column.context})` : ""}`;
       return <input className={styles.manualCount} type="number" min="0" step="1" inputMode="numeric" aria-label={label}
-        placeholder="Enter" value={value ?? ""} onChange={event => editManual(row, definition.key, column.key, event.target.value)} />;
+        disabled={manualDisabled} placeholder="Enter" value={value ?? ""} onChange={event => editManual(row, definition.key, column.key, event.target.value)} />;
     }
     const key = kpiClipKey(definition.key, column.key, row?.id);
     const entries = clipIndex.get(key) || [];
@@ -41,7 +42,7 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
       {definition.subtitle && <span>{definition.subtitle}</span>}
     </header>
     <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={`${definition.title} table scroll area`}>
-      <table className={`${styles.table} ${definition.key === "totals" ? styles.totalsTable : ""}`}>
+      <table className={`${styles.table} ${styles[definition.key] || ""} ${definition.key === "totals" ? styles.totalsTable : ""}`}>
         <caption className={styles.visuallyHidden}>{definition.title}</caption>
         <thead><tr>
           <th scope="col" className={styles.player}>Player</th>
@@ -70,39 +71,18 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
 
 // XML supplies row membership and event counts; NBA-owned columns are applied last.
 export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, compact = false }) {
-  const storageKey = `kpi-xml-preview:v1:${gameId}`;
-  const [upload, setUpload] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey));
-      return saved?.parsed?.instances?.length && Array.isArray(saved.parsed.fieldNames) ? saved : null;
-    } catch { return null; }
-  });
-  const [storageError, setStorageError] = useState("");
+  const shared = useSharedKpiReport(gameId);
+  const upload = shared.upload;
   const [selection, setSelection] = useState(null);
-  const [manualEntries, setManualEntries] = useState(() => {
-    try {
-      const stored = JSON.parse(localStorage.getItem(manualKpiStorageKey(gameId)));
-      return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
-    } catch { return {}; }
-  });
   const [manualError, setManualError] = useState("");
   const editManual = (row, section, column, raw) => {
     const count = parseManualKpiCount(raw);
-    if (raw !== "" && count === undefined) { setManualError("Enter a non-negative whole number for possessions and shot attempts."); return; }
-    const key = manualKpiPlayerKey(row.player);
-    const next = { ...manualEntries, [key]: { ...manualEntries[key], [`${section}.${column}`]: count ?? "" } };
-    setManualEntries(next); setManualError("");
-    try { localStorage.setItem(manualKpiStorageKey(gameId), JSON.stringify(next)); }
-    catch { setManualError("The entry is available in this view but could not be saved. Keep this page open."); }
-  };
-  const updateUpload = value => {
-    setUpload(value); setSelection(null); setStorageError("");
-    try { if (value) localStorage.setItem(storageKey, JSON.stringify(value)); else localStorage.removeItem(storageKey); }
-    catch { setStorageError("The import is available in this view, but browser storage is full or unavailable. Keep this page open."); }
+    if (raw !== "" && (count === undefined || count > 1000000)) { setManualError("Enter a non-negative whole count up to 1000000."); return; }
+    setManualError(""); shared.editManual(row, section, column, count ?? "");
   };
   const importedReport = useMemo(() => upload ? buildXmlKpiReport(upload, game) : report, [upload, game, report]);
   const nbaReport = useMemo(() => applyOfficialKpiStats(importedReport, game, gameId), [importedReport, game, gameId]);
-  const officialReport = useMemo(() => applyManualKpiDenominators(nbaReport, manualEntries), [nbaReport, manualEntries]);
+  const officialReport = useMemo(() => applyManualKpiDenominators(nbaReport, shared.manualEntries), [nbaReport, shared.manualEntries]);
   const clipIndex = useMemo(() => buildKpiClipIndex(officialReport, String(game?.gameId) === String(gameId) ? game : undefined), [officialReport, game, gameId]);
   const root = useRef(null);
   const [error, setError] = useState("");
@@ -116,13 +96,15 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
       <button type="button" className={styles.fullscreenButton} onClick={openFullscreen}>Full Screen</button>
       <button type="button" className={styles.exitFullscreen} onClick={() => { void document.exitFullscreen(); }}>Exit Full Screen</button>
     </div>
-    <KpiXmlUploader gameId={gameId} game={game} upload={upload} onChange={updateUpload} />
-    <p className={styles.manualHint}>Enter Poss # and Shot Att # directly in each player row. Manual entries are saved for this game on this browser; totals appear when every player has an entry.</p>
+    <KpiXmlUploader gameId={gameId} game={game} upload={upload} onChange={shared.changeConfig} onFile={shared.changeFile} ready={shared.ready} saving={shared.busy} />
+    <p className={styles.manualHint}>Enter Poss # and Shot Att # directly in each player row. Manual entries are shared for this game; totals appear when every player has an entry.</p>
     {manualError && <p role="alert">{manualError}</p>}
-    {storageError && <p role="alert">{storageError}</p>}
+    <p className={styles.manualHint} role="status">{!shared.ready ? "Loading shared KPI data…" : shared.busy ? "Saving shared KPIs…" : shared.pending ? "Unsaved manual entries are kept on this device." : "Shared KPI data is up to date."}</p>
+    {shared.error && <p role="alert">{shared.error} <button type="button" onClick={shared.refresh} disabled={shared.busy}>Reload shared KPIs</button></p>}
+    {shared.pending > 0 && !shared.busy && <button type="button" onClick={shared.retryEntries} disabled={!shared.ready || !upload}>Retry entries</button>}
     {error && <p role="alert">{error}</p>}
     <div className={styles.stack}>{KPI_REPORT_SECTIONS.map((definition) => <ReportTable key={definition.key}
-      definition={definition} data={officialReport?.[definition.key]} seasonGames={officialReport?.seasonGames} clipIndex={clipIndex} select={setSelection} editManual={editManual} />)}</div>
+      definition={definition} data={officialReport?.[definition.key]} seasonGames={officialReport?.seasonGames} clipIndex={clipIndex} select={setSelection} editManual={editManual} manualDisabled={!shared.ready || !upload} />)}</div>
     {selection && <BoxScoreClipsDialog key={selection.key} selection={selection} entries={clipIndex.get(selection.key) || []} segmentLabel="Full game · KPI" onClose={() => setSelection(null)} />}
   </section>;
 }

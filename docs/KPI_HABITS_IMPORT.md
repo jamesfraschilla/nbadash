@@ -50,9 +50,9 @@ All nine jersey/surname labels were resolved uniquely against the live NBA game
 
 Poss # (offense and defense) and Shot Att # (offense and defense) are manually
 entered in each player row. They never come from XML or NBA estimates. Entries
-are stored per game/player label on this browser in the independent
-`kpi-manual-denominators:v1:<gameId>` key, and survive row reordering, NBA identity
-mapping changes, XML replacement and Clear import. Clearing an individual field
+are stored per game/player label in shared `game_kpi_reports` state, and survive
+row reordering, NBA identity mapping changes, XML replacement and XML deletion.
+Failed edits keep an unsaved browser draft until explicitly retried. Clearing an individual field
 removes that value; zero is a valid entered count. Totals are shown only when all
 listed players have an entry. Manual inputs carry no invented clip timestamps.
 Final weighted-score/rating criteria remain separate from denominator entry.

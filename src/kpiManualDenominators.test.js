@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyManualKpiDenominators, manualKpiPlayerKey, manualKpiStorageKey, parseManualKpiCount } from './kpiManualDenominators.js';
+import { applyManualKpiDenominators, manualKpiPlayerKey, parseManualKpiCount } from './kpiManualDenominators.js';
 
 const fixture = () => ({ finishingPossessions: { rows: [
   { id: 'a', player: '#3 YOUNG', values: { defShotAttempts: 999, dreb: 5 } },
@@ -23,9 +23,8 @@ test('manual denominators override XML and sum only when every player has a vali
   report.finishingPossessions.rows.reverse();
   assert.equal(applyManualKpiDenominators(report, entries).finishingPossessions.rows[1].values.defShotAttempts, 71);
 });
-test('entry identity survives NBA mapping/row order changes; game scopes differ and blanks are not zero', () => {
+test('entry identity survives NBA mapping/row order changes and blanks are not zero', () => {
   assert.equal(manualKpiPlayerKey(' #3  Young '), '#3 YOUNG');
-  assert.notEqual(manualKpiStorageKey('one'), manualKpiStorageKey('two'));
   assert.equal(parseManualKpiCount('0'), 0);
   assert.equal(parseManualKpiCount('71'), 71);
   for (const invalid of ['', '-1', '1.5', '1e2', 'NaN', Infinity, null]) assert.equal(parseManualKpiCount(invalid), undefined);

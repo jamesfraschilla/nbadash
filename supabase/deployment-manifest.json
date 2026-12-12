@@ -165,6 +165,11 @@
       "order": 33,
       "path": "supabase/rotation_history_and_preferences.sql",
       "sha256": "0500c0e34434d7d1f4f847871e539e43a23c41c7488154be9cfa367882588ae4"
+    },
+    {
+      "order": 34,
+      "path": "supabase/game_kpi_reports.sql",
+      "sha256": "7bed96ea0b267630f4503c6bc5803a356ad808ae035910ba872e354cc48e0d86"
     }
   ],
   "edgeConfigSha256": "7b9690e0024e4d2fcf942abd790a503ba4ef9b47ef24e40e00f7f1d5b99a4cb2",

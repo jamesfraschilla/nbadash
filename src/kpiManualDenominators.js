@@ -1,7 +1,6 @@
 import { KPI_REPORT_SECTIONS } from './kpiReportDefinitions.js';
 
 export const manualKpiPlayerKey = player => String(player || '').trim().replace(/\s+/g, ' ').toUpperCase();
-export const manualKpiStorageKey = gameId => `kpi-manual-denominators:v1:${gameId}`;
 export function parseManualKpiCount(value) {
   if (value === '') return undefined;
   if (!/^\d+$/.test(String(value))) return undefined;

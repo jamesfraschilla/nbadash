@@ -56,3 +56,16 @@
 .manualCount:focus { outline: 2px solid var(--text); outline-offset: 1px; }
 .manualCount::placeholder { color: var(--muted); font-size: 12px; }
 .manualHint { margin: -4px 0 18px; color: var(--muted); font-size: 12px; }
+/* Fit ordinary desktop windows; keep a readable floor before horizontal scroll. */
+.table { min-width: 1080px; font-size: 13px; }
+.table .player { width: 140px; padding-left: 12px; }
+.table th, .table td { padding: 9px 6px; }
+.table thead th { font-size: 11px; }
+.table thead th > span { text-wrap: balance; }
+.creatingAdvantages, .defensiveActivity { min-width: 960px; }
+.totalsTable { min-width: 650px; }
+.totalsTable .player { width: 140px; }
+.mappingGrid { border: 0; padding: 0; min-width: 0; }
+.disabled { opacity: .5; cursor: default; }
+.importActions button:disabled { opacity: .5; cursor: default; }
+.importActions > span { min-width: 0; overflow-wrap: anywhere; flex: 1 1 220px; }

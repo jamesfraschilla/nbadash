@@ -147,6 +147,17 @@ jobs:
             "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query"
       - name: Inspect rotation schema and refresh API visibility
         run: node scripts/check-rotation-schema.mjs
+      - name: Add shared game KPI XML storage and verify atomic operations
+        run: |
+          for migration in supabase/game_kpi_reports.sql scripts/verify-kpi-reports-rollback.sql; do
+          jq -n --rawfile query "$migration" '{query: $query}' |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data-binary @- \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query"
+          done
       - name: Attest database after automatic migrations succeed
         run: node scripts/verify-supabase-production.mjs --record-database
       - name: Refuse deployment when database scripts are not attested in production
