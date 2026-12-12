@@ -107,10 +107,18 @@ a separate review issue and does not change a published challenge outcome.
 On December 12, fresh official PDFs verified eight incorrect regular-season
 outcomes. Those eight authoritative rows and ten PBP siblings were corrected;
 the extra two siblings were preseason records whose official rows were already
-correct. Washington's game 0022600205 Q4 10:01 challenge and game 0022600337 Q4 2:48
-challenge are unsuccessful. Its competitive season summary is 10 successful
-out of 20, with all 30 team and 85 official summaries reconciled afterward.
-Evidence: `output/audit-repairs/20261212-challenge-outcomes/verification.json`.
+correct. Washington's game 0022600205 Q4 10:01 challenge remains unsuccessful. The owner
+subsequently identified an error in the report for game 0022600337 Q4 2:48:
+that challenge is **successful** as a one-off exception. Washington's corrected
+competitive season summary is 11 successful out of 20 (55%).
+Evidence: `output/audit-repairs/20261212-challenge-outcomes/verification.json`;
+one-off correction: `output/audit-repairs/20261212-challenge0337-exception/`.
+
+The exception lives in `source_payload.challengeOutcomeOverride`, with the exact
+season, game, challenging team, period, clock, outcome and owner-provided reason.
+It overrides only the outcome during imports/reconciliation and is protected
+from the daily PDF outcome audit. Referee attribution and its review flags remain
+independent. Other challenges continue using normal official-report precedence.
 
 ## Transition and half-court efficiency
 

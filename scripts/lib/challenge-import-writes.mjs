@@ -1,4 +1,4 @@
-import { resolvedChallengeOutcome } from "../../src/officiatingChallengeOutcome.js";
+import { resolvedChallengeOutcome, challengeOutcomeOverride } from "../../src/officiatingChallengeOutcome.js";
 import { randomUUID } from "node:crypto";
 import { challengeLinkIdentity } from "../../src/officiatingChallengeLinks.js";
 
@@ -13,8 +13,8 @@ export function prepareChallengeImportWrites(rows, existingRows, makeId = random
   const writes = rows.map(row => {
     const existing = existingByKey.get(challengeNaturalKey(row));
     const evidenceRows = existingRows.filter(candidate => challengeLinkIdentity(candidate) === challengeLinkIdentity(row)
-      && (candidate.source_payload?.gamebookChallenge || ["manual", "verified"].includes(candidate.review_status)));
-    const evidence = existing && (existing.source_payload?.gamebookChallenge || ["manual", "verified"].includes(existing.review_status))
+      && (candidate.source_payload?.gamebookChallenge || challengeOutcomeOverride(candidate) || ["manual", "verified"].includes(candidate.review_status)));
+    const evidence = existing && (existing.source_payload?.gamebookChallenge || challengeOutcomeOverride(existing) || ["manual", "verified"].includes(existing.review_status))
       ? existing : evidenceRows.length === 1 ? evidenceRows[0] : null;
     if (!existing) inserted++;
     // Mixed-key bulk upserts serialize omitted IDs as NULL. Every row needs an

@@ -44,3 +44,18 @@ test("reimports use the explicit PDF outcome instead of retaining a stale gamebo
     assert.equal(prepareChallengeImportWrites([incoming], [{ ...existing, review_status }]).writes[0].challenge_outcome, "successful");
   }
 });
+
+test("an outcome-only exception survives PDF replacement and gamebook reconciliation", async () => {
+  const { reconcileGamebookChallenge } = await import("./officiatingGamebookChallenges.js");
+  const row = { ...base, game_id: "0022600337", game_clock: "02:48.0", season: "2026-27", challenge_outcome: "successful",
+    id: "one-off", review_status: "needs_review", whistling_official_id: null, source_payload: {
+      challengeOutcomeOverride: { source: "owner-correction", season: "2026-27", game_id: "0022600337",
+        challenging_team: "WAS", period: 4, game_clock: "02:48.0", outcome: "successful", reason: "Report error confirmed by owner" } } };
+  const incoming = { ...row, source_payload: { pdfRow: { challenge_outcome: "Unsuccessful" } }, challenge_outcome: "unsuccessful" };
+  const [saved] = prepareChallengeImportWrites([incoming], [row]).writes;
+  assert.equal(saved.challenge_outcome, "successful");
+  assert.equal(saved.review_status, "needs_review");
+  assert.equal(saved.whistling_official_id, null);
+  assert.equal(reconcileGamebookChallenge(saved, [], [], "book").challenge_outcome, "successful");
+  assert.equal(prepareChallengeImportWrites([incoming], []).writes[0].challenge_outcome, "unsuccessful");
+});

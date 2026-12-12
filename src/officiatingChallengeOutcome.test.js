@@ -32,3 +32,17 @@ test("manual decisions and officials marked verified are protected", () => {
     assert.equal(plan.conflicts[0].reason, "protected-manual-decision");
   }
 });
+
+test("the owner's WAS Q4 2:48 exception survives outcome audits without certifying whistle attribution", () => {
+  const corrected = { ...pdf, game_id: "0022600337", game_clock: "02:48.0", review_status: "needs_review",
+    whistling_official_id: null, challenge_outcome: "successful", source_payload: { ...pdf.source_payload,
+      pdfRow: { ...pdf.source_payload.pdfRow, game_id: "0022600337", game_clock: "02:48.0" },
+      challengeOutcomeOverride: { source: "owner-correction", season: "2026-27", game_id: "0022600337",
+        challenging_team: "WAS", period: 4, game_clock: "02:48.0", outcome: "successful", reason: "Owner confirms report error" } } };
+  const plan = planChallengeOutcomeRepairs([corrected]);
+  assert.equal(plan.changes.length, 0);
+  assert.equal(plan.conflicts[0].reason, "protected-outcome-exception");
+  assert.equal(corrected.review_status, "needs_review");
+  assert.equal(planChallengeOutcomeRepairs([{ ...corrected, source_payload: { ...corrected.source_payload,
+    challengeOutcomeOverride: { ...corrected.source_payload.challengeOutcomeOverride, game_id: "0022600205" } } }]).changes.length, 1);
+});

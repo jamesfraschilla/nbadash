@@ -6,6 +6,17 @@ const outcome = value => {
 };
 export const protectedChallengeDecision = row => ["manual", "verified"].includes(row.review_status);
 
+// An outcome-only owner correction must not certify referee attribution.
+export function challengeOutcomeOverride(row) {
+  const override = row.source_payload?.challengeOutcomeOverride;
+  if (!override || override.source !== "owner-correction" || !override.reason
+    || override.season !== row.season || !override.game_id || !override.challenging_team
+    || !override.period || !override.game_clock
+    || challengeLinkIdentity(override).includes("NaN")
+    || challengeLinkIdentity(override) !== challengeLinkIdentity(row)) return null;
+  return outcome(override.outcome);
+}
+
 // The report's explicit Challenge Outcome is distinct from a changed call
 // classification (e.g. offensive foul corrected to loose-ball foul).
 export function officialChallengeOutcome(row) {
@@ -20,7 +31,7 @@ export function officialChallengeOutcome(row) {
 
 export function resolvedChallengeOutcome(row) {
   return protectedChallengeDecision(row) ? row.challenge_outcome
-    : officialChallengeOutcome(row) || row.challenge_outcome;
+    : challengeOutcomeOverride(row) || officialChallengeOutcome(row) || row.challenge_outcome;
 }
 
 export function planChallengeOutcomeRepairs(rows) {
@@ -46,8 +57,8 @@ export function planChallengeOutcomeRepairs(rows) {
     }
     const next = [...outcomes][0];
     if (row.challenge_outcome === next) continue;
-    if (protectedChallengeDecision(row)) {
-      conflicts.push({ id: row.id, reason: "protected-manual-decision", officialOutcome: next });
+    if (protectedChallengeDecision(row) || challengeOutcomeOverride(row)) {
+      conflicts.push({ id: row.id, reason: challengeOutcomeOverride(row) ? "protected-outcome-exception" : "protected-manual-decision", officialOutcome: next });
       continue;
     }
     const source = evidence[0];
