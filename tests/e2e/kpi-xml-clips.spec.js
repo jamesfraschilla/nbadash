@@ -58,7 +58,7 @@ test('XML populates event counts, keeps official stats, maps tags, persists, and
   const video = await popup;
   await video.waitForURL('https://clips.nba.com/**');
   expect(new URL(video.url()).searchParams.get('inTime')).toBe('18595500');
-  expect(new URL(video.url()).searchParams.get('outTime')).toBe('19001000');
+  expect(new URL(video.url()).searchParams.get('outTime')).toBe('19001500');
   await page.bringToFront();
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
   await expect.poll(() => new URL(video.url()).searchParams.get('inTime')).toBe('19005500');
@@ -397,7 +397,7 @@ test('XML clip lists recover nearby shots and continuous clock estimates with cl
   await dialog.getByRole('button', { name: 'Open first clip' }).click();
   const video = await popup; await video.waitForURL('https://clips.nba.com/**');
   expect(new URL(video.url()).searchParams.get('inTime')).toBe('18595500');
-  expect(new URL(video.url()).searchParams.get('outTime')).toBe('19001000');
+  expect(new URL(video.url()).searchParams.get('outTime')).toBe('19001500');
   await page.bringToFront(); await dialog.getByRole('button', { name: 'Close play list' }).click();
   await page.getByRole('table', { name: 'Creating Advantages', exact: true }).locator('tbody').getByRole('button', { name: /Paint & Kick 1 — view plays/ }).click();
   dialog = page.getByRole('dialog', { name: 'Trae Young · Paint & Kick' });

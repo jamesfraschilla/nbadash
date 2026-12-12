@@ -165,17 +165,20 @@ const unique = entries => [...new Map(entries.map(e => [e.id, e])).values()].sor
 export const kpiClipKey = (section, column, rowId = 'total') => `${section}.${column}:${rowId}`;
 
 // Apply once after building player, total and rating buckets, so aggregate
-// clips receive the same additional lead without changing other dashboard clips.
-export function addKpiClipLead(url) {
+// clips receive the same additional lead and lag without changing other dashboard clips.
+export function extendKpiClipWindow(url) {
   if (!url) return url;
   try {
     const parsed = new URL(url);
-    const start = /^(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(parsed.searchParams.get('inTime') || '');
-    if (parsed.origin !== 'https://clips.nba.com' || !start || +start[1] > 23 || +start[2] > 59 || +start[3] > 59) return url;
+    if (parsed.origin !== 'https://clips.nba.com') return url;
     const day = 24 * 60 * 60 * 100;
-    const time = ((+start[1] * 3600 + +start[2] * 60 + +start[3]) * 100 + +start[4] - 500 + day) % day;
-    const parts = [Math.floor(time / 360000), Math.floor(time / 6000) % 60, Math.floor(time / 100) % 60, time % 100];
-    parsed.searchParams.set('inTime', parts.map(n => String(n).padStart(2, '0')).join(''));
+    const times = ['inTime', 'outTime'].map(key => /^(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(parsed.searchParams.get(key) || ''));
+    if (times.some(parts => !parts || +parts[1] > 23 || +parts[2] > 59 || +parts[3] > 59)) return url;
+    times.forEach((parts, i) => {
+      const time = ((+parts[1] * 3600 + +parts[2] * 60 + +parts[3]) * 100 + +parts[4] + (i === 0 ? -500 : 500) + day) % day;
+      const shifted = [Math.floor(time / 360000), Math.floor(time / 6000) % 60, Math.floor(time / 100) % 60, time % 100];
+      parsed.searchParams.set(i === 0 ? 'inTime' : 'outTime', shifted.map(n => String(n).padStart(2, '0')).join(''));
+    });
     return parsed.toString();
   } catch { return url; }
 }
@@ -234,6 +237,6 @@ export function buildKpiClipIndex(report, game) {
     index.set(kpiClipKey('totals', 'totalRating', row.id), unique(Object.keys(totalSections).flatMap(k => index.get(kpiClipKey('totals', k, row.id)) || [])));
   }
   for (const column of KPI_REPORT_SECTIONS.find(s => s.key === 'totals').columns) index.set(kpiClipKey('totals', column.key), unique((report.totals?.rows || []).flatMap(row => index.get(kpiClipKey('totals', column.key, row.id)) || [])));
-  for (const [key, entries] of index) index.set(key, entries.map(entry => ({ ...entry, url: addKpiClipLead(entry.url) })));
+  for (const [key, entries] of index) index.set(key, entries.map(entry => ({ ...entry, url: extendKpiClipWindow(entry.url) })));
   return index;
 }

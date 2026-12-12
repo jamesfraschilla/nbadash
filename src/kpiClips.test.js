@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { xmlGameClock, buildXmlKpiReport, suggestKpiMetric, matchKpiPlayer, decodeKpiXml } from './kpiXml.js';
-import { xmlKpiClipUrl, createXmlKpiTimingResolver, buildKpiClipIndex, kpiClipKey, addKpiClipLead } from './kpiClips.js';
+import { xmlKpiClipUrl, createXmlKpiTimingResolver, buildKpiClipIndex, kpiClipKey, extendKpiClipWindow } from './kpiClips.js';
 const gameId = '0022601218';
 const action = (clock, timeActual, extra = {}) => ({ clock, timeActual, period: 3, actionType: 'rebound', personId: 42, ...extra });
 const event = { ...xmlGameClock('3', '00:06:24'), validTiming: true, nbaPlayerId: '42' };
@@ -208,7 +208,7 @@ test('Deflections use the official NBA hustle events instead of unrelated XML ba
   const entries = buildKpiClipIndex(r, g).get(kpiClipKey('defensiveActivity', 'deflectionBallPressure', 'r'));
   assert.equal(entries.length, 1); assert.match(entries[0].description, /NBA hustle/);
   assert.equal(new URL(entries[0].url).searchParams.get('inTime'), '18594500');
-  assert.equal(new URL(entries[0].url).searchParams.get('outTime'), '19001000');
+  assert.equal(new URL(entries[0].url).searchParams.get('outTime'), '19001500');
   g.nbaHustleEvents.gameId = '0022601219';
   assert.equal(buildKpiClipIndex(r, g).get(kpiClipKey('defensiveActivity', 'deflectionBallPressure', 'r')).length, 0);
 });
@@ -239,7 +239,7 @@ test('turnover clips prefer the actual NBA event and can calculate timing when t
   assert.equal(new URL(entries()[0].url).searchParams.get('inTime'), '18594900');
 });
 
-test('all KPI player, team and calculated clips gain five seconds of lead exactly once', () => {
+test('all KPI player, team and calculated clips gain five seconds of lead and lag exactly once', () => {
   const g = { gameId, playByPlayActions: [action('5:36', '2026-12-11T00:00:00Z', { actionType: 'turnover', actionNumber: 19 })] };
   const r = { finishingPossessions: { rows: [{ id: 'r', player: 'Player', nbaPlayerId: 42 }] },
     creatingAdvantages: { rows: [{ id: 'r', player: 'Player', nbaPlayerId: 42 }] },
@@ -250,18 +250,22 @@ test('all KPI player, team and calculated clips gain five seconds of lead exactl
     kpiClipKey('finishingPossessions', 'defTotal', 'r'), kpiClipKey('totals', 'finishPossessions', 'r')]) {
     const url = new URL(index.get(key)[0].url);
     assert.equal(url.searchParams.get('inTime'), '18595500');
-    assert.equal(url.searchParams.get('outTime'), '19001000');
+    assert.equal(url.searchParams.get('outTime'), '19001500');
   }
   for (const key of [kpiClipKey('creatingAdvantages', 'turnovers', 'r'), kpiClipKey('creatingAdvantages', 'turnovers')]) {
     const url = new URL(index.get(key)[0].url);
     assert.equal(url.searchParams.get('inTime'), '18594500');
-    assert.equal(url.searchParams.get('outTime'), '19001000');
+    assert.equal(url.searchParams.get('outTime'), '19001500');
   }
 });
 
-test('additional KPI lead preserves the end time and handles midnight and unavailable links', () => {
-  const url = new URL(addKpiClipLead('https://clips.nba.com/?gameNo=0022601218&inTime=00000225&outTime=00001200&source=grs'));
+test('additional KPI lead and lag handle midnight, centiseconds and unavailable links', () => {
+  const url = new URL(extendKpiClipWindow('https://clips.nba.com/?gameNo=0022601218&inTime=00000225&outTime=00001200&source=grs'));
   assert.equal(url.searchParams.get('inTime'), '23595725');
-  assert.equal(url.searchParams.get('outTime'), '00001200');
-  assert.equal(addKpiClipLead(null), null);
+  assert.equal(url.searchParams.get('outTime'), '00001700');
+  const midnight = new URL(extendKpiClipWindow('https://clips.nba.com/?inTime=23594050&outTime=23595875'));
+  assert.equal(midnight.searchParams.get('outTime'), '00000375');
+  assert.equal(extendKpiClipWindow(null), null);
+  const invalid = 'https://clips.nba.com/?inTime=19000000&outTime=invalid';
+  assert.equal(extendKpiClipWindow(invalid), invalid);
 });

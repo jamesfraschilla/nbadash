@@ -339,9 +339,11 @@ region's focus outline and sticky header hover underline; keyboard input restore
 the focus indicator. Table widths and header sizes retain the compact iPad layout.
 
 All KPI linked clips receive five additional real seconds before their previous
-start, applied once after composing individual and aggregate clip lists. End
-times remain unchanged, including extended-context windows. This makes ordinary
-XML clips start five seconds before their resolved event and standard NBA clips
-start fifteen seconds before their timestamp. Midnight wrapping is preserved.
+start and five additional real seconds after their previous end, applied once
+after composing individual and aggregate clip lists, including extended-context
+windows. Ordinary XML clips now run for 20 seconds: five seconds before their
+resolved event through fifteen seconds after it. Standard NBA KPI clips preserve
+their existing longer lead-in and now end fifteen seconds after their timestamp.
+Midnight wrapping is preserved.
 KPI clip dialogs suppress the coverage warning banner; clip availability remains
 visible on each event. Other dashboard clip dialogs keep their existing behavior.
