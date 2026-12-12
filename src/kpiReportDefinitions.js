@@ -58,9 +58,9 @@ export const KPI_REPORT_SECTIONS = [
   {
     key: "totals", title: "Totals",
     columns: [
-      col("finishPossessions", "Finish Possessions", { emphasis: "rating" }),
-      col("createAndKeepAdvantage", "Create & Keep Advantage", { emphasis: "rating" }),
-      col("makeThemFeelUs", "Make Them Feel Us", { emphasis: "rating" }),
+      col("finishPossessions", "Finishing Possessions", { emphasis: "rating" }),
+      col("createAndKeepAdvantage", "Creating Advantages", { emphasis: "rating" }),
+      col("makeThemFeelUs", "Defensive Physicality", { emphasis: "rating" }),
       col("totalRating", "Total Rating", { emphasis: "score", calculation: "Sum of the three category ratings, using full precision before rounding." }),
     ],
   },
