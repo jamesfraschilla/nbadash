@@ -216,3 +216,9 @@ removed. Every populated cell opens the same reusable clip dialog; values withou
 individual timing disclose missing coverage. Opening a list launches no video;
 selections reuse the dashboard's single named NBA video tab. Standard dashboard
 clips retain their existing ten-second lead-in and lag.
+
+The actual Habits export uses UTF-16, primary player codes, multiple simultaneous
+label groups and repeated team/timeline copies. The automatic Habits profile
+handles those explicitly; see [Habits XML mapping](KPI_HABITS_IMPORT.md) for the
+verified tag-to-column map, exclusions, source-count differences and unresolved
+denominator/NSB definitions. Existing generic XML previews remain supported.

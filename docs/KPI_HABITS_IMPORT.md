@@ -1,0 +1,64 @@
+# Habits XML import
+
+The supplied `Habits 2.xml` is a UTF-16 Sportscode export with 2,397 instances.
+Only 458 instances have a primary player code such as `#18 GEORGE`; they identify
+nine players. The other 1,939 instances are team/game copies, opponent rows,
+`MINUTES` timelines, period markers and clock metadata. They are not independent
+player habits. A `MINUTES` instance's Player label can name the shooter rather
+than the player whose timeline it belongs to; it must not be counted as another
+habit for that shooter.
+
+The importer detects this profile and reads all KPI label groups together. It
+preserves signed labels, deduplicates repeated Player labels, and only merges
+cross-group duplicate statistics when player, target, period and game clock agree
+and the source clip intervals overlap. Same-group events remain separate.
+
+| XML group | XML text | KPI cell |
+| --- | --- | --- |
+| Defensive Rebounding | + BOX OUT | Box Out |
+| Defensive Rebounding | - BOX OUT | Missed Box Out |
+| Defensive Rebounding | OPP OREB | Opp OREB |
+| Offensive Rebounding | CRASH IMPACT | Crash Impact |
+| Offensive Rebounding | STAY | Stay |
+| Create and Keep Advantage | DRIVE + KICK | Paint & Kick |
+| Create and Keep Advantage | SCR / CUT / RS | Screen / Cut / Reshape |
+| Create and Keep Advantage | NEXT ACTION | Next Action |
+| Create and Keep Advantage | BAD SPACING | Poor Spacing Error |
+| Create and Keep Advantage | BAD OFF | Bad Off |
+| Disruptions and Ball Pressure | DEF + BP | Deflection / Ball Press |
+| Disruptions and Ball Pressure | BLOW UP | Blow Up / Physicality |
+| Disruptions and Ball Pressure | BAD FOUL | Bad Foul |
+| Disruptions and Ball Pressure | POOR COV | Poor Coverage |
+| Disruptions and Ball Pressure | SCREENED | Got Screened |
+
+DREB, OREB, AST, SP, HA, TO and BLK tags are also recognized for XML event/clip
+provenance, but never replace NBA-owned numeric values. OREB can appear in both
+Offensive Rebounding and Rebounding; AST/SP/HA can appear in Pass Result and
+Create and Keep Advantage. Result TO is distinct from a defender's FORCED TOV.
+FORCED TOV is not assumed to be a steal; POT HA is not assumed to be HA.
+BLOW BY / NO STICK is left unmapped pending the owner's NSB definition.
+
+Verified raw XML totals: Box Out 24, Missed Box Out 5, Opp OREB 6, Crash Impact
+10, Stay 12, Screen/Cut/Reshape 46, Paint & Kick 7, Next Action 6, Poor Spacing 4,
+Bad Off 2, Deflection/Ball Press 12, Blow Up 5, Bad Foul 3 and Got Screened 43.
+These are source counts, not a claim that all screenshot cells match: for example
+the screenshots show Deflection/Ball Press 14 and Got Screened 44. Official NBA
+values can also differ from XML counts, by the required source precedence.
+All nine jersey/surname labels were resolved uniquely against the live NBA game
+`0022601218` box score during verification, without hardcoding player identities.
+
+Possession and shot-attempt denominators are not inferred from every MINUTES row
+or every shot/free-throw label. The counting convention for free throws, fouls,
+offensive rebounds and substitutions needs the owner's confirmation before those
+cells, weighted scores, ratings and combined totals can reproduce the reports.
+Season averages also require a defined season sample. XML start/end fields are
+video offsets, not elapsed basketball clocks; Period/GameTime continue to drive
+NBA clip matching using the owner's elapsed-time convention.
+
+Regression coverage includes UTF-8/UTF-16 LE/BE decoding, primary-vs-copy
+filtering, signed Box Out tags and overlapping cross-group rebounds. To run the
+full source-file audit locally without committing the private XML:
+
+```sh
+KPI_AUDIT_XML='/path/to/Habits 2.xml' VITE_SUPABASE_URL=https://fixture.supabase.co VITE_SUPABASE_ANON_KEY=fixture-key npx playwright test tests/e2e/kpi-xml-clips.spec.js
+```

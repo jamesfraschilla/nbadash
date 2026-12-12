@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { xmlGameClock, buildXmlKpiReport, suggestKpiMetric, matchKpiPlayer } from './kpiXml.js';
+import { xmlGameClock, buildXmlKpiReport, suggestKpiMetric, matchKpiPlayer, decodeKpiXml } from './kpiXml.js';
 import { xmlKpiClipUrl } from './kpiClips.js';
 const gameId = '0022601218';
 const action = (clock, timeActual, extra = {}) => ({ clock, timeActual, period: 3, actionType: 'rebound', personId: 42, ...extra });
@@ -44,4 +44,15 @@ test('XML counts preserve duplicate legitimate instances while preventing duplic
   assert.equal(report.xmlEvents.length, 2);
   assert.equal(report.finishingPossessions.rows[0].nbaPlayerId, '');
   assert.equal(report.finishingPossessions.rows[0].values.defTotal, undefined);
+});
+
+test('XML uploads decode UTF-8 and UTF-16 byte orders without corrupting labels', () => {
+  const text = '<file><code>#18 GEORGE</code></file>';
+  assert.equal(decodeKpiXml(new TextEncoder().encode(text)), text);
+  const le = Buffer.from('\ufeff' + text, 'utf16le');
+  assert.equal(decodeKpiXml(le), text);
+  const be = Buffer.from(le); be.swap16();
+  assert.equal(decodeKpiXml(be), text);
+  assert.equal(suggestKpiMetric('- BOX OUT'), 'finishingPossessions.missedBoxOut');
+  assert.equal(suggestKpiMetric('+ BOX OUT'), 'finishingPossessions.boxOut');
 });

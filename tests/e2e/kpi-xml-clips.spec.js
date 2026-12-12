@@ -89,3 +89,49 @@ test('bad XML and wrong-game imports preserve the previous test report', async (
   await expect(dialog.getByRole('button', { name: 'Open first clip' })).toBeDisabled();
   expect(context.pages()).toHaveLength(1);
 });
+
+if (process.env.KPI_AUDIT_XML) test('the supplied Habits export produces the verified player-only KPI counts', async ({ page, context }, testInfo) => {
+  await setup(page, context);
+  await page.getByLabel('Upload KPI XML').setInputFiles(process.env.KPI_AUDIT_XML);
+  await expect(page.getByText(/Habits export recognized: 458 player instances/)).toBeVisible();
+  const raw = await page.evaluate(async () => {
+    const { buildXmlKpiReport } = await import('/nbadash/src/kpiXml.js');
+    const upload = JSON.parse(localStorage.getItem('kpi-xml-preview:v1:0022601218'));
+    const report = buildXmlKpiReport(upload);
+    return { profile: upload.parsed.profile, instances: upload.parsed.instances.length, rows: Object.fromEntries(['finishingPossessions', 'creatingAdvantages', 'defensiveActivity'].map(s => [s, report[s].rows.map(r => ({ player: r.player, values: r.values }))])), totals: Object.fromEntries(['finishingPossessions', 'creatingAdvantages', 'defensiveActivity'].map(s => [s, report[s].totals])) };
+  });
+  await testInfo.attach('habits-kpi-audit.json', { body: JSON.stringify(raw, null, 2), contentType: 'application/json' });
+  expect(raw.instances).toBe(2397);
+  expect(raw.rows.finishingPossessions).toHaveLength(9);
+  expect(raw.totals.finishingPossessions.boxOut).toBe(24);
+  expect(raw.totals.finishingPossessions.missedBoxOut).toBe(5);
+  expect(raw.totals.finishingPossessions.crashImpact).toBe(10);
+  expect(raw.totals.finishingPossessions.stay).toBe(12);
+  expect(raw.totals.creatingAdvantages.screenCutReshape).toBe(46);
+  expect(raw.totals.creatingAdvantages.paintAndKick).toBe(7);
+  expect(raw.totals.creatingAdvantages.nextAction).toBe(6);
+  expect(raw.totals.creatingAdvantages.poorSpacingError).toBe(4);
+  expect(raw.totals.creatingAdvantages.badOff).toBe(2);
+  expect(raw.totals.defensiveActivity.deflectionBallPressure).toBe(12);
+  expect(raw.totals.defensiveActivity.gotScreened).toBe(43);
+  expect(raw.totals.defensiveActivity.nsb).toBeUndefined();
+});
+
+test('Habits label groups preserve signs, exclude timeline copies, and deduplicate cross-group rebounds', async ({ page, context }) => {
+  await setup(page, context);
+  const labels = pairs => pairs.map(([group, text]) => `<label><group>${group}</group><text>${text}</text></label>`).join('');
+  const instance = (code, start, pairs) => `<instance><code>${code}</code><start>${start}</start><end>${start + 8}</end>${labels([['Player', '#3 YOUNG'], ['Period', '3'], ['GameTime', '00:06:24'], ...pairs])}</instance>`;
+  const xml = `<file>${instance('#3 YOUNG', 100, [['Defensive Rebounding', '+ BOX OUT']])}${instance('#3 YOUNG', 110, [['Defensive Rebounding', '- BOX OUT']])}${instance('#3 YOUNG', 120, [['Create and Keep Advantage', 'SCR / CUT / RS']])}${instance('#3 YOUNG', 130, [['Disruptions and Ball Pressure', 'SCREENED']])}${instance('#3 YOUNG MINUTES', 140, [['Defensive Rebounding', '+ BOX OUT']])}${instance('Full Game', 150, [['Defensive Rebounding', '+ BOX OUT']])}${instance('#3 YOUNG', 160, [['Offensive Rebounding', 'OREB']])}${instance('#3 YOUNG', 160.2, [['Rebounding', 'OREB']])}</file>`;
+  await upload(page, xml);
+  const raw = await page.evaluate(async () => {
+    const { buildXmlKpiReport } = await import('/nbadash/src/kpiXml.js');
+    return buildXmlKpiReport(JSON.parse(localStorage.getItem('kpi-xml-preview:v1:0022601218')));
+  });
+  expect(raw.finishingPossessions.rows).toHaveLength(1);
+  expect(raw.finishingPossessions.rows[0].player).toBe('#3 YOUNG');
+  expect(raw.finishingPossessions.totals.boxOut).toBe(1);
+  expect(raw.finishingPossessions.totals.missedBoxOut).toBe(1);
+  expect(raw.finishingPossessions.totals.oreb).toBe(1);
+  expect(raw.creatingAdvantages.totals.screenCutReshape).toBe(1);
+  expect(raw.defensiveActivity.totals.gotScreened).toBe(1);
+});
