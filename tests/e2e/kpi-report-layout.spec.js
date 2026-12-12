@@ -100,7 +100,60 @@ test('the game dashboard KPI toggle displays the same four report tables', async
   }
   await expect(reports.getByRole('columnheader', { name: /Shot Att #|Poss #/ })).toHaveCount(0);
   await expect(reports.getByRole('spinbutton')).toHaveCount(0);
+  await expect(reports.getByRole('heading', { name: 'Game KPI Tables' })).toHaveCount(0);
+  await expect(reports.getByRole('button', { name: 'Full Screen', exact: true })).toHaveCount(0);
+  await expect(reports.getByLabel('Upload KPI XML')).toHaveCount(0);
+  await expect(reports.getByLabel('Replace KPI XML')).toHaveCount(0);
+  await expect(reports.getByRole('button', { name: 'Delete XML', exact: true })).toHaveCount(0);
+  await expect(reports.getByRole('status')).toHaveCount(0);
+  await expect(reports.getByText(/XML fields and player matches/)).toHaveCount(0);
   await expect(reports.getByText(/Enter Poss # and Shot Att # directly/)).toHaveCount(0);
   await toggle.click();
   await expect(page.getByRole('region', { name: 'Game KPI reports', exact: true })).toHaveCount(0);
+});
+
+for (const compact of [false, true]) test(`every KPI column sorts independently in ${compact ? 'dashboard' : 'page'} view`, async ({ page }) => {
+  await setup(page);
+  await page.evaluate(async compact => {
+    const React = (await import('/nbadash/node_modules/.vite/deps/react.js')).default;
+    const client = await import('/nbadash/node_modules/.vite/deps/react-dom_client.js');
+    const { default: Reports } = await import('/nbadash/src/components/KpiReportTables.jsx');
+    const { KPI_REPORT_SECTIONS } = await import('/nbadash/src/kpiReportDefinitions.js');
+    const labels = ['#2 Alpha', '#10 Bravo', '#3 Charlie', '#1 Missing'];
+    const values = ['2', '10', '-1', undefined];
+    const report = Object.fromEntries(KPI_REPORT_SECTIONS.map(section => [section.key, {
+      rows: labels.map((player, index) => ({ id: String(index), nbaPlayerId: index + 1, player,
+        values: Object.fromEntries(section.columns.map(c => [c.key, values[index]])) })),
+      totals: Object.fromEntries(section.columns.map(c => [c.key, 11])),
+    }]));
+    const players = labels.slice(0, 3).map((_, index) => ({ personId: index + 1,
+      ...Object.fromEntries(['reboundsDefensive', 'reboundsOffensive', 'assists', 'assistOpportunities', 'secondaryAssists', 'turnovers', 'steals', 'blocks'].map(key => [key, [2, 10, 0][index]])) }));
+    const game = { gameId: 'sort-fixture', gameStatus: 3, feedAvailability: { source: 'nba-api' }, homeTeam: { teamId: 1610612764 }, boxScore: { home: { teamId: 1610612764, players } } };
+    const host = document.createElement('div'); host.id = 'sort-fixture'; document.body.append(host);
+    (client.createRoot || client.default.createRoot)(host).render(React.createElement(Reports, { gameId: game.gameId, game, report, compact }));
+  }, compact);
+  const fixture = page.locator('#sort-fixture');
+  for (const title of titles) {
+    const table = fixture.getByRole('table', { name: title, exact: true });
+    const headers = table.getByRole('columnheader');
+    const order = () => table.locator('tbody th').allTextContents();
+    await headers.first().getByRole('button').click();
+    await expect(headers.first()).toHaveAttribute('aria-sort', 'ascending');
+    expect(await order()).toEqual(['#2 Alpha', '#10 Bravo', '#3 Charlie', '#1 Missing']);
+    await headers.first().getByRole('button').click();
+    expect(await order()).toEqual(['#1 Missing', '#3 Charlie', '#10 Bravo', '#2 Alpha']);
+    for (let index = 1; index < await headers.count(); index++) {
+      const header = headers.nth(index);
+      const manual = /Shot Att #|Poss #/.test(await header.textContent());
+      await header.getByRole('button').click();
+      await expect(header).toHaveAttribute('aria-sort', 'descending');
+      if (!manual) expect(await order()).toEqual(['#10 Bravo', '#2 Alpha', '#3 Charlie', '#1 Missing']);
+      await header.getByRole('button').click();
+      await expect(header).toHaveAttribute('aria-sort', 'ascending');
+      if (!manual) expect(await order()).toEqual(['#3 Charlie', '#2 Alpha', '#10 Bravo', '#1 Missing']);
+      await expect(table.locator('tfoot th')).toHaveText(['Total', 'Season Avg']);
+    }
+  }
+  const finishing = fixture.getByRole('table', { name: titles[0], exact: true });
+  expect(await finishing.locator('tbody th').allTextContents()).toEqual(['#3 Charlie', '#2 Alpha', '#10 Bravo', '#1 Missing']);
 });
