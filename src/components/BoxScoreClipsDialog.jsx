@@ -43,13 +43,13 @@ export default function BoxScoreClipsDialog({ selection, entries, segmentLabel, 
       <div className={styles.content}>
         <header className={styles.header}>
           <div><p className={styles.eyebrow}>{segmentLabel}</p>
-            <h2 id="box-score-clips-title">{playerName} · {BOX_SCORE_CLIP_STATS[stat] || TEAM_CLIP_STATS[stat]}</h2>
+            <h2 id="box-score-clips-title">{playerName} · {selection.label || BOX_SCORE_CLIP_STATS[stat] || TEAM_CLIP_STATS[stat]}</h2>
             <p className={styles.summary}>Dashboard: <strong>{value}</strong> · {entries.length} matching {entries.length === 1 ? "play" : "plays"} · {entries.filter((e) => e.url).length} clip links</p>
           </div>
           <button type="button" className={styles.close} onClick={onClose} aria-label="Close play list">×</button>
         </header>
         {["catchShoot", "driving", "cutting"].includes(stat) && <p className={styles.notice}>These plays are identified from play-by-play descriptions. NBA tracking totals can include plays that cannot be identified individually in this feed.</p>}
-        {(represented !== expected || entries.some((entry) => !entry.url)) && <p className={styles.notice}>Play-by-play coverage may differ from the box score. Plays without clip timing are marked unavailable.</p>}
+        {((selection.compareCoverage !== false && represented !== expected) || entries.some((entry) => !entry.url)) && <p className={styles.notice}>{selection.coverageMessage || "Play-by-play coverage may differ from the box score. Plays without clip timing are marked unavailable."}</p>}
         <div className={styles.toolbar}>
           <div className={styles.filters}>{filters.map(([key, label]) => <button type="button" key={key}
             aria-pressed={filter === key} onClick={() => setFilter(key)}>{label} ({key === "all" ? entries.length : entries.filter((e) => e.category === key).length})</button>)}</div>

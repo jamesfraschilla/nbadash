@@ -143,8 +143,8 @@ The lower KPI area contains Finishing Possessions, Creating Advantages,
 Defensive Activity, and Totals. `src/kpiReportDefinitions.js` owns the reference
 columns and header weights; it does not calculate scores. Rows, totals and season
 averages remain blank until report data is supplied. Player names are supplied by
-report rows, independently of NBA rosters. XML parsing, field mapping, calculations
-and persistence await the source format and criteria. The top three KPI metrics
+report rows, independently of NBA rosters. Browser test imports and field mapping
+are available; score calculations and shared ingestion await the final criteria. The top three KPI metrics
 retain their existing editing and storage behavior. Legacy Defense/Offense KPI
 payloads and storage keys are retained without being overwritten by the new layout.
 
@@ -178,4 +178,41 @@ HA means secondary/hockey assist, not defensive assist. The current Player
 measure/event catalogs expose no exact secondary-assist field. Tracking `PASS`
 event rows returned counts/locations without secondary-assist attribution. HA
 remains NBA-only and blank until an exact entitled source is verified.
-No XML upload/parser or scoring formulas are enabled by this source policy.
+The source policy is applied after XML parsing; imported values never bypass it.
+
+### KPI XML test uploads and clip lists
+
+The KPI page and expanded dashboard KPI panel have an **Upload XML** control and
+sample export. Imports are per-game browser previews under the new
+`kpi-xml-preview:v1:<gameId>` key; they do not publish shared data or modify saved
+rotation charts. A new valid file replaces the preview, never appends counts.
+Malformed XML, entity declarations, files over 5 MB/20,000 instances and explicit
+GameID mismatches are rejected while retaining the previous import. Clear import
+removes this game's preview. Browser storage failure is disclosed.
+
+`kpiXml.js` supports case-insensitive flat instance fields/attributes and
+Sportscode-style `<label><group>Player</group><text>...</text></label>` values.
+The field mapper selects player/stat fields and maps distinct stat tags to KPI
+columns; known unambiguous names are suggested. Each mapped instance counts once
+per player/metric; missing metrics remain blank. Names are supplied by the XML;
+only exact unique full-name or jersey/surname matches resolve NBA identity
+without a manual player selection. Official values are applied after import.
+Scores, ratings and season averages still await the owner's calculation criteria.
+
+Period 1–4 uses a 12-minute elapsed GameTime; period 5+ uses five-minute overtime.
+GameTime is `HH:MM:SS[.sss]`: Q3 `00:06:24` becomes Q3 5:36. XML clip windows
+start at that event and end **10 wall-clock seconds later**, with no video lead-in.
+`kpiClips.js` requires an official PBP timestamp anchor; ambiguous stopped clocks
+stay unavailable. In-between clocks are interpolated only inside consecutive
+non-stoppage event brackets whose wall/game durations agree. It never subtracts
+10 from the game clock to infer wall time across a whistle.
+
+NBA DREB/OREB/AST/TO/STL/BLK cells use the existing player clip index (DREB filters
+defensive rebounds). Other cells use their mapped XML instances. SP/HA have no
+individually attributed NBA event feed in this integration; XML can supply clip
+instances without overriding their NBA-owned numeric values. Report totals and
+rating/score cells collect the contributing events with duplicate instances
+removed. Every populated cell opens the same reusable clip dialog; values without
+individual timing disclose missing coverage. Opening a list launches no video;
+selections reuse the dashboard's single named NBA video tab. Standard dashboard
+clips retain their existing ten-second lead-in and lag.

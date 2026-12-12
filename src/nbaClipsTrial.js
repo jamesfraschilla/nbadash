@@ -12,7 +12,8 @@ function timecode(milliseconds) {
   return ["hour", "minute", "second"].map((type) => parts.find((part) => part.type === type).value).join("") + "00";
 }
 
-export function nbaClipsUrl(gameId, action) {
+export function nbaClipsUrl(gameId, action, { leadSeconds = 10, lagSeconds = 10 } = {}) {
+  if (![leadSeconds, lagSeconds].every(n => Number.isFinite(n) && n >= 0 && n <= 120)) return null;
   if (!/^00\d{8}$/.test(String(gameId))) return null;
   const timestamp = String(action?.timeActual || "");
   // Require an explicit timezone; never interpret an ambiguous browser-local time.
@@ -21,8 +22,8 @@ export function nbaClipsUrl(gameId, action) {
   if (!Number.isFinite(instant)) return null;
   const params = new URLSearchParams({
     gameNo: String(gameId),
-    inTime: timecode(instant - 10_000),
-    outTime: timecode(instant + 10_000),
+    inTime: timecode(instant - leadSeconds * 1000),
+    outTime: timecode(instant + lagSeconds * 1000),
     source: "grs",
   });
   return `https://clips.nba.com/?${params}`;

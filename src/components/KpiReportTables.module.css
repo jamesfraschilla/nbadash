@@ -40,3 +40,15 @@
 .reports:fullscreen .fullscreenButton { display: none; }
 .reports:fullscreen .exitFullscreen { display: inline-block; }
 @media (max-width: 720px) { .heading { align-items: flex-start; gap: 12px; } .heading h2 { font-size: 20px; } .cardHeading { padding: 14px; } .cardHeading h3 { font-size: 16px; } .cardHeading > span { width: 100%; } .table .player { width: 138px; padding-left: 14px; } .reports:fullscreen { padding: 12px; } }
+.importer { margin: 0 0 20px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }
+.importActions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.importActions > span, .importer p { color: var(--muted); }
+.uploadButton, .importActions button { display: inline-flex; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-strong); color: var(--text); font: inherit; cursor: pointer; }
+.uploadButton { position: relative; overflow: hidden; }
+.uploadButton input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.uploadButton:focus-within { outline: 2px solid var(--text); }
+.importer details { margin-top: 12px; }
+.importer summary { cursor: pointer; font-weight: 600; }
+.mappingGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; margin-top: 14px; }
+.mappingGrid label { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.mappingGrid select { min-width: 0; max-width: 100%; padding: 8px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }

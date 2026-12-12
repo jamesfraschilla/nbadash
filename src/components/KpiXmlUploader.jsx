@@ -1,0 +1,52 @@
+import { useRef, useState } from 'react';
+import { KPI_XML_TARGETS, parseKpiXml, suggestKpiMetric, kpiRoster, matchKpiPlayer } from '../kpiXml.js';
+import styles from './KpiReportTables.module.css';
+
+export default function KpiXmlUploader({ gameId, game, upload, onChange }) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const revision = useRef(0);
+  const roster = kpiRoster(game);
+  const read = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const current = ++revision.current;
+    setBusy(true); setError('');
+    try {
+      if (file.size > 5_000_000) throw new Error('Choose an XML file smaller than 5 MB.');
+      const parsed = parseKpiXml(await file.text());
+      if (parsed.gameIds.some(id => id !== String(gameId))) throw new Error('The XML GameID does not match this game. The previous import has been kept.');
+      if (current !== revision.current) return;
+      onChange({ fileName: file.name, parsed, playerField: parsed.playerField, metricField: parsed.metricField, mappings: {}, playerMappings: {} });
+    } catch (e) { if (current === revision.current) setError(e.message || 'The XML could not be read.'); }
+    finally { if (current === revision.current) setBusy(false); }
+  };
+  const tags = upload ? [...new Set(upload.parsed.instances.flatMap(i => i.fields[upload.metricField] || []))] : [];
+  const names = upload ? [...new Set(upload.parsed.instances.flatMap(i => i.fields[upload.playerField] || []))] : [];
+  const update = change => onChange({ ...upload, ...change });
+  return <div className={styles.importer}>
+    <div className={styles.importActions}>
+      <label className={styles.uploadButton}>{busy ? 'Reading XML…' : 'Upload XML'}<input type="file" accept=".xml,application/xml,text/xml" aria-label="Upload KPI XML" disabled={busy} onChange={read} /></label>
+      <a href={`${import.meta.env.BASE_URL}kpi-sample.xml`} download="kpi-sample.xml">Sample XML</a>
+      {upload && <><span>{upload.fileName} · {upload.parsed.instances.length} instances · Test import on this browser</span>
+        <button type="button" onClick={() => { revision.current++; onChange(null); setBusy(false); setError(''); }}>Clear import</button></>}
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {upload && upload.parsed.instances.some(i => !i.timing) && <p>{upload.parsed.instances.filter(i => !i.timing).length} instances have missing or invalid Period/GameTime. They can populate counts, but their clips will be unavailable.</p>}
+    {upload && <details open={!upload.playerField || !upload.metricField || tags.some(t => !(upload.mappings[t] ?? suggestKpiMetric(t))) || names.some(n => !(upload.playerMappings[n] ?? matchKpiPlayer(n, roster)))}>
+      <summary>XML fields and player matches</summary>
+      <div className={styles.mappingGrid}>
+        <label>Player field<select value={upload.playerField} onChange={e => update({ playerField: e.target.value })}><option value="">Choose a field</option>{upload.parsed.fieldNames.map(f => <option key={f}>{f}</option>)}</select></label>
+        <label>Stat field<select value={upload.metricField} onChange={e => update({ metricField: e.target.value, mappings: {} })}><option value="">Choose a field</option>{upload.parsed.fieldNames.map(f => <option key={f}>{f}</option>)}</select></label>
+      </div>
+      <p>Each mapped instance counts as one event. NBA-owned values stay official. Scores and ratings await your calculation rules.</p>
+      <div className={styles.mappingGrid}>{tags.map(tag => <label key={tag}>{tag}<select aria-label={`Map XML stat ${tag}`} value={upload.mappings[tag] ?? suggestKpiMetric(tag)} onChange={e => update({ mappings: { ...upload.mappings, [tag]: e.target.value } })}>
+        <option value="">Not mapped</option>{KPI_XML_TARGETS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+      </select></label>)}</div>
+      <div className={styles.mappingGrid}>{names.map(name => <label key={name}>{name}<select aria-label={`NBA player for ${name}`} value={upload.playerMappings[name] ?? matchKpiPlayer(name, roster)} onChange={e => update({ playerMappings: { ...upload.playerMappings, [name]: e.target.value } })}>
+        <option value="">Choose NBA player</option>{roster.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select></label>)}</div>
+    </details>}
+  </div>;
+}
