@@ -44,7 +44,7 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
       ? <span className={styles.pendingCalculation} title={calculationNote} aria-label={`${column.label}: ${calculationNote}`}>—</span> : "";
     return <button type="button" className={clipStyles.value} aria-label={`${row?.player || "Total"}: ${definition.title} · ${column.label} ${display === "" ? "—" : display} — view plays`}
       title={calculationNote || undefined} onClick={() => select({ key, calculationNote, playerName: row?.player || "Total", stat: `kpi:${key}`, label: column.label, value: display === "" ? "—" : display,
-        compareCoverage: !column.emphasis, coverageMessage: "Some events have no verified video timing. NBA totals, including SP, may not have individually identifiable plays in the feed." })}>{display === "" ? "—" : display}</button>;
+        compareCoverage: !column.emphasis, showCoverageNotice: false })}>{display === "" ? "—" : display}</button>;
   };
   const rows = sortKpiRows(data?.rows, sort);
   const emphasisClass = (column) => column.emphasis === "score" ? styles.score : column.emphasis === "rating" ? styles.rating : "";

@@ -57,11 +57,11 @@ test('XML populates event counts, keeps official stats, maps tags, persists, and
   await dialog.getByRole('button', { name: 'Open first clip' }).click();
   const video = await popup;
   await video.waitForURL('https://clips.nba.com/**');
-  expect(new URL(video.url()).searchParams.get('inTime')).toBe('19000000');
+  expect(new URL(video.url()).searchParams.get('inTime')).toBe('18595500');
   expect(new URL(video.url()).searchParams.get('outTime')).toBe('19001000');
   await page.bringToFront();
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect.poll(() => new URL(video.url()).searchParams.get('inTime')).toBe('19010000');
+  await expect.poll(() => new URL(video.url()).searchParams.get('inTime')).toBe('19005500');
   expect(context.pages()).toHaveLength(2);
   await page.bringToFront();
   await dialog.getByRole('button', { name: 'Close play list' }).click();
@@ -396,14 +396,14 @@ test('XML clip lists recover nearby shots and continuous clock estimates with cl
   const popup = context.waitForEvent('page');
   await dialog.getByRole('button', { name: 'Open first clip' }).click();
   const video = await popup; await video.waitForURL('https://clips.nba.com/**');
-  expect(new URL(video.url()).searchParams.get('inTime')).toBe('19000000');
+  expect(new URL(video.url()).searchParams.get('inTime')).toBe('18595500');
   expect(new URL(video.url()).searchParams.get('outTime')).toBe('19001000');
   await page.bringToFront(); await dialog.getByRole('button', { name: 'Close play list' }).click();
   await page.getByRole('table', { name: 'Creating Advantages', exact: true }).locator('tbody').getByRole('button', { name: /Paint & Kick 1 — view plays/ }).click();
   dialog = page.getByRole('dialog', { name: 'Trae Young · Paint & Kick' });
   await expect(dialog).toContainText('Running-clock estimate');
   await dialog.getByRole('button', { name: 'Open first clip' }).click();
-  await expect.poll(() => new URL(video.url()).searchParams.get('inTime')).toBe('19010400');
+  await expect.poll(() => new URL(video.url()).searchParams.get('inTime')).toBe('19005900');
   expect(context.pages()).toHaveLength(2);
 });
 
@@ -461,6 +461,8 @@ test('SP uses a nearby missed shot and official Deflections use the NBA hustle e
   await page.getByRole('table', { name: 'Creating Advantages', exact: true }).locator('tbody').getByRole('button', { name: /SP 11 — view plays/ }).click();
   let dialog = page.getByRole('dialog', { name: 'Trae Young · SP' });
   await expect(dialog).toContainText('Nearby missed shot');
+  await expect(dialog).not.toContainText('Some events have no verified video timing');
+  await expect(dialog).not.toContainText('Play-by-play coverage may differ');
   await expect(dialog.getByRole('button', { name: 'Open first clip' })).toBeEnabled();
   await dialog.getByRole('button', { name: 'Close play list' }).click();
   await page.getByRole('table', { name: 'Defensive Activity', exact: true }).locator('tbody').getByRole('button', { name: /Deflections 1 — view plays/ }).click();

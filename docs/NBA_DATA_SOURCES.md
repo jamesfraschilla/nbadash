@@ -337,3 +337,11 @@ narrower minimum widths/header padding on iPads; phones retain horizontal scroll
 KPI cell values use 15px text in both views. Touch input suppresses the scroll
 region's focus outline and sticky header hover underline; keyboard input restores
 the focus indicator. Table widths and header sizes retain the compact iPad layout.
+
+All KPI linked clips receive five additional real seconds before their previous
+start, applied once after composing individual and aggregate clip lists. End
+times remain unchanged, including extended-context windows. This makes ordinary
+XML clips start five seconds before their resolved event and standard NBA clips
+start fifteen seconds before their timestamp. Midnight wrapping is preserved.
+KPI clip dialogs suppress the coverage warning banner; clip availability remains
+visible on each event. Other dashboard clip dialogs keep their existing behavior.

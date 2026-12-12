@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { xmlGameClock, buildXmlKpiReport, suggestKpiMetric, matchKpiPlayer, decodeKpiXml } from './kpiXml.js';
-import { xmlKpiClipUrl, createXmlKpiTimingResolver, buildKpiClipIndex, kpiClipKey } from './kpiClips.js';
+import { xmlKpiClipUrl, createXmlKpiTimingResolver, buildKpiClipIndex, kpiClipKey, addKpiClipLead } from './kpiClips.js';
 const gameId = '0022601218';
 const action = (clock, timeActual, extra = {}) => ({ clock, timeActual, period: 3, actionType: 'rebound', personId: 42, ...extra });
 const event = { ...xmlGameClock('3', '00:06:24'), validTiming: true, nbaPlayerId: '42' };
@@ -207,7 +207,7 @@ test('Deflections use the official NBA hustle events instead of unrelated XML ba
   const r = { defensiveActivity: { rows: [{ id: 'r', player: 'Player', nbaPlayerId: 42 }] }, xmlEvents: [] };
   const entries = buildKpiClipIndex(r, g).get(kpiClipKey('defensiveActivity', 'deflectionBallPressure', 'r'));
   assert.equal(entries.length, 1); assert.match(entries[0].description, /NBA hustle/);
-  assert.equal(new URL(entries[0].url).searchParams.get('inTime'), '18595000');
+  assert.equal(new URL(entries[0].url).searchParams.get('inTime'), '18594500');
   assert.equal(new URL(entries[0].url).searchParams.get('outTime'), '19001000');
   g.nbaHustleEvents.gameId = '0022601219';
   assert.equal(buildKpiClipIndex(r, g).get(kpiClipKey('defensiveActivity', 'deflectionBallPressure', 'r')).length, 0);
@@ -232,9 +232,36 @@ test('turnover clips prefer the actual NBA event and can calculate timing when t
   const r = { creatingAdvantages: { rows: [{ id: 'r', player: 'Player', nbaPlayerId: 42 }] }, xmlEvents: [] };
   const entries = () => buildKpiClipIndex(r, g).get(kpiClipKey('creatingAdvantages', 'turnovers', 'r'));
   assert.equal(entries()[0].id, 'action:19');
-  assert.equal(new URL(entries()[0].url).searchParams.get('inTime'), '18595400');
+  assert.equal(new URL(entries()[0].url).searchParams.get('inTime'), '18594900');
   delete g.playByPlayActions[1].timeActual;
   assert.equal(entries()[0].id, 'action:19');
   assert.match(entries()[0].description, /NBA PBP.*Running-clock estimate/);
-  assert.equal(new URL(entries()[0].url).searchParams.get('inTime'), '18595400');
+  assert.equal(new URL(entries()[0].url).searchParams.get('inTime'), '18594900');
+});
+
+test('all KPI player, team and calculated clips gain five seconds of lead exactly once', () => {
+  const g = { gameId, playByPlayActions: [action('5:36', '2026-12-11T00:00:00Z', { actionType: 'turnover', actionNumber: 19 })] };
+  const r = { finishingPossessions: { rows: [{ id: 'r', player: 'Player', nbaPlayerId: 42 }] },
+    creatingAdvantages: { rows: [{ id: 'r', player: 'Player', nbaPlayerId: 42 }] },
+    totals: { rows: [{ id: 'r', player: 'Player', nbaPlayerId: 42 }] },
+    xmlEvents: [{ instanceId: 'i', player: 'Player', target: 'finishingPossessions.boxOut', ...event }] };
+  const index = buildKpiClipIndex(r, g);
+  for (const key of [kpiClipKey('finishingPossessions', 'boxOut', 'r'), kpiClipKey('finishingPossessions', 'boxOut'),
+    kpiClipKey('finishingPossessions', 'defTotal', 'r'), kpiClipKey('totals', 'finishPossessions', 'r')]) {
+    const url = new URL(index.get(key)[0].url);
+    assert.equal(url.searchParams.get('inTime'), '18595500');
+    assert.equal(url.searchParams.get('outTime'), '19001000');
+  }
+  for (const key of [kpiClipKey('creatingAdvantages', 'turnovers', 'r'), kpiClipKey('creatingAdvantages', 'turnovers')]) {
+    const url = new URL(index.get(key)[0].url);
+    assert.equal(url.searchParams.get('inTime'), '18594500');
+    assert.equal(url.searchParams.get('outTime'), '19001000');
+  }
+});
+
+test('additional KPI lead preserves the end time and handles midnight and unavailable links', () => {
+  const url = new URL(addKpiClipLead('https://clips.nba.com/?gameNo=0022601218&inTime=00000225&outTime=00001200&source=grs'));
+  assert.equal(url.searchParams.get('inTime'), '23595725');
+  assert.equal(url.searchParams.get('outTime'), '00001200');
+  assert.equal(addKpiClipLead(null), null);
 });

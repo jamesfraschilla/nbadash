@@ -164,6 +164,22 @@ const dependencies = {
 const unique = entries => [...new Map(entries.map(e => [e.id, e])).values()].sort((a, b) => Number(a.action.period) - Number(b.action.period) || remaining(b.action.clock) - remaining(a.action.clock));
 export const kpiClipKey = (section, column, rowId = 'total') => `${section}.${column}:${rowId}`;
 
+// Apply once after building player, total and rating buckets, so aggregate
+// clips receive the same additional lead without changing other dashboard clips.
+export function addKpiClipLead(url) {
+  if (!url) return url;
+  try {
+    const parsed = new URL(url);
+    const start = /^(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(parsed.searchParams.get('inTime') || '');
+    if (parsed.origin !== 'https://clips.nba.com' || !start || +start[1] > 23 || +start[2] > 59 || +start[3] > 59) return url;
+    const day = 24 * 60 * 60 * 100;
+    const time = ((+start[1] * 3600 + +start[2] * 60 + +start[3]) * 100 + +start[4] - 500 + day) % day;
+    const parts = [Math.floor(time / 360000), Math.floor(time / 6000) % 60, Math.floor(time / 100) % 60, time % 100];
+    parsed.searchParams.set('inTime', parts.map(n => String(n).padStart(2, '0')).join(''));
+    return parsed.toString();
+  } catch { return url; }
+}
+
 export function buildKpiClipIndex(report, game) {
   const index = new Map(), official = buildBoxScoreClipIndex(game, 'all');
   const events = report.xmlEvents || [];
@@ -218,5 +234,6 @@ export function buildKpiClipIndex(report, game) {
     index.set(kpiClipKey('totals', 'totalRating', row.id), unique(Object.keys(totalSections).flatMap(k => index.get(kpiClipKey('totals', k, row.id)) || [])));
   }
   for (const column of KPI_REPORT_SECTIONS.find(s => s.key === 'totals').columns) index.set(kpiClipKey('totals', column.key), unique((report.totals?.rows || []).flatMap(row => index.get(kpiClipKey('totals', column.key, row.id)) || [])));
+  for (const [key, entries] of index) index.set(key, entries.map(entry => ({ ...entry, url: addKpiClipLead(entry.url) })));
   return index;
 }

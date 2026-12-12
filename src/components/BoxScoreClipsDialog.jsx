@@ -50,7 +50,7 @@ export default function BoxScoreClipsDialog({ selection, entries, segmentLabel, 
         </header>
         {selection.calculationNote && <p className={styles.notice}>{selection.calculationNote}</p>}
         {["catchShoot", "driving", "cutting"].includes(stat) && <p className={styles.notice}>These plays are identified from play-by-play descriptions. NBA tracking totals can include plays that cannot be identified individually in this feed.</p>}
-        {((selection.compareCoverage !== false && represented !== expected) || entries.some((entry) => !entry.url)) && <p className={styles.notice}>{selection.coverageMessage || "Play-by-play coverage may differ from the box score. Plays without clip timing are marked unavailable."}</p>}
+        {selection.showCoverageNotice !== false && ((selection.compareCoverage !== false && represented !== expected) || entries.some((entry) => !entry.url)) && <p className={styles.notice}>{selection.coverageMessage || "Play-by-play coverage may differ from the box score. Plays without clip timing are marked unavailable."}</p>}
         <div className={styles.toolbar}>
           <div className={styles.filters}>{filters.map(([key, label]) => <button type="button" key={key}
             aria-pressed={filter === key} onClick={() => setFilter(key)}>{label} ({key === "all" ? entries.length : entries.filter((e) => e.category === key).length})</button>)}</div>
