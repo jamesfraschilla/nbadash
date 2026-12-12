@@ -52,3 +52,7 @@
 .mappingGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; margin-top: 14px; }
 .mappingGrid label { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .mappingGrid select { min-width: 0; max-width: 100%; padding: 8px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }
+.manualCount { box-sizing: border-box; width: 76px; max-width: 100%; padding: 7px 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; text-align: center; }
+.manualCount:focus { outline: 2px solid var(--text); outline-offset: 1px; }
+.manualCount::placeholder { color: var(--muted); font-size: 12px; }
+.manualHint { margin: -4px 0 18px; color: var(--muted); font-size: 12px; }

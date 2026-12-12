@@ -6,14 +6,14 @@ export const KPI_REPORT_SECTIONS = [
   {
     key: "finishingPossessions", title: "Finishing Possessions",
     columns: [
-      col("defShotAttempts", "Shot Att #", { context: "Defense" }),
+      col("defShotAttempts", "Shot Att #", { context: "Defense", manual: true }),
       col("dreb", "DREB", { weight: "+3" }),
       col("boxOut", "Box Out", { weight: "+1" }),
       col("opponentOreb", "Opp OREB", { weight: "−2" }),
       col("missedBoxOut", "Missed Box Out", { weight: "−1" }),
       col("defTotal", "Def Total", { emphasis: "score" }),
       col("defRatingPerAttempt", "Def Rating / Attempt", { emphasis: "rating" }),
-      col("offShotAttempts", "Shot Att #", { context: "Offense" }),
+      col("offShotAttempts", "Shot Att #", { context: "Offense", manual: true }),
       col("oreb", "OREB", { weight: "+4" }),
       col("crashImpact", "Crash Impact", { weight: "+1" }),
       col("stay", "Stay", { weight: "−1" }),
@@ -25,7 +25,7 @@ export const KPI_REPORT_SECTIONS = [
   {
     key: "creatingAdvantages", title: "Creating Advantages", subtitle: "Create & Keep Advantage",
     columns: [
-      col("possessions", "Poss #"),
+      col("possessions", "Poss #", { manual: true }),
       col("assists", "Assist", { weight: "+3" }),
       col("sp", "SP", { weight: "+2" }),
       col("ha", "HA", { weight: "+2" }),
@@ -42,7 +42,7 @@ export const KPI_REPORT_SECTIONS = [
   {
     key: "defensiveActivity", title: "Defensive Activity", subtitle: "Make Them Feel Us",
     columns: [
-      col("possessions", "Poss #"),
+      col("possessions", "Poss #", { manual: true }),
       col("steals", "Steal", { weight: "+4" }),
       col("blocks", "Block", { weight: "+3" }),
       col("deflectionBallPressure", "Deflection / Ball Press", { weight: "+1" }),

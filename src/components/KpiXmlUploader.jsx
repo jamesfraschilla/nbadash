@@ -32,7 +32,7 @@ export default function KpiXmlUploader({ gameId, game, upload, onChange }) {
       {upload && <><span>{upload.fileName} · {upload.parsed.instances.length} instances · Test import on this browser</span>
         <button type="button" onClick={() => { revision.current++; onChange(null); setBusy(false); setError(''); }}>Clear import</button></>}
     </div>
-    {upload?.metricField === '@habits' && <p>Habits export recognized: {kpiImportInstances(upload).length} player instances · {upload.parsed.instances.length - kpiImportInstances(upload).length} team/timeline copies excluded. All KPI label groups are read together. Possession/shot denominators await confirmation.</p>}
+    {upload?.metricField === '@habits' && <p>Habits export recognized: {kpiImportInstances(upload).length} player instances · {upload.parsed.instances.length - kpiImportInstances(upload).length} team/timeline copies excluded. All KPI label groups are read together. Enter Poss # and Shot Att # manually in the tables.</p>}
     {error && <p role="alert">{error}</p>}
     {upload && kpiImportInstances(upload).some(i => !i.timing) && <p>{kpiImportInstances(upload).filter(i => !i.timing).length} instances have missing or invalid Period/GameTime. They can populate counts, but their clips will be unavailable.</p>}
     {upload && <details open={!upload.playerField || !upload.metricField || tags.some(t => !(upload.mappings[t] ?? suggestKpiMetric(t))) || names.some(n => !(upload.playerMappings[n] ?? matchKpiPlayer(n, roster)))}>

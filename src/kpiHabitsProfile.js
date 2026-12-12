@@ -6,7 +6,7 @@ const groups = {
   'Create and Keep Advantage': { AST: 'creatingAdvantages.assists', SP: 'creatingAdvantages.sp', HA: 'creatingAdvantages.ha', 'DRIVE + KICK': 'creatingAdvantages.paintAndKick', 'SCR / CUT / RS': 'creatingAdvantages.screenCutReshape', 'NEXT ACTION': 'creatingAdvantages.nextAction', 'BAD SPACING': 'creatingAdvantages.poorSpacingError', 'BAD OFF': 'creatingAdvantages.badOff', TO: 'creatingAdvantages.turnovers' },
   'Pass Result': { AST: 'creatingAdvantages.assists', SP: 'creatingAdvantages.sp', HA: 'creatingAdvantages.ha' },
   Result: { TO: 'creatingAdvantages.turnovers' },
-  'Disruptions and Ball Pressure': { BLK: 'defensiveActivity.blocks', 'DEF + BP': 'defensiveActivity.deflectionBallPressure', 'BLOW UP': 'defensiveActivity.blowUpPhysicality', 'BAD FOUL': 'defensiveActivity.badFouls', 'POOR COV': 'defensiveActivity.poorCoverage', SCREENED: 'defensiveActivity.gotScreened' },
+  'Disruptions and Ball Pressure': { BLK: 'defensiveActivity.blocks', 'DEF + BP': 'defensiveActivity.deflectionBallPressure', 'BLOW UP': 'defensiveActivity.blowUpPhysicality', 'BAD FOUL': 'defensiveActivity.badFouls', 'POOR COV': 'defensiveActivity.poorCoverage', SCREENED: 'defensiveActivity.gotScreened', NSB: 'defensiveActivity.nsb' },
 };
 export const HABITS_FIELD = '@habits';
 export const HABITS_TAGS = Object.entries(groups).flatMap(([group, tags]) => Object.entries(tags).map(([tag, target]) => ({ tag: `${group} · ${tag}`, target })));
@@ -15,7 +15,7 @@ export const instanceCode = instance => Object.entries(instance.fields).find(([k
 export const isHabitsPlayerInstance = instance => /^#\d+\s+\S/.test(instanceCode(instance)) && !/\sMINUTES$/i.test(instanceCode(instance));
 export function habitsTags(instance) {
   return Object.entries(instance.fields).filter(([key]) => Object.hasOwn(groups, key)).flatMap(([group, tags]) => tags.map(tag => `${group} · ${tag}`))
-    .filter(tag => habitsTarget(tag) || tag === 'Disruptions and Ball Pressure · BLOW BY / NO STICK');
+    .filter(tag => habitsTarget(tag));
 }
 
 // Copies of the same rebound/turnover can be separately tagged in two groups.

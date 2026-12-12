@@ -13,7 +13,7 @@ async function setup(page, context) {
   game.homeTeam.teamId = 1610612764;
   game.boxScore.home = { teamId: 1610612764, players: [{ personId: 42, firstName: 'Trae', familyName: 'Young', reboundsDefensive: 2, reboundsOffensive: 0, assists: 12, assistOpportunities: 11, turnovers: 1, steals: 1, blocks: 0 }] };
   game.playByPlayActions = ['5:36', '5:00'].map((clock, i) => ({ period: 3, clock, timeActual: `2026-12-11T00:0${i}:00Z`, personId: 42, teamId: 1610612764, actionType: 'rebound', subType: 'defensive', actionNumber: i + 1 }));
-  await page.route('**/game-metadata', route => route.fulfill({ json: { game } }));
+  await page.route('**/game-metadata', route => route.fulfill({ json: { game: { ...game, gameId: route.request().postDataJSON().primaryGameId || game.gameId } } }));
   await page.route('**/rest/v1/**', route => route.fulfill({ json: [] }));
   await context.route('https://clips.nba.com/**', route => route.fulfill({ contentType: 'text/html', body: 'Video' }));
   await page.goto(`/#/g/${game.gameId}/kpis`);
@@ -134,4 +134,35 @@ test('Habits label groups preserve signs, exclude timeline copies, and deduplica
   expect(raw.finishingPossessions.totals.oreb).toBe(1);
   expect(raw.creatingAdvantages.totals.screenCutReshape).toBe(1);
   expect(raw.defensiveActivity.totals.gotScreened).toBe(1);
+});
+
+test('manual possessions and shot attempts persist per game and player, including zero and cleared entries', async ({ page, context }) => {
+  await setup(page, context);
+  await upload(page);
+  const input = name => page.getByRole('spinbutton', { name, exact: true });
+  const defenseShots = input('Trae Young: Finishing Possessions · Shot Att # (Defense)');
+  const offenseShots = input('Trae Young: Finishing Possessions · Shot Att # (Offense)');
+  const offensePoss = input('Trae Young: Creating Advantages · Poss #');
+  const defensePoss = input('Trae Young: Defensive Activity · Poss #');
+  await expect(defenseShots).toHaveValue('');
+  await defenseShots.fill('71'); await offenseShots.fill('63');
+  await offensePoss.fill('85'); await defensePoss.fill('0');
+  const finishing = page.getByRole('table', { name: 'Finishing Possessions', exact: true });
+  await expect(finishing.locator('tfoot tr').first().locator('td').nth(0)).toHaveText('71');
+  await page.reload();
+  await expect(defenseShots).toHaveValue('71');
+  await expect(offenseShots).toHaveValue('63');
+  await expect(offensePoss).toHaveValue('85');
+  await expect(defensePoss).toHaveValue('0');
+  await defenseShots.fill('');
+  await expect(finishing.locator('tfoot tr').first().locator('td').nth(0)).toHaveText('');
+  await page.getByRole('button', { name: 'Clear import' }).click();
+  await upload(page);
+  await expect(offensePoss).toHaveValue('85');
+  await expect(defenseShots).toHaveValue('');
+  await page.goto('/#/g/0022601219/kpis');
+  await upload(page);
+  await expect(offensePoss).toHaveValue('');
+  await page.goto('/#/g/0022601218/kpis');
+  await expect(offensePoss).toHaveValue('85');
 });

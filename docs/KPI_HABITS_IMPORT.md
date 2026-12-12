@@ -36,7 +36,8 @@ provenance, but never replace NBA-owned numeric values. OREB can appear in both
 Offensive Rebounding and Rebounding; AST/SP/HA can appear in Pass Result and
 Create and Keep Advantage. Result TO is distinct from a defender's FORCED TOV.
 FORCED TOV is not assumed to be a steal; POT HA is not assumed to be HA.
-BLOW BY / NO STICK is left unmapped pending the owner's NSB definition.
+BLOW BY / NO STICK is explicitly not NSB and is excluded from the KPI mapping.
+An actual NSB label maps only to NSB; no other label is treated as equivalent.
 
 Verified raw XML totals: Box Out 24, Missed Box Out 5, Opp OREB 6, Crash Impact
 10, Stay 12, Screen/Cut/Reshape 46, Paint & Kick 7, Next Action 6, Poor Spacing 4,
@@ -47,10 +48,14 @@ values can also differ from XML counts, by the required source precedence.
 All nine jersey/surname labels were resolved uniquely against the live NBA game
 `0022601218` box score during verification, without hardcoding player identities.
 
-Possession and shot-attempt denominators are not inferred from every MINUTES row
-or every shot/free-throw label. The counting convention for free throws, fouls,
-offensive rebounds and substitutions needs the owner's confirmation before those
-cells, weighted scores, ratings and combined totals can reproduce the reports.
+Poss # (offense and defense) and Shot Att # (offense and defense) are manually
+entered in each player row. They never come from XML or NBA estimates. Entries
+are stored per game/player label on this browser in the independent
+`kpi-manual-denominators:v1:<gameId>` key, and survive row reordering, NBA identity
+mapping changes, XML replacement and Clear import. Clearing an individual field
+removes that value; zero is a valid entered count. Totals are shown only when all
+listed players have an entry. Manual inputs carry no invented clip timestamps.
+Final weighted-score/rating criteria remain separate from denominator entry.
 Season averages also require a defined season sample. XML start/end fields are
 video offsets, not elapsed basketball clocks; Period/GameTime continue to drive
 NBA clip matching using the owner's elapsed-time convention.

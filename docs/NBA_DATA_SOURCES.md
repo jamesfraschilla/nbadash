@@ -220,5 +220,5 @@ clips retain their existing ten-second lead-in and lag.
 The actual Habits export uses UTF-16, primary player codes, multiple simultaneous
 label groups and repeated team/timeline copies. The automatic Habits profile
 handles those explicitly; see [Habits XML mapping](KPI_HABITS_IMPORT.md) for the
-verified tag-to-column map, exclusions, source-count differences and unresolved
-denominator/NSB definitions. Existing generic XML previews remain supported.
+verified tag-to-column map, exclusions, source-count differences and manual denominator entry.
+BLOW BY / NO STICK is excluded and never mapped to NSB. Existing generic XML previews remain supported.
