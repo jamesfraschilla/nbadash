@@ -16,13 +16,20 @@ export function useSharedKpiReport(gameId) {
           && (d.value === null || (Number.isSafeInteger(d.value) && d.value >= 0 && d.value <= 1000000))) ? value : {};
     } catch { return {}; }
   });
-  const [draftStorageError, setDraftStorageError] = useState('');
+  const backupAvailable = useRef(true);
+  const manualSaveFailed = useRef(false);
   const draftRef = useRef(drafts);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const updateDrafts = useCallback(value => {
     draftRef.current = value; setDrafts(value);
-    try { if (Object.keys(value).length) localStorage.setItem(draftKey, JSON.stringify(value)); else localStorage.removeItem(draftKey); setDraftStorageError(''); } catch { setDraftStorageError('Browser backup is unavailable. Keep this page open until your entries are shared.'); }
+    if (!Object.keys(value).length) {
+      backupAvailable.current = true;
+      try { localStorage.removeItem(draftKey); } catch { /* No unsaved entry needs a backup. */ }
+      return;
+    }
+    try { localStorage.setItem(draftKey, JSON.stringify(value)); backupAvailable.current = true; }
+    catch { backupAvailable.current = false; }
   }, [draftKey]);
   const apply = useCallback(async (row, parsed) => {
     if (!alive.current || (!row && remote.current) || (row && remote.current && row.revision < remote.current.revision)) return;
@@ -37,7 +44,7 @@ export function useSharedKpiReport(gameId) {
     if (count.current) return;
     try {
       const row = await fetchSharedKpiReport(gameId);
-      if (!count.current) { await apply(row); setError(''); }
+      if (!count.current) { await apply(row); if (!manualSaveFailed.current || !Object.keys(draftRef.current).length) setError(''); }
     } catch (e) { if (alive.current) { setError(`Shared KPIs could not be loaded. ${e.message || ''}`); setReady(false); } }
   }, [gameId, apply]);
   useEffect(() => {
@@ -87,8 +94,11 @@ export function useSharedKpiReport(gameId) {
         await apply(row);
         if (row.conflict) throw new Error('Another user changed this cell or XML. Your unsaved entry is kept below; review it and use Retry entries to publish it.');
         if (draftRef.current[path]?.token === draft.token) { const next = { ...draftRef.current }; delete next[path]; updateDrafts(next); }
-        setError('');
-      } catch (e) { if (alive.current) setError(`Entry not shared. ${e.message || 'Please retry.'}`); }
+        if (!Object.keys(draftRef.current).length) { manualSaveFailed.current = false; setError(''); }
+      } catch (e) {
+        manualSaveFailed.current = true;
+        if (alive.current) setError(`Entry not shared. ${e.message || 'Please retry.'}${backupAvailable.current ? '' : ' Browser backup is also unavailable. Keep this page open and retry.'}`);
+      }
     });
   };
   const editManual = (row, section, column, value) => {
@@ -101,7 +111,7 @@ export function useSharedKpiReport(gameId) {
     for (const draft of Object.values(drafts)) result[draft.player] = { ...result[draft.player], [draft.column]: draft.value };
     return result;
   }, [metadata, drafts]);
-  return { upload: uploadFromSharedKpi(metadata, document?.parsed), manualEntries, ready, busy, error: [error, draftStorageError].filter(Boolean).join(" "),
+  return { upload: uploadFromSharedKpi(metadata, document?.parsed), manualEntries, ready, busy, error, backupAvailable: backupAvailable.current,
     pending: Object.keys(drafts).length, refresh, changeFile, changeConfig, editManual,
     retryEntries: () => Object.values(draftRef.current).forEach(draft => saveManual(draft, true)) };
 }

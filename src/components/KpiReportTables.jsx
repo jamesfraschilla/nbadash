@@ -105,7 +105,7 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
     <KpiXmlUploader gameId={gameId} game={game} upload={upload} onChange={shared.changeConfig} onFile={shared.changeFile} ready={shared.ready} saving={shared.busy} />
     <p className={styles.manualHint}>Enter Poss # and Shot Att # directly in each player row. Manual entries are shared for this game; totals appear when every player has an entry. Scores use the displayed weights, and ratings update when the required counts are available.</p>
     {manualError && <p role="alert">{manualError}</p>}
-    <p className={styles.manualHint} role="status">{!shared.ready ? "Loading shared KPI data…" : shared.busy ? "Saving shared KPIs…" : shared.pending ? "Unsaved manual entries are kept on this device." : "Shared KPI data is up to date."}</p>
+    <p className={styles.manualHint} role="status">{!shared.ready ? "Loading shared KPI data…" : shared.busy ? "Saving shared KPIs…" : shared.pending ? shared.backupAvailable ? "Unsaved manual entries are kept on this device." : "Unsaved manual entries are only in this tab. Keep it open and retry." : "Shared KPI data is up to date."}</p>
     {shared.error && <p role="alert">{shared.error} <button type="button" onClick={shared.refresh} disabled={shared.busy}>Reload shared KPIs</button></p>}
     {shared.pending > 0 && !shared.busy && <button type="button" onClick={shared.retryEntries} disabled={!shared.ready || !upload}>Retry entries</button>}
     {error && <p role="alert">{error}</p>}

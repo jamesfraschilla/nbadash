@@ -297,3 +297,66 @@ test('blank NSB leaves the cell empty without blocking scores; explicit tags app
   await expect(row.locator('td').nth(9)).toHaveText('1');
   await expect(row.locator('td').nth(10)).toHaveText('0.10');
 });
+
+async function blockKpiDraftBackup(page) {
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (String(key).startsWith('kpi-report-pending:')) throw new DOMException('Storage full', 'QuotaExceededError');
+      return original.call(this, key, value);
+    };
+  });
+}
+
+test('unavailable browser backup does not flash warnings or move the table while shared saves succeed', async ({ page, context }) => {
+  const backend = await setup(page, context);
+  await upload(page);
+  await blockKpiDraftBackup(page);
+  backend.delayManualMs = 120;
+  const input = page.getByRole('spinbutton', { name: 'Trae Young: Finishing Possessions · Shot Att # (Defense)', exact: true });
+  await input.focus();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    window.kpiWarningMessages = []; window.kpiTablePositions = []; window.kpiMeasuring = true;
+    const observer = new MutationObserver(() => {
+      for (const alert of document.querySelectorAll('[role="alert"]')) if (/browser backup/i.test(alert.textContent)) window.kpiWarningMessages.push(alert.textContent);
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    window.kpiWarningObserver = observer;
+    const measure = () => {
+      window.kpiTablePositions.push(document.querySelector('[aria-label="Finishing Possessions"] table').getBoundingClientRect().top);
+      if (window.kpiMeasuring) requestAnimationFrame(measure);
+    };
+    measure();
+  });
+  await input.pressSequentially('71', { delay: 140 });
+  await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
+  const observed = await page.evaluate(() => {
+    window.kpiMeasuring = false; window.kpiWarningObserver.disconnect();
+    return { messages: window.kpiWarningMessages, positions: window.kpiTablePositions };
+  });
+  expect(observed.messages).toEqual([]);
+  expect(Math.max(...observed.positions) - Math.min(...observed.positions)).toBeLessThanOrEqual(1);
+  expect(backend.store.get('0022601218').manual_entries['TRAE YOUNG']['finishingPossessions.defShotAttempts']).toBe(71);
+  await page.reload();
+  await expect(input).toHaveValue('71');
+});
+
+test('the backup warning is shown only alongside a failed shared save and clears after retry', async ({ page, context }) => {
+  const backend = await setup(page, context);
+  await upload(page);
+  await blockKpiDraftBackup(page);
+  backend.failWrites = true;
+  const input = page.getByRole('spinbutton', { name: 'Trae Young: Creating Advantages · Poss #', exact: true });
+  await input.fill('85');
+  await expect(page.getByRole('alert')).toContainText('Entry not shared.');
+  await expect(page.getByRole('alert')).toContainText('Browser backup is also unavailable.');
+  await expect(input).toHaveValue('85');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('alert')).toContainText('Keep this page open and retry.');
+  backend.failWrites = false;
+  await page.getByRole('button', { name: 'Retry entries', exact: true }).click();
+  await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(backend.store.get('0022601218').manual_entries['TRAE YOUNG']['creatingAdvantages.possessions']).toBe(85);
+});

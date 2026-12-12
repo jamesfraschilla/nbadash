@@ -10,9 +10,10 @@ export async function mockSharedKpiReports(surface, backend = { store: new Map()
       : [{ ...row, xml_text: undefined }];
     return route.fulfill({ json: data });
   });
-  await surface.route('**/rest/v1/rpc/mutate_game_kpi_report', route => {
+  await surface.route('**/rest/v1/rpc/mutate_game_kpi_report', async route => {
     if (backend.failWrites) return route.fulfill({ status: 503, json: { message: 'Storage temporarily unavailable' } });
     const p = route.request().postDataJSON();
+    if (p.p_action === 'manual' && backend.delayManualMs) await new Promise(resolve => setTimeout(resolve, backend.delayManualMs));
     backend.beforeWrite?.(p);
     backend.requests.push({ type: 'write', gameId: p.p_game_id, action: p.p_action });
     const row = structuredClone(backend.store.get(p.p_game_id) || { game_id: p.p_game_id, file_id: null, file_name: null, xml_text: null, config: {}, manual_entries: {}, revision: 0 });

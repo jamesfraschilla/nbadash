@@ -197,6 +197,9 @@ collaboration model. Clients cannot directly update the table. Metadata-only
 polls every ten seconds (and on focus/reconnection) fetch XML content only when
 its file ID changes. Manual saves send a single small cell update, never the
 whole XML. Failed manual edits keep an explicitly unsaved device draft for retry.
+A browser-backup failure alone stays quiet while shared saves succeed. If a
+shared manual save also fails, the unsaved value remains in memory and the
+warning persists until retry succeeds; background reads do not clear it.
 The additive deployment includes rolled-back upload/replace/delete, independent
 cell, zero, stale-write and game-isolation checks; rotations state is untouched.
 
