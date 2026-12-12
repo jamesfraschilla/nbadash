@@ -40,8 +40,13 @@ test("every Washington event type uses NBA Clips, with unavailable times clearly
 test("ATC wheel keeps long-press Add Note from Play", async ({ page }) => {
   await openGame(page, "0022600108", true, true);
   await page.goto("#/g/0022600108/atc");
-  const card = page.getByRole("region", { name: "Play-by-play wheel" }).locator('[class*="pbpCard"]').last();
-  await card.hover();
+  const wheel = page.getByRole("region", { name: "Play-by-play wheel" });
+  await expect(wheel.locator('[class*="pbpCard"]')).toHaveCount(8);
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => wheel.evaluate(element => Math.abs(element.scrollWidth - element.clientWidth - element.scrollLeft))).toBeLessThan(3);
+  const card = wheel.locator('[class*="pbpCard"]').last();
+  // Hold the clock, outside the video link, after the initial wheel layout.
+  await card.locator('[class*="pbpClock"]').hover();
   await page.mouse.down();
   await expect(page.getByRole("heading", { name: "Add Note From Play", exact: true })).toBeVisible();
   await page.mouse.up();
