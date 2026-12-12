@@ -40,7 +40,7 @@ function officialNumber(value: string) {
 
 export function parseRefereeAssignments(html: string): RefereeAssignment[] {
   const assignments: RefereeAssignment[] = [];
-  const rows = String(html || "").match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) || [];
+  const rows: string[] = String(html || "").match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) || [];
   rows.forEach((row) => {
     const cells = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((match) => cellText(match[1]));
     if (cells.length < 4) return;

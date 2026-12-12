@@ -536,7 +536,7 @@
     {
       "name": "referee-assignments",
       "entrypoint": "supabase/functions/referee-assignments/index.ts",
-      "sha256": "978c8b052ad295eec181550fe5c103929a2612c7836f142b9479bb2434f08fa0",
+      "sha256": "04f337cfaf33ba8d82670749cb1cfd5cd7240e7d5d855a1409b718f469a9dff4",
       "sourceFiles": [
         "supabase/functions/_shared/analysisClaimValidation.ts",
         "supabase/functions/_shared/analysisFreshness.ts",

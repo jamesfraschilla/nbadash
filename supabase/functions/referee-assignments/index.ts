@@ -131,7 +131,7 @@ Deno.serve(async (request) => {
     }
     const assignments = await attachStableIdentities(storage, parseRefereeAssignments(html));
     if (!assignments.length) {
-      const rows = html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) || [];
+      const rows: string[] = html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) || [];
       const diagnostic = {
         htmlLength: html.length,
         tableCount: (html.match(/<table\b/gi) || []).length,
