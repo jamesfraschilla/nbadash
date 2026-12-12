@@ -1,3 +1,4 @@
+import { resolvedChallengeOutcome } from "./officiatingChallengeOutcome.js";
 import { matchOfficialToken } from "./officiatingParser.js";
 import {gamebookTeamMatches} from "./officiatingTeamNames.js";
 
@@ -70,7 +71,7 @@ export function matchGamebookChallenge(challenge, bookRows, peers=[challenge]) {
     || Number(pdf.period)!==Number(challenge.period)
     || Math.abs(challengeClockSeconds(pdf.game_clock)-challengeClockSeconds(challenge.game_clock))>=0.11)return null;
   const compatible=(log,row)=>gamebookTeamMatches(log,row)
-    && (!row.outcome || row.outcome===String(log.challenge_outcome||"").toLowerCase())
+    && (!row.outcome || row.outcome===String(resolvedChallengeOutcome(log)||"").toLowerCase())
     && (!row.challengeType || !log.challenge_type || row.challengeType===log.challenge_type);
   const near=bookRows.filter(row=>row.period===Number(challenge.period) && delta(row)<=2 && compatible(challenge,row));
   if(near.length!==1)return null;
@@ -87,6 +88,8 @@ export function matchGamebookChallenge(challenge, bookRows, peers=[challenge]) {
 
 export function reconcileGamebookChallenge(challenge, bookRows, assignments, url, options={}) {
   if (["manual", "verified"].includes(challenge.review_status)) return challenge;
+  const resolvedOutcome = resolvedChallengeOutcome(challenge);
+  if (resolvedOutcome !== challenge.challenge_outcome) challenge = { ...challenge, challenge_outcome: resolvedOutcome };
   const match=matchGamebookChallenge(challenge,bookRows,options.peerChallenges);
   if(!match)return challenge;
   const row=match.row;

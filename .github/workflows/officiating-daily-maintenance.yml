@@ -56,6 +56,12 @@ jobs:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/reconcile-gamebook-challenges.mjs --lookback-days=7 --retry-unresolved --apply
+      - name: Reconcile explicit official challenge outcomes without changing attribution
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/reconcile-challenge-outcomes.mjs --season=2026-27 --apply
       - name: Recover verified challenge Clock links and retry source omissions
         if: ${{ !cancelled() }}
         env:
@@ -87,5 +93,6 @@ jobs:
             output/challenge-attribution-audit/*-report.json
             output/challenge-coverage-recovery/*-report.json
             output/challenge-clock-repair/**/report.json
+            output/challenge-outcome-audit/*-report.json
           retention-days: 14
           if-no-files-found: ignore

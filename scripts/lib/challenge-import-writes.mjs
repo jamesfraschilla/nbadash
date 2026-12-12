@@ -1,3 +1,4 @@
+import { resolvedChallengeOutcome } from "../../src/officiatingChallengeOutcome.js";
 import { randomUUID } from "node:crypto";
 import { challengeLinkIdentity } from "../../src/officiatingChallengeLinks.js";
 
@@ -37,6 +38,7 @@ export function prepareChallengeImportWrites(rows, existingRows, makeId = random
         write.match_reason = "updated-pdf-recheck-gamebook";
       }
     }
+    write.challenge_outcome = resolvedChallengeOutcome(write);
     return write;
   });
   if (new Set(writes.map(row => row.id)).size !== writes.length) throw new Error("Duplicate challenge IDs in import");

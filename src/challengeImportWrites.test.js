@@ -33,3 +33,14 @@ test("new official PDF records inherit unambiguous gamebook evidence from the PB
   assert.equal(writes[0].whistling_official_name,"Ashley Moyer-Gleich");
   assert.equal(writes[0].source,"nba_official_challenge_pdf");
 });
+
+test("reimports use the explicit PDF outcome instead of retaining a stale gamebook inference", () => {
+  const existing = { ...base, id: "existing", challenge_outcome: "successful", review_status: "needs_review",
+    source_payload: { pdfSha256: "same", gamebookChallenge: { outcome: "successful" } } };
+  const incoming = { ...base, challenge_outcome: "unsuccessful", source_payload: { pdfSha256: "same",
+    pdfRow: { challenge_outcome: "Unsuccessful" } } };
+  assert.equal(prepareChallengeImportWrites([incoming], [existing]).writes[0].challenge_outcome, "unsuccessful");
+  for (const review_status of ["manual", "verified"]) {
+    assert.equal(prepareChallengeImportWrites([incoming], [{ ...existing, review_status }]).writes[0].challenge_outcome, "successful");
+  }
+});

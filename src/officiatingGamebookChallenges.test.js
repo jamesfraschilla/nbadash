@@ -158,3 +158,19 @@ test("a book omitting the whistle does not erase independently supported attribu
   assert.equal(result.whistling_official_name, "Known Official");
   assert.equal(result.challenge_type, "OOB");
 });
+
+test("WAS Q4 10:01 foul reclassification cannot overrule the explicit unsuccessful challenge result", () => {
+  const row = { game_id: "0022600205", challenging_team: "WAS", period: 4, game_clock: "10:01.0",
+    challenge_outcome: "successful", source_payload: { pdfRow: {
+      game_id: "0022600205", team_challenged: "WAS", period: 4, game_clock: "10:01.0",
+      trigger: "Challenge of Called Foul", initial_call: "Offensive Foul",
+      challenge_outcome: "Unsuccessful", ruling_description: "Loose Ball Foul" } } };
+  const books = parseGamebookChallenges([{ page: 17, text: "OFFICIAL PLAY-BY-PLAY\n4th QUARTER\n10:01 Wizards Coach's Challenge A.Davis P.FOUL (P.O'Connell): Call Overturned: Corrected to Loose Ball Foul on player" }]);
+  const after = reconcileGamebookChallenge(row, books, [], "book");
+  assert.equal(after.challenge_outcome, "unsuccessful");
+  assert.equal(after.review_status, "needs_review");
+  assert.equal(after.whistling_official_id, null);
+  assert.equal(after.source_payload.gamebookChallenge.outcome, "successful");
+  assert.equal(reconcileGamebookChallenge(after, books, [], "book").challenge_outcome, "unsuccessful");
+  assert.equal(reconcileGamebookChallenge(row, [], [], "book").challenge_outcome, "unsuccessful");
+});

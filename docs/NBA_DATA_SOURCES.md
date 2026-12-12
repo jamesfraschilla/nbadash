@@ -86,6 +86,32 @@ Challenge summaries refresh before larger foul-category aggregates. A timeout in
 one cache is recorded as a failed maintenance pass, while independent summaries
 continue refreshing and the next pass retries the incomplete refresh.
 
+## Challenge outcome precedence
+
+The official challenge report's explicit **Challenge Outcome** column takes
+precedence over PBP/gamebook `Call Overturned` wording. A call can be reclassified
+(e.g. offensive foul to loose-ball foul) while the team's challenge remains
+unsuccessful. The import preserves attribution evidence without copying an old
+inferred outcome over that explicit result. Gamebook reconciliation uses the
+same precedence, even when no gamebook row matches. Manual and verified decisions
+remain protected.
+
+Daily maintenance runs `scripts/reconcile-challenge-outcomes.mjs --apply` before
+refreshing summaries. The default is dry-run. It compares all current-season raw
+rows and their matching PBP siblings against completed, fingerprinted official
+imports, writes full backups and an audit report, and applies optimistic,
+outcome-only updates. Contradictory official records and protected decisions are
+reported without overwriting them. Missing original-call/whistle evidence remains
+a separate review issue and does not change a published challenge outcome.
+
+On December 12, fresh official PDFs verified eight incorrect regular-season
+outcomes. Those eight authoritative rows and ten PBP siblings were corrected;
+the extra two siblings were preseason records whose official rows were already
+correct. Washington's game 0022600205 Q4 10:01 challenge and game 0022600337 Q4 2:48
+challenge are unsuccessful. Its competitive season summary is 10 successful
+out of 20, with all 30 team and 85 official summaries reconciled afterward.
+Evidence: `output/audit-repairs/20261212-challenge-outcomes/verification.json`.
+
 ## Transition and half-court efficiency
 
 The Transition - First 8 Seconds card counts possessions with a field-goal attempt,

@@ -108,6 +108,8 @@ try {
           && Math.abs(challengeClockSeconds(row.game_clock) - challengeClockSeconds(before.game_clock)) < 0.01);
         const candidate = officialSource?.source_payload?.pdfRow ? { ...enriched[index], source_payload: {
           ...enriched[index].source_payload, officialOriginalCall: {
+            game_id: officialSource.game_id, team_challenged: officialSource.challenging_team,
+            period: officialSource.period, game_clock: officialSource.game_clock,
             initial_call: officialSource.source_payload.pdfRow.initial_call,
             trigger: officialSource.source_payload.pdfRow.trigger,
             challenge_outcome: officialSource.source_payload.pdfRow.challenge_outcome,
