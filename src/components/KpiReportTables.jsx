@@ -70,7 +70,7 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
           </th>)}
         </tr></thead>
         <tbody>{rows.length ? rows.map((row, index) => <tr key={row.id || `${row.player}-${index}`}>
-          <th scope="row" className={`${styles.player} ${styles.removablePlayer}`}><button type="button" className={styles.removePlayer} disabled={manualDisabled} aria-label={`Remove ${row.player} from KPI tables`} title="Remove player from this game's KPI tables" onClick={() => removePlayer(row)} />{cellValue(row.player)}</th>
+          <th scope="row" aria-label={cellValue(row.player)} className={`${styles.player} ${styles.removablePlayer}`}><button type="button" className={styles.removePlayer} disabled={manualDisabled} aria-label={`Remove ${row.player} from KPI tables`} title="Remove player from this game's KPI tables" onClick={() => removePlayer(row)} />{cellValue(row.player)}</th>
           {columns.map((column) => <td key={column.key} className={emphasisClass(column)}>{valueCell(column, row.values?.[column.key], row)}</td>)}
         </tr>) : <tr><td colSpan={columns.length + 1} className={styles.empty}>No player data loaded.</td></tr>}</tbody>
         <tfoot>
