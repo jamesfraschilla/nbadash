@@ -32,7 +32,9 @@ export function decodeKpiXml(buffer) {
   try { return new TextDecoder(encoding, { fatal: true }).decode(bytes); }
   catch { throw new Error('The XML encoding could not be read. Export UTF-8 or UTF-16 XML.'); }
 }
-export const kpiImportInstances = upload => upload?.metricField === HABITS_FIELD ? upload.parsed.instances.filter(isHabitsPlayerInstance) : upload?.parsed.instances || [];
+// This Habits export label represents the opponent, never an individual player.
+export const kpiImportInstances = upload => (upload?.metricField === HABITS_FIELD ? upload.parsed.instances.filter(isHabitsPlayerInstance) : upload?.parsed.instances || [])
+  .filter(instance => !(instance.fields[upload?.playerField] || []).some(name => normalizeKpiTag(name) === 'charlottehornetsplayer'));
 export const kpiInstanceTags = (instance, metricField) => metricField === HABITS_FIELD ? habitsTags(instance) : instance.fields[metricField] || [];
 export const kpiImportNames = upload => [...new Set(kpiImportInstances(upload).flatMap(i => i.fields[upload.playerField] || []))];
 

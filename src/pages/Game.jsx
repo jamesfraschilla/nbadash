@@ -890,7 +890,7 @@ export default function Game({ variant = "full" }) {
     },
     enabled: Boolean(gameId) && Boolean(supabase),
     staleTime: 30_000,
-    refetchInterval: () => (game?.gameStatus === 2 ? 60_000 : false),
+    refetchInterval: () => (game?.gameStatus === 2 ? 15_000 : false),
     refetchIntervalInBackground: false,
   });
 

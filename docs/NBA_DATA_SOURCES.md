@@ -392,3 +392,27 @@ their existing longer lead-in and now end fifteen seconds after their timestamp.
 Midnight wrapping is preserved.
 KPI clip dialogs suppress the coverage warning banner; clip availability remains
 visible on each event. Other dashboard clip dialogs keep their existing behavior.
+
+### Live Washington / Capital City period capture
+
+A dedicated Supabase minute schedule (`tracked-period-snapshots-live`) invokes
+`capture-period-snapshots` for Wizards and Go-Go games only, independently of
+GitHub's best-effort scheduler. Active `game-metadata` requests also attempt
+capture after a completed period, and the GitHub job remains a reconciliation
+fallback. Both teams' cumulative period rows are reconstructed from historical
+play-by-play and checked against period-ending scores before storage. A late
+live request cannot replace a reconciled final snapshot. Existing snapshot IDs
+and recorded timestamps remain intact. The browser polls live snapshots every
+15 seconds.
+
+Live segmented responses for these teams use play-by-play calculations and
+explicitly identify their source and unofficial possessions; official NBA
+advanced/range box scores retain the postgame path. This improves capture
+reliability without promising that the provider publishes all advanced metrics
+live. One league's source failure does not prevent the other team's capture.
+
+For 0022600342 on December 12, 2026, Q1 ended at 7:39:56 PM Eastern,
+but its snapshot was first recorded at 8:39:27 PM. GitHub capture runs were
+widely separated despite a five-minute schedule. Q3/Q4 were recorded at
+9:37:40 PM. This delivery gap is separate from official NBA advanced-box
+availability.

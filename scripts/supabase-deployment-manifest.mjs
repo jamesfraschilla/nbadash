@@ -40,6 +40,7 @@ const sqlOrder = [
   "officiating_challenge_only_profile_refresh.sql",
   "rotation_history_and_preferences.sql",
   "game_kpi_reports.sql",
+  "tracked_period_snapshot_capture.sql",
 ];
 
 const sha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -53,6 +54,7 @@ const walk = (directory) => fs.readdirSync(directory, { withFileTypes: true }).f
 });
 const sharedFiles = walk(path.join(supabaseDir, "functions", "_shared"))
   .filter((file) => !file.endsWith(".test.ts"));
+sharedFiles.push(...["src/periodSnapshotTotals.js", "src/segmentStats.js"].map(file => path.join(root, file)));
 const functionNames = fs.readdirSync(path.join(supabaseDir, "functions"), { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(supabaseDir, "functions", entry.name, "index.ts")))
   .map((entry) => entry.name)

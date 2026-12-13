@@ -5,6 +5,8 @@ on:
     branches: ["main"]
     paths:
       - "supabase/**"
+      - "src/periodSnapshotTotals.js"
+      - "src/segmentStats.js"
       - ".github/workflows/deploy-supabase.yml"
       - "scripts/supabase-deployment-manifest.mjs"
       - "scripts/verify-supabase-production.mjs"
@@ -150,6 +152,17 @@ jobs:
       - name: Add shared game KPI XML storage and verify atomic operations
         run: |
           for migration in supabase/game_kpi_reports.sql scripts/verify-kpi-reports-rollback.sql; do
+          jq -n --rawfile query "$migration" '{query: $query}' |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data-binary @- \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query"
+          done
+      - name: Enable tracked live period capture and verify protected snapshot writes
+        run: |
+          for migration in supabase/tracked_period_snapshot_capture.sql scripts/verify-tracked-snapshots-rollback.sql; do
           jq -n --rawfile query "$migration" '{query: $query}' |
           curl --fail-with-body --silent --show-error \
             --request POST \

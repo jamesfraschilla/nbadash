@@ -51,3 +51,6 @@ verify_jwt = false
 
 [functions.scoreboard]
 verify_jwt = false
+
+[functions.capture-period-snapshots]
+verify_jwt = true

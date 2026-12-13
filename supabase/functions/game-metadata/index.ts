@@ -1,3 +1,19 @@
+import { captureTrackedPeriodSnapshots, createPeriodSnapshotStore, isTrackedSnapshotGame } from "../_shared/trackedPeriodSnapshots.js";
+import { trackedLiveSegment } from "../_shared/trackedLiveSegment.js";
+const snapshotCaptureTimes = new Map<string, number>();
+async function captureTrackedGame(game: any) {
+  if (!isTrackedSnapshotGame(game) || ![2, 3].includes(Number(game.gameStatus))) return;
+  const completed = (game.playByPlayActions || []).filter((a: any) => a.actionType === "period" && a.subType === "end").map((a: any) => a.period).join(",");
+  if (!completed) return;
+  const id = `${game.gameId}:${game.gameStatus}:${completed}`;
+  if (Date.now() - (snapshotCaptureTimes.get(id) || 0) < 30000) return;
+  try {
+    const store = createPeriodSnapshotStore(Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "");
+    await captureTrackedPeriodSnapshots(game, store);
+    if (snapshotCaptureTimes.size > 100) snapshotCaptureTimes.clear();
+    snapshotCaptureTimes.set(id, Date.now());
+  } catch (e) { console.warn("Optional tracked period capture:", e instanceof Error ? e.message : "Unavailable"); }
+}
 import { createMinutesArchiveStore, loadArchivedMinutes } from "../_shared/minutesArchive.js";
 import { addNbaQueryPlayerRatings, fetchNbaGameTracking } from "./nbaQueryTool.js";
 import { fetchNbaMinutes } from "../_shared/nbaMinutes.js";
@@ -72,6 +88,8 @@ Deno.serve(async (req) => {
       if (!/^\d{10}$/.test(gameId)) return jsonResponse(400, { error: "Invalid game ID" });
       const key = Deno.env.get("NBA_API_KEY") || "";
       let game = await fetchNbaGame(gameId, key);
+      await captureTrackedGame(game);
+      if (body.segment && Number(game.gameStatus) === 2 && isTrackedSnapshotGame(game)) game = trackedLiveSegment(game, String(body.segment));
       if (body.segment && Number(game.gameStatus) === 3) {
         game = await fetchNbaSegmentBox(game, String(body.segment), key);
       }
