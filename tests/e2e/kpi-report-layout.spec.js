@@ -37,7 +37,7 @@ test('four blank KPI reports match the examples while the three existing metric 
   }
   await expect(reports.getByRole('columnheader', { name: 'DREB +3', exact: true })).toBeVisible();
   await expect(reports.getByRole('columnheader', { name: 'TO −4', exact: true })).toBeVisible();
-  await expect(reports.getByRole('columnheader', { name: 'NSB −1', exact: true })).toBeVisible();
+  await expect(reports.getByRole('columnheader', { name: 'NSB −1', exact: true })).toHaveCount(0);
   await expect(reports.getByRole('heading', { name: 'Defense', exact: true })).toHaveCount(0);
   await page.evaluate(() => document.documentElement.dataset.theme = 'dark');
   await reports.screenshot({ path: testInfo.outputPath('kpi-reports-desktop-dark.png') });

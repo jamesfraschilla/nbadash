@@ -4,8 +4,6 @@ const definitions = Object.fromEntries(KPI_REPORT_SECTIONS.map(s => [s.key, s]))
 const count = value => Number.isSafeInteger(value) && value >= 0;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const unique = values => [...new Set(values)];
-const blank = value => value == null || value === '';
-const optionalNsb = (section, key, value) => section === 'defensiveActivity' && key === 'nsb' && blank(value);
 const label = (section, key) => {
   const column = definitions[section].columns.find(c => c.key === key);
   return [column?.context, column?.label || key].filter(Boolean).join(' ');
@@ -14,8 +12,8 @@ function calculateSection(section, input) {
   const values = { ...input }, missing = {};
   const weighted = (key, fields) => {
     const columns = definitions[section].columns.filter(c => c.weight && (!fields || fields.includes(c.key)));
-    missing[key] = columns.filter(c => !count(values[c.key]) && !optionalNsb(section, c.key, values[c.key])).map(c => label(section, c.key));
-    values[key] = missing[key].length ? undefined : columns.reduce((sum, c) => sum + (optionalNsb(section, c.key, values[c.key]) ? 0 : values[c.key]) * Number(c.weight.replace('−', '-')), 0);
+    missing[key] = columns.filter(c => !count(values[c.key])).map(c => label(section, c.key));
+    values[key] = missing[key].length ? undefined : columns.reduce((sum, c) => sum + values[c.key] * Number(c.weight.replace('−', '-')), 0);
   };
   const ratio = (key, score, denominator) => {
     missing[key] = [...missing[score]];
@@ -43,8 +41,7 @@ const summaryFields = {
 };
 
 // Derived only after NBA-owned counts and manually entered denominators have
-// been resolved. Blank NSB means no penalty, without filling the displayed cell.
-// Other missing counts remain pending. Round for display
+// been resolved. Missing counts remain pending. Round for display
 // only, so combined ratings use the original precision.
 export function calculateKpiReport(report) {
   const result = { ...report };
@@ -55,20 +52,10 @@ export function calculateKpiReport(report) {
     const identities = rows.map(row => String(row.nbaPlayerId || '')).filter(Boolean);
     const duplicatePlayers = new Set(identities).size !== identities.length;
     for (const column of section.columns.filter(c => !c.emphasis)) {
-      const explicit = rows.filter(row => !blank(row.values[column.key]));
-      if (section.key === 'defensiveActivity' && column.key === 'nsb') {
-        totals.nsb = !duplicatePlayers && explicit.length && explicit.every(row => count(row.values.nsb))
-          ? explicit.reduce((sum, row) => sum + row.values.nsb, 0) : undefined;
-      } else totals[column.key] = !duplicatePlayers && rows.length && rows.every(row => count(row.values[column.key]))
+      totals[column.key] = !duplicatePlayers && rows.length && rows.every(row => count(row.values[column.key]))
         ? rows.reduce((sum, row) => sum + row.values[column.key], 0) : undefined;
     }
     const calculated = calculateSection(section.key, totals);
-    if (section.key === 'defensiveActivity' && rows.some(row => !blank(row.values.nsb) && !count(row.values.nsb))) {
-      for (const key of ['totalScore', 'ratingPerPossession']) {
-        calculated.values[key] = undefined;
-        calculated.calculationMissing[key] = unique([...calculated.calculationMissing[key], 'valid NSB count']);
-      }
-    }
     if (duplicatePlayers) for (const column of section.columns.filter(c => c.emphasis)) {
       calculated.values[column.key] = undefined;
       calculated.calculationMissing[column.key] = ['unique NBA player matches'];

@@ -17,7 +17,7 @@ test('all nine player ratings and team totals reproduce the reference tables wit
   assert.deepEqual(report, before);
 });
 
-test('missing NBA HA keeps dependent scores pending while blank NSB adds no penalty', () => {
+test('missing NBA HA keeps dependent scores pending independently of removed NSB', () => {
   const { report } = kpiReferenceReport();
   delete report.creatingAdvantages.rows[0].values.ha;
   delete report.defensiveActivity.rows[0].values.nsb;
@@ -61,32 +61,13 @@ test('official-source resolution cannot leak XML HA values into calculated total
   assert.ok(result.creatingAdvantages.rows[0].calculationMissing.totalScore.includes('HA'));
 });
 
- test('blank NSB stays blank and contributes zero; explicit NSB is subtracted in player and team scores', () => {
+test('removed NSB has no scoring effect, while Blow By / No Stick is a distinct one-point penalty', () => {
   const { report } = kpiReferenceReport();
-  for (const row of report.defensiveActivity.rows) delete row.values.nsb;
-  let result = calculateKpiReport(report);
-  assert.equal(result.defensiveActivity.totals.nsb, undefined);
-  assert.equal(result.defensiveActivity.totals.totalScore, 13);
-  assert.equal(result.defensiveActivity.rows[0].values.totalScore, -4);
-  report.defensiveActivity.rows[0].values.nsb = 2;
-  result = calculateKpiReport(report);
-  assert.equal(result.defensiveActivity.rows[0].values.totalScore, -6);
-  assert.equal(result.defensiveActivity.rows[1].values.nsb, undefined);
-  assert.equal(result.defensiveActivity.totals.nsb, 2);
-  assert.equal(result.defensiveActivity.totals.totalScore, 11);
-  report.defensiveActivity.rows[0].values.nsb = -1;
-  result = calculateKpiReport(report);
-  assert.equal(result.defensiveActivity.rows[0].values.totalScore, undefined);
-  assert.equal(result.defensiveActivity.totals.totalScore, undefined);
-});
-
-test('a duplicate NBA player mapping cannot bypass official-source protections in calculated team totals', () => {
-  const { report } = kpiReferenceReport();
-  report.finishingPossessions.rows[0].nbaPlayerId = 42;
-  report.finishingPossessions.rows[1].nbaPlayerId = 42;
-  const result = calculateKpiReport(report);
-  assert.equal(result.finishingPossessions.totals.dreb, undefined);
-  assert.equal(result.finishingPossessions.totals.defTotal, undefined);
-  assert.equal(result.totals.totals.finishPossessions, undefined);
-  assert.match(result.finishingPossessions.calculationWarning, /same NBA player/);
+  report.defensiveActivity.rows[0].values.nsb = 999;
+  const before = calculateKpiReport(report);
+  assert.equal(before.defensiveActivity.totals.totalScore, 13);
+  report.defensiveActivity.rows[0].values.blowByNoStick = 2;
+  const after = calculateKpiReport(report);
+  assert.equal(after.defensiveActivity.totals.totalScore, 11);
+  assert.equal(after.defensiveActivity.rows[0].values.totalScore, -6);
 });

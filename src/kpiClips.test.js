@@ -57,15 +57,16 @@ test('XML uploads decode UTF-8 and UTF-16 byte orders without corrupting labels'
   assert.equal(suggestKpiMetric('+ BOX OUT'), 'finishingPossessions.boxOut');
 });
 
-test('NSB cells stay blank for players without an explicit tag, even when another player has one', () => {
+test('NSB is not imported and Blow By / No Stick has its own metric', () => {
   const upload = { playerField: 'Player', metricField: '@habits', parsed: { instances: [
     { id: 'a', fields: { code: ['#1 FIRST'], Player: ['#1 FIRST'], 'Disruptions and Ball Pressure': ['NSB'] } },
     { id: 'b', fields: { code: ['#2 SECOND'], Player: ['#2 SECOND'], 'Disruptions and Ball Pressure': ['BLOW BY / NO STICK'] } },
   ] } };
   const report = buildXmlKpiReport(upload);
-  assert.equal(report.defensiveActivity.rows[0].values.nsb, 1);
+  assert.equal(report.defensiveActivity.rows[0].values.nsb, undefined);
   assert.equal(report.defensiveActivity.rows[1].values.nsb, undefined);
-  assert.equal(report.defensiveActivity.totals.nsb, 1);
+  assert.equal(report.defensiveActivity.totals.nsb, undefined);
+  assert.equal(report.defensiveActivity.rows[1].values.blowByNoStick, 1);
 });
 
 const timing = (actions, e = event) => createXmlKpiTimingResolver({ gameId, playByPlayActions: actions })(e);
@@ -268,4 +269,16 @@ test('additional KPI lead and lag handle midnight, centiseconds and unavailable 
   assert.equal(extendKpiClipWindow(null), null);
   const invalid = 'https://clips.nba.com/?inTime=19000000&outTime=invalid';
   assert.equal(extendKpiClipWindow(invalid), invalid);
+});
+
+test('Habits player row code overrides copied player labels and keeps legitimate mixed-opponent events', () => {
+  const upload = { playerField: 'Player', metricField: '@habits', parsed: { instances: [
+    { id: 'wrong-label', fields: { code: ['#22 MIDDLETON'], Player: ['#5 WATKINS'], 'Defensive Rebounding': ['+ BOX OUT'] } },
+    { id: 'mixed-label', fields: { code: ['#20 SARR'], Player: ['#20 SARR', 'Charlotte Hornets Player'], 'Offensive Rebounding': ['OREB'] } },
+  ] } };
+  const report = buildXmlKpiReport(upload);
+  assert.deepEqual(report.finishingPossessions.rows.map(row => row.player), ['#22 MIDDLETON', '#20 SARR']);
+  assert.equal(report.finishingPossessions.rows[0].values.boxOut, 1);
+  assert.equal(report.finishingPossessions.rows[1].values.oreb, 1);
+  assert.equal(report.finishingPossessions.totals.boxOut, 1);
 });

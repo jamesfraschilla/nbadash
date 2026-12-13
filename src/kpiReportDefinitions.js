@@ -50,7 +50,7 @@ export const KPI_REPORT_SECTIONS = [
       col("badFouls", "Bad Foul", { weight: "−2" }),
       col("poorCoverage", "Poor Coverage", { weight: "−1" }),
       col("gotScreened", "Got Screened", { weight: "−1" }),
-      col("nsb", "NSB", { weight: "−1" }),
+      col("blowByNoStick", "Blow By / No Stick", { shortLabel: "Blow By / No Stick", weight: "−1" }),
       col("totalScore", "Total Score", { emphasis: "score", calculation: "Sum of the counts using the displayed column weights." }),
       col("ratingPerPossession", "Rating / Possession", { shortLabel: "Rating / Poss", emphasis: "rating", calculation: "Total Score divided by Poss #." }),
     ],

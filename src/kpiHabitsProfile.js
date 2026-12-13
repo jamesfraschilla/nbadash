@@ -6,7 +6,7 @@ const groups = {
   'Create and Keep Advantage': { AST: 'creatingAdvantages.assists', SP: 'creatingAdvantages.sp', HA: 'creatingAdvantages.ha', 'DRIVE + KICK': 'creatingAdvantages.paintAndKick', 'SCR / CUT / RS': 'creatingAdvantages.screenCutReshape', 'NEXT ACTION': 'creatingAdvantages.nextAction', 'BAD SPACING': 'creatingAdvantages.poorSpacingError', 'BAD OFF': 'creatingAdvantages.badOff', TO: 'creatingAdvantages.turnovers' },
   'Pass Result': { AST: 'creatingAdvantages.assists', SP: 'creatingAdvantages.sp', HA: 'creatingAdvantages.ha' },
   Result: { TO: 'creatingAdvantages.turnovers' },
-  'Disruptions and Ball Pressure': { BLK: 'defensiveActivity.blocks', 'DEF + BP': 'defensiveActivity.deflectionBallPressure', 'BLOW UP': 'defensiveActivity.blowUpPhysicality', 'BAD FOUL': 'defensiveActivity.badFouls', 'POOR COV': 'defensiveActivity.poorCoverage', SCREENED: 'defensiveActivity.gotScreened', NSB: 'defensiveActivity.nsb' },
+  'Disruptions and Ball Pressure': { BLK: 'defensiveActivity.blocks', 'DEF + BP': 'defensiveActivity.deflectionBallPressure', 'BLOW UP': 'defensiveActivity.blowUpPhysicality', 'BAD FOUL': 'defensiveActivity.badFouls', 'POOR COV': 'defensiveActivity.poorCoverage', SCREENED: 'defensiveActivity.gotScreened', 'BLOW BY / NO STICK': 'defensiveActivity.blowByNoStick' },
 };
 export const HABITS_FIELD = '@habits';
 export const HABITS_TAGS = Object.entries(groups).flatMap(([group, tags]) => Object.entries(tags).map(([tag, target]) => ({ tag: `${group} · ${tag}`, target })));

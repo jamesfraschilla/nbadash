@@ -423,3 +423,15 @@ when unmatched). It filters all four tables before totals, ratings, clips, and
 PDF export are built. XML content and denominator entries are retained. The
 Removed players menu restores rows, including their saved entries; this does
 not remove a player from the game's box score or other dashboard sections.
+
+### December 13 KPI definition and attribution correction
+
+NSB is removed from table definitions, XML mapping, and scoring. The reference's
+separate Blow By / No Stick column is now imported from its matching Habits tag
+and scores -1 per event. Earlier NSB guidance above is superseded.
+For recognized Habits player-row exports, the `code` (e.g. `#22 MIDDLETON`)
+identifies the athlete. Copied `Player` labels can disagree or include an
+opponent; they no longer misattribute those instances. Generic XML retains the
+user-selected player field. This fixes Middleton's Q4 box out in 0022600342
+(instance 1664, whose copied Player label says #5 WATKINS) and retains valid
+player instances that also carry an opponent placeholder.

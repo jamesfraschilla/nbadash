@@ -14,7 +14,7 @@ const samples = [
 const keys = {
   finishingPossessions: ['defShotAttempts','dreb','boxOut','opponentOreb','missedBoxOut','offShotAttempts','oreb','crashImpact','stay'],
   creatingAdvantages: ['possessions','assists','sp','ha','paintAndKick','screenCutReshape','nextAction','poorSpacingError','badOff','turnovers'],
-  defensiveActivity: ['possessions','steals','blocks','deflectionBallPressure','blowUpPhysicality','badFouls','poorCoverage','gotScreened','nsb'],
+  defensiveActivity: ['possessions','steals','blocks','deflectionBallPressure','blowUpPhysicality','badFouls','poorCoverage','gotScreened','blowByNoStick'],
 };
 export function kpiReferenceReport() {
   const report = { totals: { rows: samples.map(([player]) => ({ id: player, player, values: {} })) } };

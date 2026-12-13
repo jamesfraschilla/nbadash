@@ -1,4 +1,4 @@
-import { HABITS_FIELD, habitsTarget, habitsTags, isHabitsPlayerInstance, isHabitsDuplicate } from './kpiHabitsProfile.js';
+import { HABITS_FIELD, habitsTarget, habitsTags, isHabitsPlayerInstance, isHabitsDuplicate, instanceCode } from './kpiHabitsProfile.js';
 import { KPI_REPORT_SECTIONS } from './kpiReportDefinitions.js';
 
 export const normalizeKpiTag = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -32,9 +32,12 @@ export function decodeKpiXml(buffer) {
   try { return new TextDecoder(encoding, { fatal: true }).decode(bytes); }
   catch { throw new Error('The XML encoding could not be read. Export UTF-8 or UTF-16 XML.'); }
 }
-// This Habits export label represents the opponent, never an individual player.
+// Habits player-row codes identify the athlete; copied Player labels can name
+// an opponent or a different teammate. Generic XML keeps its configured field.
 export const kpiImportInstances = upload => (upload?.metricField === HABITS_FIELD ? upload.parsed.instances.filter(isHabitsPlayerInstance) : upload?.parsed.instances || [])
-  .filter(instance => !(instance.fields[upload?.playerField] || []).some(name => normalizeKpiTag(name) === 'charlottehornetsplayer'));
+  .map(instance => ({ ...instance, fields: { ...instance.fields, [upload.playerField]: upload.metricField === HABITS_FIELD
+    ? [instanceCode(instance)] : (instance.fields[upload.playerField] || []).filter(name => normalizeKpiTag(name) !== 'charlottehornetsplayer') } }))
+  .filter(instance => instance.fields[upload.playerField].length);
 export const kpiInstanceTags = (instance, metricField) => metricField === HABITS_FIELD ? habitsTags(instance) : instance.fields[metricField] || [];
 export const kpiImportNames = upload => [...new Set(kpiImportInstances(upload).flatMap(i => i.fields[upload.playerField] || []))];
 
@@ -119,7 +122,7 @@ export function buildXmlKpiReport(upload, game) {
       const target = mappings[tag] ?? suggestKpiMetric(tag);
       if (target) mappedTargets.add(target);
     }
-    for (const target of ['finishingPossessions.boxOut', 'finishingPossessions.missedBoxOut', 'finishingPossessions.opponentOreb', 'finishingPossessions.crashImpact', 'finishingPossessions.stay', 'creatingAdvantages.paintAndKick', 'creatingAdvantages.screenCutReshape', 'creatingAdvantages.nextAction', 'creatingAdvantages.poorSpacingError', 'creatingAdvantages.badOff', 'defensiveActivity.deflectionBallPressure', 'defensiveActivity.blowUpPhysicality', 'defensiveActivity.badFouls', 'defensiveActivity.poorCoverage', 'defensiveActivity.gotScreened']) mappedTargets.add(target);
+    for (const target of ['finishingPossessions.boxOut', 'finishingPossessions.missedBoxOut', 'finishingPossessions.opponentOreb', 'finishingPossessions.crashImpact', 'finishingPossessions.stay', 'creatingAdvantages.paintAndKick', 'creatingAdvantages.screenCutReshape', 'creatingAdvantages.nextAction', 'creatingAdvantages.poorSpacingError', 'creatingAdvantages.badOff', 'defensiveActivity.deflectionBallPressure', 'defensiveActivity.blowUpPhysicality', 'defensiveActivity.badFouls', 'defensiveActivity.poorCoverage', 'defensiveActivity.gotScreened', 'defensiveActivity.blowByNoStick']) mappedTargets.add(target);
   }
   for (const instance of instances) {
     const tags = kpiInstanceTags(instance, metricField);
@@ -141,7 +144,7 @@ export function buildXmlKpiReport(upload, game) {
   }
   for (const target of mappedTargets) {
     const [section, key] = target.split('.');
-    if (key !== 'nsb') for (const row of report[section].rows) row.values[key] ??= 0;
+    for (const row of report[section].rows) row.values[key] ??= 0;
     const explicit = report[section].rows.filter(row => row.values[key] !== undefined);
     report[section].totals[key] = explicit.length ? explicit.reduce((sum, row) => sum + row.values[key], 0) : undefined;
   }

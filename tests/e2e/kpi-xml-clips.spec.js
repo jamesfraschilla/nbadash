@@ -288,21 +288,16 @@ test('weighted scores use NBA counts and ratings recalculate from shared manual 
   await expect(row.locator('td').nth(13)).toHaveText('0.10');
 });
 
-test('blank NSB leaves the cell empty without blocking scores; explicit tags apply the penalty', async ({ page, context }) => {
+test('NSB is absent and Blow By / No Stick has its own count and penalty', async ({ page, context }) => {
   await setup(page, context);
-  const stats = ['Deflection / Ball Press', 'Blow Up / Physicality', 'Bad Foul', 'Poor Coverage', 'Got Screened'];
-  const document = (withNsb = false) => `<root>${[...stats, ...(withNsb ? ['NSB'] : [])].map(Stat => `<Instance Player="Trae Young" Stat="${Stat}" Period="3" GameTime="00:06:24" />`).join('')}</root>`;
-  await upload(page, document());
+  const stats = ['Deflection / Ball Press', 'Blow Up / Physicality', 'Bad Foul', 'Poor Coverage', 'Got Screened', 'Blow By / No Stick', 'NSB'];
+  await upload(page, `<root>${stats.map(Stat => `<Instance Player="Trae Young" Stat="${Stat}" Period="3" GameTime="00:06:24" />`).join('')}</root>`);
   const table = page.getByRole('table', { name: 'Defensive Activity', exact: true });
   const row = table.locator('tbody tr');
-  await expect(row.locator('td').nth(8)).toHaveText('');
-  await expect(row.locator('td').nth(9)).toHaveText('2');
-  await page.getByRole('spinbutton', { name: 'Trae Young: Defensive Activity · Poss #', exact: true }).fill('10');
-  await expect(row.locator('td').nth(10)).toHaveText('0.20');
-  await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
-  await upload(page, document(true));
+  await expect(table.getByRole('columnheader', { name: /^NSB/ })).toHaveCount(0);
   await expect(row.locator('td').nth(8)).toHaveText('1');
   await expect(row.locator('td').nth(9)).toHaveText('1');
+  await page.getByRole('spinbutton', { name: 'Trae Young: Defensive Activity · Poss #', exact: true }).fill('10');
   await expect(row.locator('td').nth(10)).toHaveText('0.10');
 });
 
