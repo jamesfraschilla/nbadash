@@ -8,7 +8,7 @@ import { calculateKpiReport, formatKpiCalculation } from "../kpiCalculations.js"
 import { useSharedKpiReport } from "../useSharedKpiReport.js";
 import KpiXmlUploader from "./KpiXmlUploader.jsx";
 import BoxScoreClipsDialog from "./BoxScoreClipsDialog.jsx";
-import { populateKpiPlayers } from "../kpiReportPlayers.js";
+import { populateKpiPlayers, filterRemovedKpiPlayers, isKpiPlayerHidden } from "../kpiReportPlayers.js";
 import { buildXmlKpiReport } from "../kpiXml.js";
 import { buildKpiClipIndex, kpiClipKey } from "../kpiClips.js";
 import clipStyles from "./StatClipValue.module.css";
@@ -22,7 +22,7 @@ function cellValue(value) {
   return typeof value === "string" ? value : "";
 }
 
-function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, editManual, manualDisabled, hideManual = false, sort, onSort }) {
+function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, editManual, manualDisabled, hideManual = false, sort, onSort, removePlayer }) {
   const columns = definition.columns.filter(column => !hideManual || !column.manual);
   const toggleSort = key => onSort({ key, direction: sort?.key === key
     ? sort.direction === "ascending" ? "descending" : "ascending"
@@ -70,7 +70,7 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
           </th>)}
         </tr></thead>
         <tbody>{rows.length ? rows.map((row, index) => <tr key={row.id || `${row.player}-${index}`}>
-          <th scope="row" className={styles.player}>{cellValue(row.player)}</th>
+          <th scope="row" className={`${styles.player} ${styles.removablePlayer}`}><button type="button" className={styles.removePlayer} disabled={manualDisabled} aria-label={`Remove ${row.player} from KPI tables`} title="Remove player from this game's KPI tables" onClick={() => removePlayer(row)} />{cellValue(row.player)}</th>
           {columns.map((column) => <td key={column.key} className={emphasisClass(column)}>{valueCell(column, row.values?.[column.key], row)}</td>)}
         </tr>) : <tr><td colSpan={columns.length + 1} className={styles.empty}>No player data loaded.</td></tr>}</tbody>
         <tfoot>
@@ -102,7 +102,11 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
   };
   const importedReport = useMemo(() => upload ? buildXmlKpiReport(upload, game) : report, [upload, game, report]);
   const playerReport = useMemo(() => populateKpiPlayers(importedReport, game, gameId, !upload), [importedReport, game, gameId, upload]);
-  const nbaReport = useMemo(() => applyOfficialKpiStats(playerReport, game, gameId), [playerReport, game, gameId]);
+  const visibleReport = useMemo(() => filterRemovedKpiPlayers(playerReport, shared.manualEntries), [playerReport, shared.manualEntries]);
+  const removedPlayers = useMemo(() => [...new Map(KPI_REPORT_SECTIONS.flatMap(section => playerReport[section.key]?.rows || [])
+    .filter(row => isKpiPlayerHidden(row, shared.manualEntries)).map(row => [row.nbaPlayerId || row.player, row])).values()], [playerReport, shared.manualEntries]);
+  const setPlayerRemoved = (row, removed) => shared.editManual(row, 'player', 'hidden', removed ? 1 : 0);
+  const nbaReport = useMemo(() => applyOfficialKpiStats(visibleReport, game, gameId), [visibleReport, game, gameId]);
   const countedReport = useMemo(() => applyManualKpiDenominators(nbaReport, shared.manualEntries), [nbaReport, shared.manualEntries]);
   const officialReport = useMemo(() => upload ? calculateKpiReport(countedReport) : countedReport, [upload, countedReport]);
   const clipIndex = useMemo(() => buildKpiClipIndex(officialReport, String(game?.gameId) === String(gameId) ? game : undefined), [officialReport, game, gameId]);
@@ -144,8 +148,12 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
     {shared.pending > 0 && !shared.busy && <button type="button" onClick={shared.retryEntries} disabled={!shared.ready}>Retry entries</button>}
     {error && <p role="alert">{error}</p>}
     </>}
+    {removedPlayers.length > 0 && <details className={styles.removedPlayers}><summary>Removed players ({removedPlayers.length})</summary>
+      {removedPlayers.map(row => <button type="button" key={row.nbaPlayerId || row.player} disabled={!shared.ready || shared.busy} onClick={() => setPlayerRemoved(row, false)}>Restore {row.player}</button>)}
+    </details>}
+    {compact && shared.error && <p role="alert">{shared.error}</p>}
     <div className={styles.stack}>{KPI_REPORT_SECTIONS.map((definition) => <ReportTable key={definition.key}
-      definition={definition} data={officialReport?.[definition.key]} seasonGames={officialReport?.seasonGames} clipIndex={clipIndex} select={setSelection} editManual={editManual} manualDisabled={!shared.ready || String(game?.gameId) !== String(gameId)} hideManual={compact} sort={sorts[definition.key]} onSort={sort => setSorts(current => ({ ...current, [definition.key]: sort }))} />)}</div>
+      definition={definition} data={officialReport?.[definition.key]} seasonGames={officialReport?.seasonGames} clipIndex={clipIndex} select={setSelection} editManual={editManual} removePlayer={row => setPlayerRemoved(row, true)} manualDisabled={!shared.ready || String(game?.gameId) !== String(gameId)} hideManual={compact} sort={sorts[definition.key]} onSort={sort => setSorts(current => ({ ...current, [definition.key]: sort }))} />)}</div>
     {selection && <BoxScoreClipsDialog key={selection.key} selection={selection} entries={clipIndex.get(selection.key) || []} segmentLabel="Full game · KPI" onClose={() => setSelection(null)} />}
   </section>;
 }

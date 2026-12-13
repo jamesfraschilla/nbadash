@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { populateKpiPlayers, hasKpiMinutes } from './kpiReportPlayers.js';
+import { populateKpiPlayers, hasKpiMinutes, filterRemovedKpiPlayers } from './kpiReportPlayers.js';
 import { applyManualKpiDenominators, manualKpiEntryKey } from './kpiManualDenominators.js';
 const game = { gameId: '0022601218', homeTeam: { teamId: 1610612764 }, awayTeam: { teamId: 1 },
   boxScore: { home: { players: [
@@ -41,4 +41,16 @@ test('zero, missing and DNP minutes are excluded while even a fractional played 
     { id: 'dnp', player: 'Center', nbaPlayerId: '43' },
   ] } };
   assert.deepEqual(populateKpiPlayers(report, game, game.gameId, false).finishingPossessions.rows.map(r => r.id), ['active']);
+});
+
+test('shared player removals filter all four tables across renamed XML labels and keep saved counts for restore', () => {
+  const entries = { 'NBA:42': { 'player.hidden': 1, 'creatingAdvantages.possessions': 85 } };
+  const seed = populateKpiPlayers({}, game, game.gameId);
+  for (const section of Object.keys(seed)) assert.equal(filterRemovedKpiPlayers(seed, entries)[section].rows.length, 0);
+  const renamed = populateKpiPlayers({ creatingAdvantages: { rows: [{ player: '#3 YOUNG', nbaPlayerId: '42' }] } }, game, game.gameId, false);
+  assert.equal(filterRemovedKpiPlayers(renamed, entries).creatingAdvantages.rows.length, 0);
+  entries['NBA:42']['player.hidden'] = 0;
+  const restored = applyManualKpiDenominators(filterRemovedKpiPlayers(renamed, entries), entries);
+  assert.equal(restored.creatingAdvantages.rows[0].values.possessions, 85);
+  assert.equal(filterRemovedKpiPlayers(seed, {}).creatingAdvantages.rows.length, 1);
 });

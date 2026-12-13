@@ -416,3 +416,10 @@ but its snapshot was first recorded at 8:39:27 PM. GitHub capture runs were
 widely separated despite a five-minute schedule. Q3/Q4 were recorded at
 9:37:40 PM. This delivery gap is separate from official NBA advanced-box
 availability.
+
+KPI row removal uses the existing shared per-game manual-entry store, with a
+bounded `player.hidden` 0/1 flag keyed by NBA identity (or the existing XML name
+when unmatched). It filters all four tables before totals, ratings, clips, and
+PDF export are built. XML content and denominator entries are retained. The
+Removed players menu restores rows, including their saved entries; this does
+not remove a player from the game's box score or other dashboard sections.

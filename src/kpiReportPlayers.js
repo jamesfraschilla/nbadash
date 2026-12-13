@@ -1,3 +1,4 @@
+import { manualKpiEntryKey } from './kpiManualDenominators.js';
 import { kpiRoster } from './kpiXml.js';
 import { KPI_REPORT_SECTIONS } from './kpiReportDefinitions.js';
 
@@ -34,4 +35,12 @@ export function populateKpiPlayers(report = {}, game, gameId, boxScoreFallback =
     }) };
   }
   return result;
+}
+
+export const KPI_PLAYER_HIDDEN = 'player.hidden';
+export const isKpiPlayerHidden = (row, entries = {}) => entries[manualKpiEntryKey(row, entries, KPI_PLAYER_HIDDEN)]?.[KPI_PLAYER_HIDDEN] === 1;
+export function filterRemovedKpiPlayers(report, entries) {
+  return { ...report, ...Object.fromEntries(KPI_REPORT_SECTIONS.map(section => [section.key, {
+    ...report[section.key], rows: (report[section.key]?.rows || []).filter(row => !isKpiPlayerHidden(row, entries)),
+  }])) };
 }

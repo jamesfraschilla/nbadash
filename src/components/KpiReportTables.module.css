@@ -105,3 +105,12 @@
 .reports[data-input-mode="touch"] .sortHeader:hover { text-decoration: none; }
 
 .table tbody td, .table tfoot td { font-size: 15px; }
+
+.table .removablePlayer { position: sticky; padding-left: 24px; }
+.removePlayer { position: absolute; left: 1px; top: 50%; transform: translateY(-50%); width: 22px; height: 30px; padding: 0; border: 0; background: transparent; color: var(--muted); opacity: .5; cursor: pointer; }
+.removePlayer::before { content: '×'; font: 15px/1 sans-serif; }
+.removePlayer:hover, .removePlayer:focus-visible { opacity: 1; color: var(--text); }
+.removePlayer:disabled { opacity: .2; cursor: default; }
+.removedPlayers { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
+.removedPlayers summary { cursor: pointer; }
+.removedPlayers button { margin: 6px 10px 0 0; border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; background: var(--panel); color: var(--muted); font: inherit; cursor: pointer; }

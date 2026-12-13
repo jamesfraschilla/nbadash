@@ -50,3 +50,27 @@ begin
 end $$;
 reset role;
 rollback;
+
+-- Removing a player is game scoped and reversible; entries and file survive.
+begin;
+set local role anon;
+do $$
+declare x jsonb;
+begin
+  if exists(select 1 from public.game_kpi_reports where game_id='0099999998') then raise exception 'Reserved verification game exists'; end if;
+  x := public.mutate_game_kpi_report('0099999998','manual',null,gen_random_uuid(),p_player=>'NBA:42',p_column=>'creatingAdvantages.possessions',p_value=>'85');
+  x := public.mutate_game_kpi_report('0099999998','manual',null,gen_random_uuid(),p_player=>'NBA:42',p_column=>'player.hidden',p_value=>'1');
+  if x#>>'{manual_entries,NBA:42,player.hidden}' <> '1' or x#>>'{manual_entries,NBA:42,creatingAdvantages.possessions}' <> '85' then raise exception 'Player removal lost existing entries'; end if;
+  x := public.mutate_game_kpi_report('0099999998','manual',null,gen_random_uuid(),p_player=>'NBA:42',p_column=>'player.hidden',p_value=>'0');
+  if not (x->>'conflict')::boolean then raise exception 'Stale restore was not rejected'; end if;
+  x := public.mutate_game_kpi_report('0099999998','manual',null,gen_random_uuid(),p_player=>'NBA:42',p_column=>'player.hidden',p_value=>'0',p_expected_value=>'1');
+  if x#>>'{manual_entries,NBA:42,player.hidden}' <> '0' then raise exception 'Player restore failed'; end if;
+  begin
+    perform public.mutate_game_kpi_report('0099999998','manual',null,gen_random_uuid(),p_player=>'NBA:42',p_column=>'player.hidden',p_value=>'99');
+    raise exception 'Invalid visibility flag was allowed';
+  exception when raise_exception then
+    if sqlerrm <> 'Invalid player visibility' then raise; end if;
+  end;
+end $$;
+reset role;
+rollback;

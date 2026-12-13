@@ -73,9 +73,10 @@ begin
   else
     if p_player is null or length(p_player) not between 1 and 512 or p_column is null or p_column not in (
       'finishingPossessions.defShotAttempts','finishingPossessions.offShotAttempts',
-      'creatingAdvantages.possessions','defensiveActivity.possessions') then raise exception 'Invalid manual KPI cell'; end if;
+      'creatingAdvantages.possessions','defensiveActivity.possessions','player.hidden') then raise exception 'Invalid manual KPI cell'; end if;
     if coalesce(p_value, 'null'::jsonb) <> 'null'::jsonb and
       (jsonb_typeof(p_value) <> 'number' or p_value::text !~ '^[0-9]+$' or (p_value::text)::numeric > 1000000) then raise exception 'Enter a whole count between 0 and 1000000'; end if;
+    if p_column = 'player.hidden' and coalesce(p_value,'null'::jsonb) not in ('0'::jsonb,'1'::jsonb) then raise exception 'Invalid player visibility'; end if;
     current_value = coalesce(r.manual_entries #> array[p_player,p_column], 'null'::jsonb);
     if current_value = coalesce(p_value, 'null'::jsonb) then return (to_jsonb(r) - 'xml_text') || '{"conflict":false}'::jsonb; end if;
     if current_value is distinct from coalesce(p_expected_value, 'null'::jsonb) then return (to_jsonb(r) - 'xml_text') || '{"conflict":true}'::jsonb; end if;

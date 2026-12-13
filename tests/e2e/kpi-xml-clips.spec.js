@@ -512,3 +512,22 @@ test('box-score rows allow shared advance counts before XML and retain them acro
   await expect(poss('Trae Young')).toHaveValue('');
   await fresh.close();
 });
+
+test('player X removes the player from every KPI table, persists across browsers, and restores saved entries', async ({ page, context, browser }) => {
+  const backend = await setup(page, context);
+  await upload(page);
+  await page.getByLabel('Trae Young: Creating Advantages · Poss #').fill('85');
+  await expect.poll(() => backend.store.get('0022601218').manual_entries['NBA:42']?.['creatingAdvantages.possessions']).toBe(85);
+  await page.getByRole('button', { name: 'Remove Trae Young from KPI tables', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Remove Trae Young from KPI tables', exact: true })).toHaveCount(0);
+  await expect.poll(() => backend.store.get('0022601218').manual_entries['NBA:42']?.['player.hidden']).toBe(1);
+  const second = await browser.newContext();
+  const other = await second.newPage();
+  await setup(other, second, backend);
+  await expect(other.getByRole('button', { name: 'Remove Trae Young from KPI tables', exact: true })).toHaveCount(0);
+  await other.getByText('Removed players (1)', { exact: true }).click();
+  await other.getByRole('button', { name: 'Restore Trae Young', exact: true }).click();
+  await expect(other.getByRole('button', { name: 'Remove Trae Young from KPI tables', exact: true })).toHaveCount(4);
+  await expect(other.getByLabel('Trae Young: Creating Advantages · Poss #')).toHaveValue('85');
+  await second.close();
+});
