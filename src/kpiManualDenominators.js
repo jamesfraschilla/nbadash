@@ -1,6 +1,15 @@
 import { KPI_REPORT_SECTIONS } from './kpiReportDefinitions.js';
 
 export const manualKpiPlayerKey = player => String(player || '').trim().replace(/\s+/g, ' ').toUpperCase();
+// Retain existing name-keyed cells; new cells use stable NBA identity so an
+// XML's display label can change without losing advance entries.
+export function manualKpiEntryKey(row, entries, column) {
+  const nameKeys = [row.player, ...(row.manualPlayerAliases || [])].map(manualKpiPlayerKey);
+  const nbaKey = /^\d+$/.test(String(row.nbaPlayerId ?? '')) ? `NBA:${row.nbaPlayerId}` : '';
+  const keys = [...new Set([nbaKey, ...nameKeys].filter(Boolean))];
+  return keys.find(key => Object.hasOwn(entries[key] || {}, column)) || nbaKey || nameKeys[0];
+}
+
 export function parseManualKpiCount(value) {
   if (value === '') return undefined;
   if (!/^\d+$/.test(String(value))) return undefined;
@@ -15,9 +24,8 @@ export function applyManualKpiDenominators(report, entries = {}) {
     if (!columns.length) continue;
     const data = report[section.key] || {};
     const rows = (data.rows || []).map(row => {
-      const entry = entries[manualKpiPlayerKey(row.player)];
       const values = { ...row.values };
-      for (const column of columns) values[column.key] = parseManualKpiCount(entry?.[`${section.key}.${column.key}`] ?? '');
+      for (const column of columns) values[column.key] = parseManualKpiCount(entries[manualKpiEntryKey(row, entries, `${section.key}.${column.key}`)]?.[`${section.key}.${column.key}`] ?? '');
       return { ...row, values };
     });
     const totals = { ...data.totals }, seasonAverage = { ...data.seasonAverage };

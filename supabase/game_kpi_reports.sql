@@ -71,7 +71,7 @@ begin
     update public.game_kpi_reports set config = p_config, revision = revision + 1,
       updated_at = clock_timestamp() where game_id = p_game_id returning * into r;
   else
-    if r.file_id is null or p_player is null or length(p_player) not between 1 and 512 or p_column is null or p_column not in (
+    if p_player is null or length(p_player) not between 1 and 512 or p_column is null or p_column not in (
       'finishingPossessions.defShotAttempts','finishingPossessions.offShotAttempts',
       'creatingAdvantages.possessions','defensiveActivity.possessions') then raise exception 'Invalid manual KPI cell'; end if;
     if coalesce(p_value, 'null'::jsonb) <> 'null'::jsonb and

@@ -8,6 +8,7 @@ import { calculateKpiReport, formatKpiCalculation } from "../kpiCalculations.js"
 import { useSharedKpiReport } from "../useSharedKpiReport.js";
 import KpiXmlUploader from "./KpiXmlUploader.jsx";
 import BoxScoreClipsDialog from "./BoxScoreClipsDialog.jsx";
+import { populateKpiPlayers } from "../kpiReportPlayers.js";
 import { buildXmlKpiReport } from "../kpiXml.js";
 import { buildKpiClipIndex, kpiClipKey } from "../kpiClips.js";
 import clipStyles from "./StatClipValue.module.css";
@@ -85,7 +86,7 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
   </section>;
 }
 
-// XML supplies row membership and event counts; NBA-owned columns are applied last.
+// Box scores seed rows before XML; NBA-owned columns are applied last.
 export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, compact = false, toolbarTarget }) {
   const shared = useSharedKpiReport(gameId);
   const upload = shared.upload;
@@ -100,7 +101,8 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
     setManualError(""); shared.editManual(row, section, column, count ?? "");
   };
   const importedReport = useMemo(() => upload ? buildXmlKpiReport(upload, game) : report, [upload, game, report]);
-  const nbaReport = useMemo(() => applyOfficialKpiStats(importedReport, game, gameId), [importedReport, game, gameId]);
+  const playerReport = useMemo(() => populateKpiPlayers(importedReport, game, gameId, !upload), [importedReport, game, gameId, upload]);
+  const nbaReport = useMemo(() => applyOfficialKpiStats(playerReport, game, gameId), [playerReport, game, gameId]);
   const countedReport = useMemo(() => applyManualKpiDenominators(nbaReport, shared.manualEntries), [nbaReport, shared.manualEntries]);
   const officialReport = useMemo(() => upload ? calculateKpiReport(countedReport) : countedReport, [upload, countedReport]);
   const clipIndex = useMemo(() => buildKpiClipIndex(officialReport, String(game?.gameId) === String(gameId) ? game : undefined), [officialReport, game, gameId]);
@@ -130,7 +132,7 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
     {exportError && <p role="alert">{exportError}</p>}
     {!compact && <>
     <div className={styles.heading}>
-      <div><h2>Game KPI Tables</h2><p>Player rows come from XML. Designated stats use official NBA data; unavailable stats remain blank.</p></div>
+      <div><h2>Game KPI Tables</h2><p>Player rows come from the box score before an XML is uploaded, then use the XML’s player labels. Designated stats use official NBA data; unavailable stats remain blank.</p></div>
       <button type="button" className={styles.fullscreenButton} onClick={openFullscreen}>Full Screen</button>
       <button type="button" className={styles.exitFullscreen} onClick={() => { void document.exitFullscreen(); }}>Exit Full Screen</button>
     </div>
@@ -139,11 +141,11 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
     {manualError && <p role="alert">{manualError}</p>}
     <p className={styles.manualHint} role="status">{!shared.ready ? "Loading shared KPI data…" : shared.busy ? "Saving shared KPIs…" : shared.pending ? shared.backupAvailable ? "Unsaved manual entries are kept on this device." : "Unsaved manual entries are only in this tab. Keep it open and retry." : "Shared KPI data is up to date."}</p>
     {shared.error && <p role="alert">{shared.error} <button type="button" onClick={shared.refresh} disabled={shared.busy}>Reload shared KPIs</button></p>}
-    {shared.pending > 0 && !shared.busy && <button type="button" onClick={shared.retryEntries} disabled={!shared.ready || !upload}>Retry entries</button>}
+    {shared.pending > 0 && !shared.busy && <button type="button" onClick={shared.retryEntries} disabled={!shared.ready}>Retry entries</button>}
     {error && <p role="alert">{error}</p>}
     </>}
     <div className={styles.stack}>{KPI_REPORT_SECTIONS.map((definition) => <ReportTable key={definition.key}
-      definition={definition} data={officialReport?.[definition.key]} seasonGames={officialReport?.seasonGames} clipIndex={clipIndex} select={setSelection} editManual={editManual} manualDisabled={!shared.ready || !upload} hideManual={compact} sort={sorts[definition.key]} onSort={sort => setSorts(current => ({ ...current, [definition.key]: sort }))} />)}</div>
+      definition={definition} data={officialReport?.[definition.key]} seasonGames={officialReport?.seasonGames} clipIndex={clipIndex} select={setSelection} editManual={editManual} manualDisabled={!shared.ready || String(game?.gameId) !== String(gameId)} hideManual={compact} sort={sorts[definition.key]} onSort={sort => setSorts(current => ({ ...current, [definition.key]: sort }))} />)}</div>
     {selection && <BoxScoreClipsDialog key={selection.key} selection={selection} entries={clipIndex.get(selection.key) || []} segmentLabel="Full game · KPI" onClose={() => setSelection(null)} />}
   </section>;
 }

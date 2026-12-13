@@ -30,3 +30,23 @@ begin
 end $$;
 reset role;
 rollback;
+
+-- Advance entries require no file; first upload must retain them. Roll back all
+-- reserved-game writes so the check cannot leave any synthetic production data.
+begin;
+set local role anon;
+do $$
+declare x jsonb; f uuid := gen_random_uuid();
+begin
+  if exists(select 1 from public.game_kpi_reports where game_id='0099999998') then raise exception 'Reserved verification game exists'; end if;
+  x := public.mutate_game_kpi_report('0099999998','manual',null,gen_random_uuid(),p_player=>'NBA:42',p_column=>'creatingAdvantages.possessions',p_value=>'85');
+  if x#>>'{manual_entries,NBA:42,creatingAdvantages.possessions}' <> '85' or x->>'file_id' is not null then raise exception 'Advance entry failed'; end if;
+  x := public.mutate_game_kpi_report('0099999998','manual',null,gen_random_uuid(),p_player=>'NBA:42',p_column=>'creatingAdvantages.possessions',p_value=>'90');
+  if not (x->>'conflict')::boolean then raise exception 'Stale advance cell overwrote another user'; end if;
+  x := public.mutate_game_kpi_report('0099999998','upload',null,f,'first.xml','<file/>','{}',p_expected_revision=>1);
+  if (x->>'conflict')::boolean or x#>>'{manual_entries,NBA:42,creatingAdvantages.possessions}' <> '85' then raise exception 'First XML lost advance entry'; end if;
+  x := public.mutate_game_kpi_report('0099999998','manual',null,gen_random_uuid(),p_player=>'NBA:42',p_column=>'finishingPossessions.defShotAttempts',p_value=>'10');
+  if not (x->>'conflict')::boolean then raise exception 'Upload boundary did not reject stale advance edit'; end if;
+end $$;
+reset role;
+rollback;

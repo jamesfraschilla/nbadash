@@ -175,10 +175,13 @@ deduplicate shot-attached versus standalone assist, steal and block records.
 
 The lower KPI area contains Finishing Possessions, Creating Advantages,
 Defensive Activity, and Totals. `src/kpiReportDefinitions.js` owns the reference
-columns and header weights; it does not calculate scores. Rows, totals and season
-averages remain blank until report data is supplied. Player names are supplied by
-report rows, independently of NBA rosters. Browser test imports and field mapping
-and shared ingestion are available. `kpiCalculations.js` derives weighted scores
+columns and header weights; it does not calculate scores. Before XML is uploaded,
+`src/kpiReportPlayers.js` seeds all four tables with the existing report team's
+players from that game's full box score, including listed nonparticipants. A
+wrong-game or segmented payload cannot seed rows. Once XML is present, its player
+membership and labels are retained. XML-only metrics and season averages remain
+blank until their source data is available. Browser imports, field mapping and
+shared ingestion are available. `kpiCalculations.js` derives weighted scores
 and ratings from the resolved NBA/XML counts and manual denominators. The top three KPI metrics
 retain their existing editing and storage behavior. Legacy Defense/Offense KPI
 payloads and storage keys are retained without being overwritten by the new layout.
@@ -248,6 +251,13 @@ of browser caches. Source parsing/validation happens before publication. Failed
 replacements retain the shared file. File IDs and per-cell preconditions protect
 concurrent edits; deletion removes the stored XML text and leaves a tombstone so
 old browser previews cannot restore it. Old local previews are never auto-published.
+
+Shot Att # and Poss # can be entered and shared before any XML exists. New
+manual cells use `NBA:<playerId>` keys; existing name-keyed cells remain readable
+and keep their keys on edits. NBA identity and unambiguous box-score name aliases
+carry advance entries into XML player labels. Upload/replacement/deletion never
+clears manual entries. The manual RPC accepts file-less entries with the same
+per-cell checks and rejects stale edits across an intervening upload.
 
 The bounded `mutate_game_kpi_report` RPC follows the existing public dashboard
 collaboration model. Clients cannot directly update the table. Metadata-only

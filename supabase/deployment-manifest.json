@@ -169,7 +169,7 @@
     {
       "order": 34,
       "path": "supabase/game_kpi_reports.sql",
-      "sha256": "7bed96ea0b267630f4503c6bc5803a356ad808ae035910ba872e354cc48e0d86"
+      "sha256": "9847f4bb57e97b488fbb7b24b3ba6b2c1bd51aaf94e6e6390164819fb16e0741"
     }
   ],
   "edgeConfigSha256": "7b9690e0024e4d2fcf942abd790a503ba4ef9b47ef24e40e00f7f1d5b99a4cb2",

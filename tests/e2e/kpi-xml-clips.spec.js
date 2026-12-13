@@ -76,7 +76,7 @@ test('XML populates event counts, keeps official stats, maps tags, persists, and
   await expect(row.locator('td').nth(9)).toHaveText('1');
   await page.getByRole('region', { name: 'Game KPI reports', exact: true }).screenshot({ path: testInfo.outputPath('kpi-xml-import.png') });
   await deleteXml(page);
-  await expect(finishing).toContainText('No player data loaded.');
+  await expect(finishing.locator('tbody')).toContainText('Trae Young');
 });
 
 test('bad XML and wrong-game imports preserve the previous test report', async ({ page, context }) => {
@@ -230,11 +230,11 @@ test('failed replacements keep the shared file and failed manual edits stay avai
   await input.fill('85');
   await expect(page.getByRole('button', { name: 'Retry entries', exact: true })).toBeVisible();
   await expect(input).toHaveValue('85');
-  expect(backend.store.get('0022601218').manual_entries['TRAE YOUNG']).toBeUndefined();
+  expect(backend.store.get('0022601218').manual_entries['NBA:42']).toBeUndefined();
   backend.failWrites = false;
   await page.getByRole('button', { name: 'Retry entries', exact: true }).click();
   await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
-  expect(backend.store.get('0022601218').manual_entries['TRAE YOUNG']['creatingAdvantages.possessions']).toBe(85);
+  expect(backend.store.get('0022601218').manual_entries['NBA:42']['creatingAdvantages.possessions']).toBe(85);
 });
 
  test('a concurrent replacement wins over a stale replace/delete without displaying the losing XML', async ({ page, context }) => {
@@ -345,7 +345,7 @@ test('unavailable browser backup does not flash warnings or move the table while
   });
   expect(observed.messages).toEqual([]);
   expect(Math.max(...observed.positions) - Math.min(...observed.positions)).toBeLessThanOrEqual(1);
-  expect(backend.store.get('0022601218').manual_entries['TRAE YOUNG']['finishingPossessions.defShotAttempts']).toBe(71);
+  expect(backend.store.get('0022601218').manual_entries['NBA:42']['finishingPossessions.defShotAttempts']).toBe(71);
   await page.reload();
   await expect(input).toHaveValue('71');
 });
@@ -366,7 +366,7 @@ test('the backup warning is shown only alongside a failed shared save and clears
   await page.getByRole('button', { name: 'Retry entries', exact: true }).click();
   await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  expect(backend.store.get('0022601218').manual_entries['TRAE YOUNG']['creatingAdvantages.possessions']).toBe(85);
+  expect(backend.store.get('0022601218').manual_entries['NBA:42']['creatingAdvantages.possessions']).toBe(85);
 });
 
 test('official hockey assists populate player and total cells while XML provides the clip', async ({ page, context }) => {
@@ -485,4 +485,30 @@ test.describe('iPad touch feedback', () => {
     await page.keyboard.press('ArrowRight'); await area.focus();
     await expect(area).toHaveCSS('outline-style', 'solid');
   });
+});
+
+
+test('box-score rows allow shared advance counts before XML and retain them across renamed XML labels', async ({ page, context, browser }) => {
+  const backend = await setup(page, context);
+  const poss = name => page.getByRole('spinbutton', { name: `${name}: Creating Advantages · Poss #`, exact: true });
+  await expect(poss('Trae Young')).toBeEnabled();
+  await poss('Trae Young').fill('85');
+  await page.getByRole('spinbutton', { name: 'Trae Young: Finishing Possessions · Shot Att # (Defense)', exact: true }).fill('71');
+  await expect(page.getByText('Shared KPI data is up to date.', { exact: true })).toBeVisible();
+  expect(backend.store.get('0022601218').file_id).toBeNull();
+  await page.reload();
+  await expect(poss('Trae Young')).toHaveValue('85');
+  const fresh = await browser.newContext({ baseURL: 'http://127.0.0.1:4174/nbadash/' });
+  const viewer = await fresh.newPage();
+  await setup(viewer, fresh, backend);
+  await expect(viewer.getByRole('spinbutton', { name: 'Trae Young: Creating Advantages · Poss #', exact: true })).toHaveValue('85');
+  await upload(page, xml.replaceAll('Trae Young', 'Guard'));
+  await page.getByLabel('NBA player for Guard').selectOption('42');
+  await expect(poss('Guard')).toHaveValue('85');
+  await expect(page.getByRole('spinbutton', { name: 'Guard: Finishing Possessions · Shot Att # (Defense)', exact: true })).toHaveValue('71');
+  await deleteXml(page);
+  await expect(poss('Trae Young')).toHaveValue('85');
+  await page.goto('/#/g/0022601219/kpis');
+  await expect(poss('Trae Young')).toHaveValue('');
+  await fresh.close();
 });

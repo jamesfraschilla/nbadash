@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchSharedKpiReport, fetchSharedKpiXml, mutateSharedKpiReport, uploadFromSharedKpi } from './sharedKpiReports.js';
-import { manualKpiPlayerKey } from './kpiManualDenominators.js';
+import { manualKpiEntryKey } from './kpiManualDenominators.js';
 
 const configOf = upload => ({ playerField: upload.playerField, metricField: upload.metricField, mappings: upload.mappings || {}, playerMappings: upload.playerMappings || {} });
 export function useSharedKpiReport(gameId) {
@@ -102,7 +102,7 @@ export function useSharedKpiReport(gameId) {
     });
   };
   const editManual = (row, section, column, value) => {
-    const draft = { player: manualKpiPlayerKey(row.player), column: `${section}.${column}`, value: value === '' ? null : value, token: crypto.randomUUID() };
+    const draft = { player: manualKpiEntryKey(row, manualEntries, `${section}.${column}`), column: `${section}.${column}`, value: value === '' ? null : value, token: crypto.randomUUID() };
     const path = `${draft.player}\n${draft.column}`;
     updateDrafts({ ...draftRef.current, [path]: draft }); saveManual(draft);
   };
