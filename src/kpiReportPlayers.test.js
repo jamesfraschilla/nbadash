@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { populateKpiPlayers } from './kpiReportPlayers.js';
+import { populateKpiPlayers, hasKpiMinutes } from './kpiReportPlayers.js';
 import { applyManualKpiDenominators, manualKpiEntryKey } from './kpiManualDenominators.js';
 const game = { gameId: '0022601218', homeTeam: { teamId: 1610612764 }, awayTeam: { teamId: 1 },
   boxScore: { home: { players: [
-    { personId: 42, firstName: 'Trae', familyName: 'Young', jerseyNum: '3' },
-    { personId: 43, firstName: 'Alex', familyName: 'Sarr', jerseyNum: '20', played: false },
+    { personId: 42, firstName: 'Trae', familyName: 'Young', jerseyNum: '3', minutes: 'PT10M00S' },
+    { personId: 43, firstName: 'Alex', familyName: 'Sarr', jerseyNum: '20', played: false, minutes: 'PT00M00S' },
   ] }, away: { players: [{ personId: 90, firstName: 'Opponent', familyName: 'Player' }] } } };
-test('the matching full game box score seeds all four reports, including nonparticipants', () => {
+test('the matching full game box score seeds all four reports, excluding players without minutes', () => {
   const report = populateKpiPlayers({}, game, game.gameId);
   for (const key of ['finishingPossessions', 'creatingAdvantages', 'defensiveActivity', 'totals']) {
-    assert.deepEqual(report[key].rows.map(r => r.player), ['#3 YOUNG', '#20 SARR']);
-    assert.deepEqual(report[key].rows.map(r => r.nbaPlayerId), ['42', '43']);
+    assert.deepEqual(report[key].rows.map(r => r.player), ['#3 YOUNG']);
+    assert.deepEqual(report[key].rows.map(r => r.nbaPlayerId), ['42']);
     assert.deepEqual(report[key].rows[0].values, {});
   }
   assert.deepEqual(populateKpiPlayers({}, game, 'other'), {});
@@ -31,4 +31,14 @@ test('advance entries follow NBA identity into different XML labels; existing na
     assert.equal(manualKpiEntryKey(report.creatingAdvantages.rows[0], entries, column), key);
   }
   assert.equal(applyManualKpiDenominators(report, { 'NBA:42': { [column]: null }, 'TRAE YOUNG': { [column]: 85 } }).creatingAdvantages.rows[0].values.possessions, undefined);
+});
+
+test('zero, missing and DNP minutes are excluded while even a fractional played second counts', () => {
+  for (const minutes of [undefined, null, '', 'PT00M00.00S', '0:00', 0, 'DNP', 'PT', 'bad']) assert.equal(hasKpiMinutes(minutes), false);
+  for (const minutes of ['PT00M00.25S', 'PT1M', '0:01', 0.5]) assert.equal(hasKpiMinutes(minutes), true);
+  const report = { finishingPossessions: { rows: [
+    { id: 'active', player: 'Guard', nbaPlayerId: '42' },
+    { id: 'dnp', player: 'Center', nbaPlayerId: '43' },
+  ] } };
+  assert.deepEqual(populateKpiPlayers(report, game, game.gameId, false).finishingPossessions.rows.map(r => r.id), ['active']);
 });

@@ -177,7 +177,8 @@ The lower KPI area contains Finishing Possessions, Creating Advantages,
 Defensive Activity, and Totals. `src/kpiReportDefinitions.js` owns the reference
 columns and header weights; it does not calculate scores. Before XML is uploaded,
 `src/kpiReportPlayers.js` seeds all four tables with the existing report team's
-players from that game's full box score, including listed nonparticipants. A
+players with positive minutes in that game's full box score. Zero/missing-minute
+players are excluded, including mapped XML rows for those players. A
 wrong-game or segmented payload cannot seed rows. Once XML is present, its player
 membership and labels are retained. XML-only metrics and season averages remain
 blank until their source data is available. Browser imports, field mapping and

@@ -92,7 +92,7 @@ export function kpiRoster(game, teamId) {
     || (!teamId && game?.[`${s}Team`]?.teamTricode === 'WAS'));
   return (game?.boxScore?.[side]?.players || []).map(p => ({ id: String(p.personId),
     name: [p.firstName, p.familyName].filter(Boolean).join(' ') || p.fullName || p.name || p.nameI || String(p.personId),
-    jersey: p.jerseyNum, familyName: p.familyName }));
+    jersey: p.jerseyNum, familyName: p.familyName, minutes: p.minutes }));
 }
 export function matchKpiPlayer(name, roster) {
   const normalized = normalizeKpiTag(name);
