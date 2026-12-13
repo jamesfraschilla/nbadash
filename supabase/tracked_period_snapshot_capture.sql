@@ -29,6 +29,14 @@ end $$;
 revoke all on function public.upsert_tracked_period_snapshots(jsonb) from public, anon, authenticated;
 grant execute on function public.upsert_tracked_period_snapshots(jsonb) to service_role;
 
+-- PostgREST verifies the caller's signed JWT and database role. This accepts
+-- valid service-role credentials even when their token bytes differ from the
+-- Edge runtime's injected credential; ordinary users cannot execute this RPC.
+create or replace function public.authorize_tracked_period_capture()
+returns boolean language sql stable security invoker set search_path = public, pg_temp as $$ select true $$;
+revoke all on function public.authorize_tracked_period_capture() from public, anon, authenticated;
+grant execute on function public.authorize_tracked_period_capture() to service_role;
+
 create extension if not exists pg_cron with schema extensions;
 create extension if not exists pg_net with schema extensions;
 do $$ begin

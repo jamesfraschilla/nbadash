@@ -10,6 +10,7 @@ on:
       - ".github/workflows/deploy-supabase.yml"
       - "scripts/supabase-deployment-manifest.mjs"
       - "scripts/verify-supabase-production.mjs"
+      - "scripts/verify-tracked-period-capture.mjs"
       - "scripts/check-rotation-schema.mjs"
   workflow_dispatch:
     inputs:
@@ -188,5 +189,7 @@ jobs:
               sleep "$((attempt * 5))"
             done
           done
+      - name: Verify live period worker and independent scheduled execution
+        run: node scripts/verify-tracked-period-capture.mjs
       - run: npm run supabase:production:record-edge
       - run: npm run supabase:production:check

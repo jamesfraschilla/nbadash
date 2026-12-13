@@ -174,7 +174,7 @@
     {
       "order": 35,
       "path": "supabase/tracked_period_snapshot_capture.sql",
-      "sha256": "c1e1f48a440dc2b65f17a406787257bcc50b503cd1c13e90bc82d9a22e3298a0"
+      "sha256": "37538e9d7681e42af79bfcb55783c237b355b77658dd4011719ce9ee2f568e70"
     }
   ],
   "edgeConfigSha256": "f5f4eef1384d0866a93728c5052d5819605f7d6a7e0dde3bcf12e9618e369364",
@@ -182,7 +182,7 @@
     {
       "name": "admin-users",
       "entrypoint": "supabase/functions/admin-users/index.ts",
-      "sha256": "0a58a351de000727abda2d78c8c7619037035cc1576ec217b9812dea8765a68a",
+      "sha256": "eaa990a242202d4edbe74e7dfa81b3f3ea091bb45448b03c08a50283273403fb",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -211,7 +211,7 @@
     {
       "name": "capture-period-snapshots",
       "entrypoint": "supabase/functions/capture-period-snapshots/index.ts",
-      "sha256": "45159e1050ebd035492e4782e0509428b6fb2589987217b89d3c738b9e224d8f",
+      "sha256": "e3d5ad45d19c6f92ebfcafcb1a4acad9a4a4c118c01633bb08aec3b3fc72d741",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -240,7 +240,7 @@
     {
       "name": "custom-requests",
       "entrypoint": "supabase/functions/custom-requests/index.ts",
-      "sha256": "624540a1cd818e4da60289d005c37d1fc0df00baad290f6e4a567fd2bdab2f5b",
+      "sha256": "eba0f85f62f8e88a25820d8619cdbe0dda184eb488a74e81af7ae735ef6b362f",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -271,7 +271,7 @@
     {
       "name": "export-image",
       "entrypoint": "supabase/functions/export-image/index.ts",
-      "sha256": "21aa2d16c221f0fcc17a64a5b67d2b901755f3beea564812df9f169d6d948e2b",
+      "sha256": "d100879272e738a52b8e676b0ef9c3ab17d3c75bb1ff37daf43b59e85c38efef",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -300,7 +300,7 @@
     {
       "name": "game-analysis",
       "entrypoint": "supabase/functions/game-analysis/index.ts",
-      "sha256": "8eb55a67accc20f294444da39f73eb846ab0f07dd90acfa10954f6774561c874",
+      "sha256": "a2a6eed14900cf4be4b19bc2126d6b024d98616d9f76bd2d9b0f8cb76ef082a4",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -329,7 +329,7 @@
     {
       "name": "game-live-state",
       "entrypoint": "supabase/functions/game-live-state/index.ts",
-      "sha256": "69e832470ed924b987495546c80045d118f92a9570717171330a176da4e9e4f4",
+      "sha256": "94c15651ccec58e42d91a1e5dafac57b4102894a6d748c5cb4f31b0188cfad75",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -358,7 +358,7 @@
     {
       "name": "game-metadata",
       "entrypoint": "supabase/functions/game-metadata/index.ts",
-      "sha256": "5097ab722284ff0f9c66260be22b2941706e588b4028f5cd6ecdcf6df549e73d",
+      "sha256": "a07cd74a93bd237c66b3745b09a337621ccb641bb2ddc6bf05f21a2ac583baf0",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -391,7 +391,7 @@
     {
       "name": "gleague-rosters",
       "entrypoint": "supabase/functions/gleague-rosters/index.ts",
-      "sha256": "dc0d17b244c3e4e3ca0cad57b71ca2beeecc7b4c617ffe32f8a7bb3fd15bf017",
+      "sha256": "40e364a39e9c6de6912b7331ee466f418e7d41dd8ce5a9695379e1d62915915b",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -420,7 +420,7 @@
     {
       "name": "nba-analytics-report",
       "entrypoint": "supabase/functions/nba-analytics-report/index.ts",
-      "sha256": "9b6cee972a7f3eb037948a4006738698fa1961fff20a0339c836ce56ed7b6aab",
+      "sha256": "b001d3db6abce563f4a0a4aafcccd842720133a21ed8039fe636c69bb95d1dd1",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -449,7 +449,7 @@
     {
       "name": "nba-matchup-defaults",
       "entrypoint": "supabase/functions/nba-matchup-defaults/index.ts",
-      "sha256": "4bbeddd1db8f456712709c3307d9c57e3a3d644db16c54354912e4e838e52232",
+      "sha256": "3b9ae6ff4eb74986ed4ad7fc30feb6420c29a2cead9e57df5549aadfbfb9bcf1",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -478,7 +478,7 @@
     {
       "name": "nba-player-stats",
       "entrypoint": "supabase/functions/nba-player-stats/index.ts",
-      "sha256": "3ca98d1de377b4d4513e93e150c85347602c26731259d9661c8ea2eab5ef0ccd",
+      "sha256": "2a1fd1432b06c72b68e04b08cb9f641f23c7894ff093fb30ef053d859427c132",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -509,7 +509,7 @@
     {
       "name": "nba-rosters",
       "entrypoint": "supabase/functions/nba-rosters/index.ts",
-      "sha256": "d6eb6c24103a26c554e13c8a1947f83881d307e04d24d8910aeb5dcc07e091bb",
+      "sha256": "caa8d3ff6086a15781b889efdd311cadfd49e6986e7bd406f192b364e6497836",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -539,7 +539,7 @@
     {
       "name": "officiating-insights",
       "entrypoint": "supabase/functions/officiating-insights/index.ts",
-      "sha256": "0a616cd6a51a757fda4a571971e5527b5d1cf8c4b5d9fcc102cb0ab43ec8aeb7",
+      "sha256": "e1b1394ec81bbc5eacefeba43c9cabff41b48857183dfe6f4503ad08e4208409",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -568,7 +568,7 @@
     {
       "name": "player-headshot",
       "entrypoint": "supabase/functions/player-headshot/index.ts",
-      "sha256": "ec1385fd4e657a5de18479944b4bc1414cb93788e1b97c64dfa0111e58ff5782",
+      "sha256": "f1573d5736781bab7538b3df097a9d4cd7380fe2d70aa26726e95b933c0913b9",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -597,7 +597,7 @@
     {
       "name": "pregame-scouting",
       "entrypoint": "supabase/functions/pregame-scouting/index.ts",
-      "sha256": "132e0fd50aa2b21aae204e9aa93d161a36d401572649d627a0905df4dcde532c",
+      "sha256": "22153ab61dbaac727fb4040f1728bb2bfa3d8be56471e9a903f6a966447bba72",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -626,7 +626,7 @@
     {
       "name": "referee-assignments",
       "entrypoint": "supabase/functions/referee-assignments/index.ts",
-      "sha256": "a391b2774abbf3430ed1a6d8aa0eba8021ffeed2a916490a9047ebbe4376ab56",
+      "sha256": "e7c67705f90efb14dc2a4b65074a47ecf86ec3938d9dceff264ab96a9f4a4817",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -656,7 +656,7 @@
     {
       "name": "scoreboard",
       "entrypoint": "supabase/functions/scoreboard/index.ts",
-      "sha256": "43ea6b868057dc2d35448a3618e2f54c499e7b6973b68a753ac947e72c74a88f",
+      "sha256": "3d07c07a0bcc17c7ae28f6195c9e73ae7099e8b5d2d8569187c5d446b436c7d0",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -685,7 +685,7 @@
     {
       "name": "team-games",
       "entrypoint": "supabase/functions/team-games/index.ts",
-      "sha256": "b36650d5434918b8efaa16726e9c5792c8bfa5685a6f3322660f549f2de8a96b",
+      "sha256": "9867d9f44290f02b35ce26d41b737c08bb22dbda5ba7837f076207cfc7845e97",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -715,7 +715,7 @@
     {
       "name": "wizards-analysis-prewarm",
       "entrypoint": "supabase/functions/wizards-analysis-prewarm/index.ts",
-      "sha256": "ed01582c0fb2e038946ea6d0d161a4a3f1a8b1f195969ba751fff4366bf93c05",
+      "sha256": "a9c4afb2014eb3d6ae9f8105439792610528f5f527ddee171789a4c46fd7e70a",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",

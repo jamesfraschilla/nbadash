@@ -46,7 +46,7 @@ export async function captureTrackedPeriodSnapshots(game, store, now = Date.now(
 }
 
 export async function runTrackedPeriodCapture({ fetchScoreboard, fetchGame, store, now = Date.now() }) {
-  const report = { checkedAt: new Date(now).toISOString(), games: [], errors: [] };
+  const report = { capture: 'tracked-period-snapshots', checkedAt: new Date(now).toISOString(), games: [], errors: [] };
   const games = new Map();
   const dates = [...new Set([snapshotDate(now), snapshotDate(now - 86400000)])];
   await Promise.all(dates.flatMap(date => ['00', '20'].map(async league => {
