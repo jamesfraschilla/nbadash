@@ -455,6 +455,14 @@
       "position": "G"
     },
     {
+      "personId": "1629008",
+      "firstName": "Michael",
+      "familyName": "Porter Jr.",
+      "fullName": "Michael Porter Jr.",
+      "jerseyNum": "5",
+      "position": "F"
+    },
+    {
       "personId": "201599",
       "firstName": "DeAndre",
       "familyName": "Jordan",
@@ -525,14 +533,6 @@
       "fullName": "Karlo Matković",
       "jerseyNum": "17",
       "position": "F-C"
-    },
-    {
-      "personId": "1629008",
-      "firstName": "Michael",
-      "familyName": "Porter Jr.",
-      "fullName": "Michael Porter Jr.",
-      "jerseyNum": "17",
-      "position": "F"
     },
     {
       "personId": "1642274",
@@ -631,6 +631,14 @@
       "fullName": "Zach Collins",
       "jerseyNum": "12",
       "position": "F-C"
+    },
+    {
+      "personId": "1641809",
+      "firstName": "Drew",
+      "familyName": "Peterson",
+      "fullName": "Drew Peterson",
+      "jerseyNum": "13",
+      "position": "F"
     },
     {
       "personId": "1641824",
@@ -2021,20 +2029,20 @@
       "position": "F"
     },
     {
-      "personId": "1629673",
-      "firstName": "Jordan",
-      "familyName": "Poole",
-      "fullName": "Jordan Poole",
-      "jerseyNum": "3",
-      "position": "G"
-    },
-    {
       "personId": "1642962",
       "firstName": "Drake",
       "familyName": "Powell",
       "fullName": "Drake Powell",
       "jerseyNum": "4",
       "position": "G-F"
+    },
+    {
+      "personId": "1630530",
+      "firstName": "Trey",
+      "familyName": "Murphy III",
+      "fullName": "Trey Murphy III",
+      "jerseyNum": "7",
+      "position": "F"
     },
     {
       "personId": "1642856",
@@ -2058,6 +2066,14 @@
       "familyName": "Traore",
       "fullName": "Nolan Traore",
       "jerseyNum": "10",
+      "position": "G"
+    },
+    {
+      "personId": "1629673",
+      "firstName": "Jordan",
+      "familyName": "Poole",
+      "fullName": "Jordan Poole",
+      "jerseyNum": "12",
       "position": "G"
     },
     {
@@ -2091,14 +2107,6 @@
       "fullName": "Noah Clowney",
       "jerseyNum": "21",
       "position": "F-C"
-    },
-    {
-      "personId": "1630530",
-      "firstName": "Trey",
-      "familyName": "Murphy III",
-      "fullName": "Trey Murphy III",
-      "jerseyNum": "25",
-      "position": "F"
     },
     {
       "personId": "203944",
