@@ -198,20 +198,56 @@ incomplete or duplicate player mapping leaves the affected total blank. Missing
 NBA data never falls back to XML, a guessed name match, or a PBP estimate.
 Protected season averages stay blank pending official season scope/ingestion.
 
-Read-only API verification on December 11, 2026, for game `0022601218` confirmed
-all six traditional counts and `TWH_PASS_POTENTIAL_AST` in Query Tool game/player.
-SP is defined for these KPIs as **Potential Assists − Assists**, per the user's
-specified formula. The existing postgame Query Tool player request now includes
-`BASE_AST` and `TWH_PASS_POTENTIAL_AST`; it matches game, team, final scores and
-player, requires the assist count to agree with the traditional box score, and
-rejects missing, negative or contradictory inputs. Zero-filled team tracking
-without evidence of actual passing coverage stays unavailable. The adapter
-publishes `potentialAssists` and the derived `assistOpportunities`; the latter
-fills SP and its report-player total, never XML. For game `0022601218`, Trae's
-23 potential assists minus 12 assists gives SP 11. This is an explicitly defined
-KPI calculation; the NBA's tracking definition and scorekeeper assist rules need
-not describe identical sets of plays. See the NBA
-[glossary](https://cdn-uat.nba.com/stats/help/glossary).
+SP now means **scoring passes**, using the owner's December 15 criteria and
+clarifications. It is derived from NBA tracking events, not Potential Assists
+minus Assists, an XML SP tag, or an official aggregate with a similar name:
+
+- Primary FG: completed pass followed by a **missed** FGA within 2.5 seconds of
+  the catch, with at most one receiver dribble.
+- Primary FT: completed pass followed by a shooting foul on a missed attempt
+  within 2.5 seconds of the catch, with at most one receiver dribble. Official
+  shooting fouls awarding two/three free throws identify these attempts;
+  penalty personal fouls, clear-path fouls and made-basket and-ones are excluded.
+- Secondary FG/FT: the preceding completed pass, when its receiver releases the
+  qualifying primary pass within one second of catching it. Only one prior
+  pass is credited, with no recursive chain.
+- Made FG opportunities and their secondary passes are excluded from SP:
+  traditional assists remain in AST and official secondary assists remain in
+  HA, with their existing separate scoring weights.
+
+`scoringPasses.js` joins processed passes, dribbles, ShotDetailsProcessed and
+postgame combined events to exact official NBA event/player/team IDs. It uses
+real UTC timestamps, inclusive thresholds, deduplicated source records and
+interruption checks. ShotDetails supplies release time; exact combined event
+joins recover missing shot timestamps and shooting-foul time. No nearest-clock
+estimate determines eligibility at these short thresholds. A completed pass
+counts once per category. These custom counts can differ from film grading.
+
+`scripts/archive-scoring-passes.mjs` reads bounded, fresh earliest-position
+subscriptions server-side and stores compact decisions and source fingerprints
+in the isolated `nba_scoring_passes` table. GitHub Actions refreshes completed
+NBA games from the last seven days at 06:05 and 09:05 Eastern; a single older game
+can be refreshed with the workflow input. Full pass/dribble period coverage,
+all official FGA and missed-shot shooting-foul timestamps, and uncapped,
+untruncated reads are required. This checks observable feed coverage; it does
+not certify the provider captured every physical pass or dribble. Missing or
+incomplete tracking stays unavailable, never a fabricated zero. Final box/PBP
+corrections invalidate cached decisions until refreshed. The main dashboard
+reads only the compact cache (1.2-second optional timeout), never the tracking
+streams. It publishes `scoringPasses` plus the same categorized events used by
+SP clips, including team totals and score/rating clips. SP clips start five
+seconds before the pass and end fifteen seconds after it (20 seconds total).
+Legacy `assistOpportunities` remains an unused compatibility field from Query
+Tool; it cannot populate SP. XML/manual KPI and Rotations state are untouched.
+
+December 15 offline verification: all 176 Boston and 170 Charlotte official
+FGAs have exact tracking joins, as do their 17 and 12 eligible shooting fouls.
+Washington SP under the new criteria: Boston 35 (29 primary FG, 2 primary FT,
+4 secondary FG); Charlotte 23 (19 primary FG, 1 primary FT, 3 secondary FG).
+These are new-definition calculations, not a claim to reproduce the earlier
+film report's SP totals. Reports and source fingerprints are retained locally
+under `output/audit-repairs/20261215-boston-chances` and
+`output/audit-repairs/20261214-chances-0342`.
 
 HA means secondary/hockey assist. The optional postgame NBA Stats endpoint
 `https://stats.nba.com/stats/boxscoreplayertrackv3?GameID=<gameId>` exposes
@@ -310,9 +346,9 @@ NBA events use the same PBP timing resolver with standard NBA clip lead/lag.
 Verified for `0022601218`: 42 events, 21 per team; all have clip links (one needs
 an explicitly labelled extended context window). Other cells use mapped XML.
 
-SP/HA numeric totals are still NBA-owned. XML-tagged SP can match the nearest
-own-team missed shot (within ten seconds), starting at least three seconds
-before release to include the pass. Other known XML clocks can use an eligible
+HA retains the official NBA aggregate. SP now uses the categorized NBA tracking
+events described above, with no XML or nearest-shot fallback in its clip list.
+Other known XML clocks can use an eligible
 NBA event within fifteen seconds on the same continuous side of a recorded
 stoppage. Unexplained long pauses still prevent a point estimate; a short
 bracket (at most 30 game seconds and 60 real seconds) can instead provide its
@@ -320,16 +356,12 @@ full context plus ten real seconds, labelled **extended clip**, without
 inventing an exact event timestamp. Late-period made baskets and goaltending
 are treated as clock stoppages per NBA timing rules. Verified: George's Q1 6:21
 Screen/Cut/Reshape projects nine seconds backward from the 6:12 turnover, after
-the 6:22 timeout. All 33 SP instances in the supplied Habits XML have links.
+the 6:22 timeout. Other XML categories retain their mapped event clips independently of SP.
 
-A read-only recheck on December 11 found Tracking stream discovery now responds
-200, including processed pass streams, but the returned Tracking Feed subscription
-URL responds 401 Unauthorized with our key. Query Tool PASS events provide
-passer/game-clock data but no potential-assist qualification. Consequently the
-NBA SP total (Potential Assists - Assists) is not represented as an invented list
-of individually identified NBA SP plays; XML attribution is retained until the
-individual pass stream is accessible. Missing XML instances can therefore leave
-SP clip coverage below the official numeric total.
+The December 11 Tracking subscription 401 limitation was superseded by the
+December 13 access expansion. The new scoring-pass ingestion uses those
+accessible processed and combined streams; aggregate Query Tool measures do
+not substitute for individual opportunity identification.
 
 Report totals and
 rating/score cells collect the contributing events with duplicate instances

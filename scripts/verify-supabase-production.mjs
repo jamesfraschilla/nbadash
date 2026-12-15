@@ -20,7 +20,7 @@ for (const table of ["user_notes", "user_drawings", "user_tool_records"]) {
   const response = await fetch(`${url}/rest/v1/${table}?select=revision&limit=0`, { headers });
   if (!response.ok) throw new Error(`Required revision column missing or inaccessible in ${table} (${response.status}). Apply account_revision_columns.sql before attesting deployment.`);
 }
-for (const [table, columns] of [["nba_minutes_archive", "game_id,checked_at,source_version"], ["rotation_section_preferences", "user_id,section,revision"]]) {
+for (const [table, columns] of [["nba_minutes_archive", "game_id,checked_at,source_version"], ["rotation_section_preferences", "user_id,section,revision"], ["nba_scoring_passes", "game_id,source_version,checked_at,report"]]) {
   let status = 0;
   for (let attempt = 0; attempt < 6; attempt++) {
     const response = await fetch(`${url}/rest/v1/${table}?select=${columns}&limit=0`, { headers: { ...headers, "Accept-Profile": "public" } });

@@ -27,7 +27,7 @@ export const KPI_REPORT_SECTIONS = [
     columns: [
       col("possessions", "Poss #", { manual: true }),
       col("assists", "Assist", { weight: "+3" }),
-      col("sp", "SP", { weight: "+2" }),
+      col("sp", "SP", { weight: "+2", calculation: "Scoring passes: primary missed-FG and FT opportunities (≤1 dribble, ≤2.5 seconds), plus their secondary passes (≤1 second). Made-FG assists and hockey assists stay in AST and HA." }),
       col("ha", "HA", { weight: "+2" }),
       col("paintAndKick", "Paint & Kick", { weight: "+2" }),
       col("screenCutReshape", "Screen / Cut / Reshape", { shortLabel: "Scr / Cut / RS", weight: "+1" }),

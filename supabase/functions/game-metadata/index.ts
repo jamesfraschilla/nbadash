@@ -22,6 +22,7 @@ import { fetchNbaLiveRecovery } from "../_shared/nbaLiveRecovery.ts";
 import { fetchNbaSecondaryAssists, applyNbaSecondaryAssists } from "./nbaPlayerTracking.js";
 import { fetchNbaHustle, applyNbaHustle } from "./nbaHustle.js";
 import { fetchNbaHustleEvents, applyNbaHustleEvents } from "./nbaHustleEvents.ts";
+import { fetchScoringPassReport, applyScoringPassReport } from "../_shared/scoringPasses.js";
 const MAX_GAME_IDS = 200;
 const REQUEST_DEADLINE_MS = 15_000;
 
@@ -93,14 +94,15 @@ Deno.serve(async (req) => {
       if (body.segment && Number(game.gameStatus) === 3) {
         game = await fetchNbaSegmentBox(game, String(body.segment), key);
       }
-      const [ratedGame, nbaTracking, secondaryAssists, hustle, hustleEvents] = body.segment ? [game, null, null, null, null] : await Promise.all([
+      const [ratedGame, nbaTracking, secondaryAssists, hustle, hustleEvents, scoringPasses] = body.segment ? [game, null, null, null, null, null] : await Promise.all([
         addNbaQueryPlayerRatings(game, key),
         fetchNbaGameTracking(game, key),
         fetchNbaSecondaryAssists(game),
         fetchNbaHustle(game),
         fetchNbaHustleEvents(game, key),
+        fetchScoringPassReport(game, Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || ""),
       ]);
-      game = applyNbaHustleEvents(applyNbaHustle(applyNbaSecondaryAssists(ratedGame, secondaryAssists), hustle), hustleEvents);
+      game = applyScoringPassReport(applyNbaHustleEvents(applyNbaHustle(applyNbaSecondaryAssists(ratedGame, secondaryAssists), hustle), hustleEvents), scoringPasses);
       return new Response(JSON.stringify({ game: nbaTracking ? { ...game, nbaTracking } : game }), { headers: { ...corsHeaders,
         "Content-Type": "application/json", "Cache-Control": "private, max-age=10" } });
     }

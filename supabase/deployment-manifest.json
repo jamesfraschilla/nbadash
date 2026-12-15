@@ -175,6 +175,11 @@
       "order": 35,
       "path": "supabase/tracked_period_snapshot_capture.sql",
       "sha256": "37538e9d7681e42af79bfcb55783c237b355b77658dd4011719ce9ee2f568e70"
+    },
+    {
+      "order": 36,
+      "path": "supabase/nba_scoring_passes.sql",
+      "sha256": "cfca5e8e6087cf628f2d4e3c0affc11fcbbaf5dadda28eea232bd29339327380"
     }
   ],
   "edgeConfigSha256": "f5f4eef1384d0866a93728c5052d5819605f7d6a7e0dde3bcf12e9618e369364",
@@ -182,7 +187,7 @@
     {
       "name": "admin-users",
       "entrypoint": "supabase/functions/admin-users/index.ts",
-      "sha256": "eaa990a242202d4edbe74e7dfa81b3f3ea091bb45448b03c08a50283273403fb",
+      "sha256": "f4c5e34ebb0fc587027c2537a56b6e134f741fffab57f4824537c142c4475f0c",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -202,6 +207,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -211,7 +217,7 @@
     {
       "name": "capture-period-snapshots",
       "entrypoint": "supabase/functions/capture-period-snapshots/index.ts",
-      "sha256": "e3d5ad45d19c6f92ebfcafcb1a4acad9a4a4c118c01633bb08aec3b3fc72d741",
+      "sha256": "daaa77d007c6108859f591190b12be6c944509d1310ad33030df838e76bed361",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -231,6 +237,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -240,7 +247,7 @@
     {
       "name": "custom-requests",
       "entrypoint": "supabase/functions/custom-requests/index.ts",
-      "sha256": "eba0f85f62f8e88a25820d8619cdbe0dda184eb488a74e81af7ae735ef6b362f",
+      "sha256": "1bbc6779b5771a92423c19aa8921f7f2996d803402c353698f71e6bb59c54005",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -260,6 +267,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -271,7 +279,7 @@
     {
       "name": "export-image",
       "entrypoint": "supabase/functions/export-image/index.ts",
-      "sha256": "d100879272e738a52b8e676b0ef9c3ab17d3c75bb1ff37daf43b59e85c38efef",
+      "sha256": "2532cc0b8df43f568527f22f334df0fea395666e4b8a6141d2c55386bdfcaf12",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -291,6 +299,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -300,7 +309,7 @@
     {
       "name": "game-analysis",
       "entrypoint": "supabase/functions/game-analysis/index.ts",
-      "sha256": "a2a6eed14900cf4be4b19bc2126d6b024d98616d9f76bd2d9b0f8cb76ef082a4",
+      "sha256": "7a2008b5df5fd3c9753ead2df25f171820c159de37752b3f5e99aa88d12b4263",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -320,6 +329,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -329,7 +339,7 @@
     {
       "name": "game-live-state",
       "entrypoint": "supabase/functions/game-live-state/index.ts",
-      "sha256": "94c15651ccec58e42d91a1e5dafac57b4102894a6d748c5cb4f31b0188cfad75",
+      "sha256": "9d3eacded1463744c92fe27b7f07cee9ac99f61fb313783b2ef9dad36a49b6bf",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -349,6 +359,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -358,7 +369,7 @@
     {
       "name": "game-metadata",
       "entrypoint": "supabase/functions/game-metadata/index.ts",
-      "sha256": "5f2b3314fcba6ce82c17096371656ad2c42cc323e49abe92fb5e7717c3a2d0db",
+      "sha256": "13ab1b68adb87b749af97b1de442d1769b37f8e2fde0231c35ee93934a2fc77d",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -378,6 +389,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -391,7 +403,7 @@
     {
       "name": "gleague-rosters",
       "entrypoint": "supabase/functions/gleague-rosters/index.ts",
-      "sha256": "40e364a39e9c6de6912b7331ee466f418e7d41dd8ce5a9695379e1d62915915b",
+      "sha256": "5f10c3a8fb267f0aaca0daccae3e9ae3525fd72e1b6face4f7e495b84009a666",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -411,6 +423,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -420,7 +433,7 @@
     {
       "name": "nba-analytics-report",
       "entrypoint": "supabase/functions/nba-analytics-report/index.ts",
-      "sha256": "b001d3db6abce563f4a0a4aafcccd842720133a21ed8039fe636c69bb95d1dd1",
+      "sha256": "426d0c66ab76ee84a237b4344cbd640a2f11803d8e268c5477434118aaaf2c5e",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -440,6 +453,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -449,7 +463,7 @@
     {
       "name": "nba-matchup-defaults",
       "entrypoint": "supabase/functions/nba-matchup-defaults/index.ts",
-      "sha256": "3b9ae6ff4eb74986ed4ad7fc30feb6420c29a2cead9e57df5549aadfbfb9bcf1",
+      "sha256": "01fc120afcd0abfb2cfb7e8d03937ecb14cfd6d40755406e33793c964a43001c",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -469,6 +483,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -478,7 +493,7 @@
     {
       "name": "nba-player-stats",
       "entrypoint": "supabase/functions/nba-player-stats/index.ts",
-      "sha256": "2a1fd1432b06c72b68e04b08cb9f641f23c7894ff093fb30ef053d859427c132",
+      "sha256": "29f49322f279a966d07f5a9666fe9b2cceaa87ea01931453ba9375e78b9d46a5",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -498,6 +513,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -509,7 +525,7 @@
     {
       "name": "nba-rosters",
       "entrypoint": "supabase/functions/nba-rosters/index.ts",
-      "sha256": "caa8d3ff6086a15781b889efdd311cadfd49e6986e7bd406f192b364e6497836",
+      "sha256": "83b3957de425608a0b8aff9642e7d06c2fadc840ce9255a1b16556c53ccac16f",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -529,6 +545,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -539,7 +556,7 @@
     {
       "name": "officiating-insights",
       "entrypoint": "supabase/functions/officiating-insights/index.ts",
-      "sha256": "e1b1394ec81bbc5eacefeba43c9cabff41b48857183dfe6f4503ad08e4208409",
+      "sha256": "d4fc24b696656575d9d2c8136122d503cd85fa37c32b2fe0a2e7b472b70122e0",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -559,6 +576,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -568,7 +586,7 @@
     {
       "name": "player-headshot",
       "entrypoint": "supabase/functions/player-headshot/index.ts",
-      "sha256": "f1573d5736781bab7538b3df097a9d4cd7380fe2d70aa26726e95b933c0913b9",
+      "sha256": "6efdea31052d5faf64f52390fbdace1e2fa924d7c789ada020762eeddbbaa8bd",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -588,6 +606,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -597,7 +616,7 @@
     {
       "name": "pregame-scouting",
       "entrypoint": "supabase/functions/pregame-scouting/index.ts",
-      "sha256": "22153ab61dbaac727fb4040f1728bb2bfa3d8be56471e9a903f6a966447bba72",
+      "sha256": "2a2d3b1321659eb074721e9edcd22a72b698c306bf48549424be141a09cb2e95",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -617,6 +636,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -626,7 +646,7 @@
     {
       "name": "referee-assignments",
       "entrypoint": "supabase/functions/referee-assignments/index.ts",
-      "sha256": "e7c67705f90efb14dc2a4b65074a47ecf86ec3938d9dceff264ab96a9f4a4817",
+      "sha256": "5a274b373f83732f1d10a4e4e5983611644f7048ffa16256f597deb3a2b9d579",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -646,6 +666,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -656,7 +677,7 @@
     {
       "name": "scoreboard",
       "entrypoint": "supabase/functions/scoreboard/index.ts",
-      "sha256": "3d07c07a0bcc17c7ae28f6195c9e73ae7099e8b5d2d8569187c5d446b436c7d0",
+      "sha256": "4ae8193635a6e510049b48998b52c774f678862aeb38b5fdd20c50f135a97a46",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -676,6 +697,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -685,7 +707,7 @@
     {
       "name": "team-games",
       "entrypoint": "supabase/functions/team-games/index.ts",
-      "sha256": "9867d9f44290f02b35ce26d41b737c08bb22dbda5ba7837f076207cfc7845e97",
+      "sha256": "6db465f02bd162d95295a1678f508d5ad7d661739edc5cafd9e55be80add1b36",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -705,6 +727,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",
@@ -715,7 +738,7 @@
     {
       "name": "wizards-analysis-prewarm",
       "entrypoint": "supabase/functions/wizards-analysis-prewarm/index.ts",
-      "sha256": "a9c4afb2014eb3d6ae9f8105439792610528f5f527ddee171789a4c46fd7e70a",
+      "sha256": "f7573ff44ea308862890bbe35ae103a02a06ff4f201c6be3350ea89f2432f485",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -735,6 +758,7 @@
         "supabase/functions/_shared/rosterSnapshot.ts",
         "supabase/functions/_shared/scoreboard.js",
         "supabase/functions/_shared/scoreboard.test.js",
+        "supabase/functions/_shared/scoringPasses.js",
         "supabase/functions/_shared/shotZone.ts",
         "supabase/functions/_shared/trackedLiveSegment.js",
         "supabase/functions/_shared/trackedPeriodSnapshots.js",

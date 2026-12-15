@@ -1,0 +1,48 @@
+name: Archive NBA Scoring Passes
+on:
+  workflow_run:
+    workflows: ["Deploy Supabase"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "5 6,9 * * *"
+      timezone: "America/New_York"
+  workflow_dispatch:
+    inputs:
+      game_id:
+        description: Optional single NBA game ID; otherwise refresh completed games from the last seven days
+        type: string
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: nba-scoring-passes-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify and cache scoring-pass evidence
+        env:
+          NBA_API_KEY: ${{ secrets.NBA_API_KEY }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GAME_ID: ${{ inputs.game_id }}
+        run: |
+          if [ -n "$GAME_ID" ]; then
+            node scripts/archive-scoring-passes.mjs --game="$GAME_ID"
+          else
+            node scripts/archive-scoring-passes.mjs
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nba-scoring-passes-${{ github.run_id }}
+          path: output/scoring-passes/report.json
+          retention-days: 30

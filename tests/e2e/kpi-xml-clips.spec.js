@@ -12,7 +12,7 @@ async function setup(page, context, sharedBackend, secondaryAssists, playByPlay)
   game.gameId = '0022601218'; game.gameStatus = 3;
   game.feedAvailability = { source: 'nba-api', limited: true, playByPlay: true };
   game.homeTeam.teamId = 1610612764;
-  game.boxScore.home = { teamId: 1610612764, players: [{ personId: 42, minutes: 'PT35M00S', firstName: 'Trae', familyName: 'Young', reboundsDefensive: 2, reboundsOffensive: 0, assists: 12, assistOpportunities: 11, turnovers: 1, steals: 1, blocks: 0, deflections: 1 }] };
+  game.boxScore.home = { teamId: 1610612764, players: [{ personId: 42, minutes: 'PT35M00S', firstName: 'Trae', familyName: 'Young', reboundsDefensive: 2, reboundsOffensive: 0, assists: 12, scoringPasses: 11, turnovers: 1, steals: 1, blocks: 0, deflections: 1 }] };
   if (secondaryAssists !== undefined) game.boxScore.home.players[0].secondaryAssists = secondaryAssists;
   game.playByPlayActions = playByPlay || ['5:36', '5:00'].map((clock, i) => ({ period: 3, clock, timeActual: `2026-12-11T00:0${i}:00Z`, personId: 42, teamId: 1610612764, actionType: 'rebound', subType: 'defensive', actionNumber: i + 1 }));
   await page.route('**/game-metadata', route => route.fulfill({ json: { game: { ...game, gameId: route.request().postDataJSON().primaryGameId || game.gameId } } }));
@@ -445,17 +445,23 @@ test('NBA Deflections override XML and add the official team count to dashboard 
   await expect(row.locator(':scope > div')).toHaveText(['Disruptions', String(original[0] + 21), String(original[1] + 21)]);
 });
 
-test('SP uses a nearby missed shot and official Deflections use the NBA hustle event list', async ({ page, context }) => {
+test('SP uses exact scoring-pass events and official Deflections use the NBA hustle event list', async ({ page, context }) => {
   const backend = await setup(page, context, undefined, undefined, [
     { period: 3, clock: '5:34', actionType: '3pt', shotResult: 'Missed', teamId: 1610612764, personId: 99, timeActual: '2026-12-11T00:00:02Z' },
     { period: 3, clock: '5:00', actionType: 'turnover', teamId: 1610612764, personId: 42, timeActual: '2026-12-11T00:01:00Z' },
   ]);
+  backend.game.boxScore.home.players[0].scoringPasses = 1;
+  backend.game.nbaScoringPasses = { gameId: '0022601218', version: 1, source: 'nba-tracking-scoring-passes', events: [{
+    id: 'scoring-pass:primaryFg:1', personId: 42, teamId: 1610612764, period: 3, clock: '5:36',
+    timeActual: '2026-12-11T00:00:00Z', category: 'primaryFg',
+  }] };
   backend.game.nbaHustleEvents = { gameId: '0022601218', source: 'nba-hustlestats', deflections: [{ id: 'nba-hustle:2027', personId: 42, teamId: 1610612764, period: 3, seconds: 300, clock: '5:00', validTiming: true, description: 'Young - Deflection' }] };
   await page.reload(); await expect(page.getByRole('heading', { name: 'Game KPI Tables' })).toBeVisible();
   await upload(page, '<root><Instance Player="Trae Young" Code="SP" Period="3" GameTime="00:06:24" /></root>');
-  await page.getByRole('table', { name: 'Creating Advantages', exact: true }).locator('tbody').getByRole('button', { name: /SP 11 — view plays/ }).click();
+  await page.getByRole('table', { name: 'Creating Advantages', exact: true }).locator('tbody').getByRole('button', { name: /SP 1 — view plays/ }).click();
   let dialog = page.getByRole('dialog', { name: 'Trae Young · SP' });
-  await expect(dialog).toContainText('Nearby missed shot');
+  await expect(dialog).toContainText('Primary missed-FG opportunity · NBA tracking');
+  await expect(dialog).not.toContainText('· XML');
   await expect(dialog).not.toContainText('Some events have no verified video timing');
   await expect(dialog).not.toContainText('Play-by-play coverage may differ');
   await expect(dialog.getByRole('button', { name: 'Open first clip' })).toBeEnabled();
@@ -531,7 +537,7 @@ test('unnumbered UKOMADU with empty Player labels appears in all tables and maps
   const backend = await setup(page, context);
   const game = structuredClone(backend.game);
   game.boxScore.home.players.push({ personId: 1642578, firstName: 'John', familyName: 'Ukomadu', name: 'John Ukomadu', jerseyNum: '14', minutes: 'PT3M11S',
-    reboundsOffensive: 1, reboundsDefensive: 0, assists: 0, turnovers: 0, steals: 0, blocks: 0, secondaryAssists: 0, assistOpportunities: 0, deflections: 0 });
+    reboundsOffensive: 1, reboundsDefensive: 0, assists: 0, turnovers: 0, steals: 0, blocks: 0, secondaryAssists: 0, scoringPasses: 0, deflections: 0 });
   await page.unroute('**/game-metadata');
   await page.route('**/game-metadata', route => route.fulfill({ json: { game } }));
   await page.reload();

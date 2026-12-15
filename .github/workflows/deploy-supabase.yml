@@ -161,6 +161,15 @@ jobs:
             --data-binary @- \
             "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query"
           done
+      - name: Add isolated scoring-pass evidence cache
+        run: |
+          jq -n --rawfile query supabase/nba_scoring_passes.sql '{query: $query}' |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data-binary @- \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query"
       - name: Enable tracked live period capture and verify protected snapshot writes
         run: |
           for migration in supabase/tracked_period_snapshot_capture.sql scripts/verify-tracked-snapshots-rollback.sql; do

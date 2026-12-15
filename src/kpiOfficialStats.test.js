@@ -39,6 +39,7 @@ test('NBA counts override every protected XML player/total/average value, preser
 test('raw potential assists and XML cannot bypass the verified SP calculation; missing HA never falls back to XML', () => {
   const { report, game, player } = fixture();
   player.PASS_POTENTIAL_AST = 23;
+  player.assistOpportunities = 11;
   const result = applyOfficialKpiStats(report, game, gameId).creatingAdvantages;
   for (const values of [result.rows[0].values, result.totals, result.seasonAverage]) {
     assert.equal(values.sp, undefined);
@@ -90,13 +91,13 @@ test('report totals sum matched players instead of adding team rebounds or unrel
   assert.equal(applyOfficialKpiStats(report, game, gameId).finishingPossessions.totals.dreb, 0);
 });
 
- test('SP displays the verified NBA difference, including zero, and sums report players', () => {
+ test('SP displays the event-derived scoring-pass count, including zero, and sums report players', () => {
   const { report, game, player } = fixture();
-  player.assistOpportunities = 11;
+  player.scoringPasses = 11;
   let result = applyOfficialKpiStats(report, game, gameId).creatingAdvantages;
   assert.equal(result.rows[0].values.sp, 11);
   assert.equal(result.totals.sp, 11);
-  player.assistOpportunities = 0;
+  player.scoringPasses = 0;
   result = applyOfficialKpiStats(report, game, gameId).creatingAdvantages;
   assert.equal(result.rows[0].values.sp, 0);
   assert.equal(result.totals.sp, 0);

@@ -200,6 +200,19 @@ export function buildKpiClipIndex(report, game) {
           };
         });
         let nba = row.nbaPlayerId && nbaStats[column.key] ? official.get(`${row.nbaPlayerId}:${nbaStats[column.key]}`) || [] : [];
+        const scoringPassColumn = section.key === 'creatingAdvantages' && column.key === 'sp';
+        if (scoringPassColumn && game?.nbaScoringPasses?.source === 'nba-tracking-scoring-passes'
+            && game.nbaScoringPasses.version === 1 && String(game.nbaScoringPasses.gameId) === String(game.gameId)) {
+          const labels = { primaryFg: 'Primary missed-FG opportunity', primaryFt: 'FT opportunity',
+            secondaryFg: 'Secondary missed-FG opportunity', secondaryFt: 'Secondary FT opportunity' };
+          nba = (game.nbaScoringPasses.events || []).filter(e => String(e.personId) === String(row.nbaPlayerId)
+            && String(e.teamId) === String(report.teamId || 1610612764)).map(e => ({
+            id: e.id, action: { period: e.period, clock: e.clock, timeActual: e.timeActual }, label: boxScoreClipClock(e),
+            // The shared KPI extension below adds five seconds at each end.
+            url: nbaClipsUrl(game.gameId, { timeActual: e.timeActual }, { leadSeconds: 0, lagSeconds: 10 }),
+            detail: `SP · ${row.player}`, description: `${labels[e.category] || 'Scoring pass'} · NBA tracking`,
+          }));
+        }
         if (column.key === 'deflectionBallPressure' && game?.nbaHustleEvents?.source === 'nba-hustlestats'
             && String(game.nbaHustleEvents.gameId) === String(game.gameId)) {
           nba = (game.nbaHustleEvents.deflections || []).filter(e => String(e.personId) === String(row.nbaPlayerId) && String(e.teamId) === String(report.teamId || 1610612764)).map(e => {
@@ -218,7 +231,7 @@ export function buildKpiClipIndex(report, game) {
             description: `${entry.description} · NBA PBP · ${timing.method}` } : entry;
         });
         if (column.key === 'dreb') nba = nba.filter(e => e.category === 'defensive');
-        buckets[column.key] = nba.length ? nba : xml;
+        buckets[column.key] = scoringPassColumn ? nba : nba.length ? nba : xml;
       }
       for (const column of section.columns.filter(c => c.emphasis)) {
         const keys = dependencies[section.key]?.[column.key] || section.columns.filter(c => !c.emphasis).map(c => c.key);

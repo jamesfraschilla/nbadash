@@ -41,6 +41,7 @@ const sqlOrder = [
   "rotation_history_and_preferences.sql",
   "game_kpi_reports.sql",
   "tracked_period_snapshot_capture.sql",
+  "nba_scoring_passes.sql",
 ];
 
 const sha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");

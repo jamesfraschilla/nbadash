@@ -1,7 +1,7 @@
 // These columns are NBA-owned even when an XML supplies conflicting values.
 export const NBA_KPI_FIELDS = {
   finishingPossessions: { dreb: 'reboundsDefensive', oreb: 'reboundsOffensive' },
-  creatingAdvantages: { assists: 'assists', sp: 'assistOpportunities', ha: 'secondaryAssists', turnovers: 'turnovers' },
+  creatingAdvantages: { assists: 'assists', sp: 'scoringPasses', ha: 'secondaryAssists', turnovers: 'turnovers' },
   defensiveActivity: { steals: 'steals', blocks: 'blocks', deflectionBallPressure: 'deflections' },
 };
 

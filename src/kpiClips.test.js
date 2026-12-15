@@ -6,6 +6,22 @@ const gameId = '0022601218';
 const action = (clock, timeActual, extra = {}) => ({ clock, timeActual, period: 3, actionType: 'rebound', personId: 42, ...extra });
 const event = { ...xmlGameClock('3', '00:06:24'), validTiming: true, nbaPlayerId: '42' };
 
+test('scoring-pass cells use four exact categories and 20-second clips, never XML SP stand-ins', () => {
+  const row = { id: '42', nbaPlayerId: 42, player: 'Trae Young', values: { sp: 4 } };
+  const report = { teamId: 1610612764, creatingAdvantages: { rows: [row] }, xmlEvents: [{ player: row.player, target: 'creatingAdvantages.sp', instanceId: 'xml-sp', ...event }] };
+  const game = { gameId, nbaScoringPasses: { gameId, version: 1, source: 'nba-tracking-scoring-passes',
+    events: ['primaryFg', 'primaryFt', 'secondaryFg', 'secondaryFt'].map((category, i) => ({ id: `sp-${i}`, category,
+      personId: 42, teamId: 1610612764, period: 3, clock: '5:36', timeActual: '2026-12-11T00:00:00Z' })) } };
+  const clips = buildKpiClipIndex(report, game).get(kpiClipKey('creatingAdvantages', 'sp', row.id));
+  assert.equal(clips.length, 4);
+  const url = new URL(clips[0].url);
+  assert.equal(url.searchParams.get('inTime'), '18595500');
+  assert.equal(url.searchParams.get('outTime'), '19001500');
+  assert.ok(clips.every(c => c.description.includes('NBA tracking') && !c.description.includes('XML')));
+  delete game.nbaScoringPasses;
+  assert.deepEqual(buildKpiClipIndex(report, game).get(kpiClipKey('creatingAdvantages', 'sp', row.id)), []);
+});
+
 test('XML elapsed time converts to quarter clock and rejects out-of-range inputs', () => {
   assert.deepEqual(xmlGameClock('3', '00:06:24'), { period: 3, seconds: 336, clock: '5:36' });
   assert.equal(xmlGameClock('5', '00:02:00').clock, '3:00');
