@@ -68,6 +68,18 @@ jobs:
           if (process.env.SUPABASE_PROJECT_REF !== target) console.warn("Configured deployment project differs from the application URL; using the application's project.");
           fs.appendFileSync(process.env.GITHUB_ENV, `SUPABASE_PROJECT_REF=${target}\n`);
           JS
+      - name: Wait for temporary Supabase management maintenance
+        run: |
+          # A read-only probe may retry transient HTTP failures; auth failures
+          # still fail immediately. No migration is repeated by this step.
+          jq -n '{query: "select 1 as deployment_ready"}' |
+          curl --fail-with-body --silent --show-error \
+            --retry 50 --retry-delay 60 --retry-max-time 3600 --max-time 30 \
+            --request POST \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data-binary @- \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query"
       - name: Apply Playcall note sharing and verify saved content is unchanged
         if: github.event_name == 'workflow_dispatch' && inputs.apply_note_sharing
         run: |
