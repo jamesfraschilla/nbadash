@@ -447,6 +447,14 @@
       "position": "F"
     },
     {
+      "personId": "1629611",
+      "firstName": "Terance",
+      "familyName": "Mann",
+      "fullName": "Terance Mann",
+      "jerseyNum": "3",
+      "position": "G-F"
+    },
+    {
       "personId": "1630224",
       "firstName": "Jalen",
       "familyName": "Green",
@@ -517,14 +525,6 @@
       "fullName": "AJ Johnson",
       "jerseyNum": "14",
       "position": "G"
-    },
-    {
-      "personId": "1629611",
-      "firstName": "Terance",
-      "familyName": "Mann",
-      "fullName": "Terance Mann",
-      "jerseyNum": "14",
-      "position": "G-F"
     },
     {
       "personId": "1631255",
@@ -2731,7 +2731,7 @@
       "firstName": "Dejounte",
       "familyName": "Murray",
       "fullName": "Dejounte Murray",
-      "jerseyNum": "5",
+      "jerseyNum": "4",
       "position": "G"
     },
     {
