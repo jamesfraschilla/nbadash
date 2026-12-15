@@ -22,6 +22,22 @@ test('scoring-pass cells use four exact categories and 20-second clips, never XM
   assert.deepEqual(buildKpiClipIndex(report, game).get(kpiClipKey('creatingAdvantages', 'sp', row.id)), []);
 });
 
+test('a stat using XML backup links its XML events rather than an incomplete NBA list', () => {
+  const row = { id: '42', nbaPlayerId: 42, player: 'Trae Young', values: { sp: 1 }, statSources: { sp: 'xml' } };
+  const report = { teamId: 1610612764, creatingAdvantages: { rows: [row] }, xmlEvents: [{ player: row.player,
+    target: 'creatingAdvantages.sp', instanceId: 'backup-sp', ...event, description: 'SP' }] };
+  const game = { gameId, playByPlayActions: [action('5:36', '2026-12-11T00:00:00Z')] };
+  const key = kpiClipKey('creatingAdvantages', 'sp', row.id);
+  let clips = buildKpiClipIndex(report, game).get(key);
+  assert.equal(clips.length, 1);
+  assert.equal(clips[0].id, 'xml:backup-sp');
+  assert.match(clips[0].description, /XML/);
+  assert.ok(clips[0].url);
+  row.statSources.sp = 'omitted-zero'; row.values.sp = 0;
+  clips = buildKpiClipIndex(report, game).get(key);
+  assert.deepEqual(clips, []);
+});
+
 test('XML elapsed time converts to quarter clock and rejects out-of-range inputs', () => {
   assert.deepEqual(xmlGameClock('3', '00:06:24'), { period: 3, seconds: 336, clock: '5:36' });
   assert.equal(xmlGameClock('5', '00:02:00').clock, '3:00');

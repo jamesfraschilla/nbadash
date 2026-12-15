@@ -187,15 +187,30 @@ and ratings from the resolved NBA/XML counts and manual denominators. The top th
 retain their existing editing and storage behavior. Legacy Defense/Offense KPI
 payloads and storage keys are retained without being overwritten by the new layout.
 
-### Authoritative NBA columns in player KPI reports
+### NBA priority and per-player KPI fallbacks
 
-`src/kpiOfficialStats.js` overrides XML player values and totals for DREB, OREB,
+`src/kpiOfficialStats.js` prioritizes NBA player values and totals for DREB, OREB,
 assists, SP, HA, turnovers, steals, blocks and Deflections. The six traditional counts use the
 raw keyed NBA game box score, validated by game/team identity and explicitly
 resolved `nbaPlayerId`. Labels and row membership still come from the report.
 Report totals sum those matched players, excluding team/dead-ball rebounds; an
-incomplete or duplicate player mapping leaves the affected total blank. Missing
-NBA data never falls back to XML, a guessed name match, or a PBP estimate.
+incomplete or duplicate player mapping leaves the affected total blank.
+
+December 15 owner-directed fallback policy supersedes the earlier NBA-only
+rule: for a verified game/team/player, an available NBA value wins, including
+zero. A missing individual statistic uses that player's mapped XML count. If
+no XML count exists but the NBA category is available for teammates, the
+individual omission counts as zero. Explicit XML counts can also supply an
+unavailable category. A wholly unavailable feed with no XML count stays
+unavailable; this is distinct from a player-level omission. Wrong game/team,
+unresolved player identities and segment/pregame data never trigger this
+fallback. `row.statSources` records `nba`, `xml`, `omitted-zero` or `unavailable`;
+XML-backed cells link the corresponding XML events. Manual Shot Att # and
+Poss # remain manually entered, and zero denominators cannot produce ratings.
+This policy applies to all designated NBA KPI fields, including SP and HA,
+and to their player/team scores and the PDF. NBA enrichment itself retains
+its verified-source rules; fallback counts are not written into official game
+box scores, dashboard Disruptions or shared manual entries.
 Protected season averages stay blank pending official season scope/ingestion.
 
 SP now means **scoring passes**, using the owner's December 15 criteria and
@@ -235,10 +250,12 @@ incomplete tracking stays unavailable, never a fabricated zero. Final box/PBP
 corrections invalidate cached decisions until refreshed. The main dashboard
 reads only the compact cache (1.2-second optional timeout), never the tracking
 streams. It publishes `scoringPasses` plus the same categorized events used by
-SP clips, including team totals and score/rating clips. SP clips start five
+SP clips, including team totals and score/rating clips. If an individual SP
+count uses the XML backup policy above, its clip list uses those XML instances
+instead. SP clips start five
 seconds before the pass and end fifteen seconds after it (20 seconds total).
 Legacy `assistOpportunities` remains an unused compatibility field from Query
-Tool; it cannot populate SP. XML/manual KPI and Rotations state are untouched.
+Tool; it cannot populate SP. Saved XML/manual KPI and Rotations state are untouched.
 
 December 15 offline verification: all 176 Boston and 170 Charlotte official
 FGAs have exact tracking joins, as do their 17 and 12 eligible shooting fouls.
@@ -347,7 +364,7 @@ Verified for `0022601218`: 42 events, 21 per team; all have clip links (one need
 an explicitly labelled extended context window). Other cells use mapped XML.
 
 HA retains the official NBA aggregate. SP now uses the categorized NBA tracking
-events described above, with no XML or nearest-shot fallback in its clip list.
+events described above; individual XML backups use the XML timing resolver.
 Other known XML clocks can use an eligible
 NBA event within fifteen seconds on the same continuous side of a recorded
 stoppage. Unexplained long pauses still prevent a point estimate; a short

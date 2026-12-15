@@ -1,4 +1,5 @@
-// These columns are NBA-owned even when an XML supplies conflicting values.
+// NBA values take priority, including explicit zero. Individual omissions may
+// use XML, then zero when this team's feed contains the statistic for others.
 export const NBA_KPI_FIELDS = {
   finishingPossessions: { dreb: 'reboundsDefensive', oreb: 'reboundsOffensive' },
   creatingAdvantages: { assists: 'assists', sp: 'scoringPasses', ha: 'secondaryAssists', turnovers: 'turnovers' },
@@ -28,9 +29,17 @@ export function applyOfficialKpiStats(report = {}, game, gameId) {
     const data = report[section] || {};
     const rows = (Array.isArray(data.rows) ? data.rows : []).map(row => {
       const values = { ...row.values };
+      const statSources = { ...row.statSources };
       const player = players.get(id(row.nbaPlayerId));
-      for (const [key, field] of Object.entries(fields)) values[key] = field ? count(player?.[field]) : undefined;
-      return { ...row, values };
+      for (const [key, field] of Object.entries(fields)) {
+        const nba = count(player?.[field]), xml = count(row.values?.[key]);
+        const hasCoverage = [...players.values()].some(p => count(p[field]) !== undefined);
+        const fallback = Boolean(player);
+        values[key] = nba ?? (fallback ? xml ?? (hasCoverage ? 0 : undefined) : undefined);
+        statSources[key] = nba !== undefined ? 'nba' : fallback && xml !== undefined ? 'xml'
+          : fallback && hasCoverage ? 'omitted-zero' : 'unavailable';
+      }
+      return { ...row, values, statSources };
     });
     const totals = { ...data.totals };
     const seasonAverage = { ...data.seasonAverage };

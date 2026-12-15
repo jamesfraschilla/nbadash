@@ -553,3 +553,22 @@ test('unnumbered UKOMADU with empty Player labels appears in all tables and maps
   await page.reload();
   await expect(page.getByLabel('#14 UKOMADU: Finishing Possessions · Shot Att # (Defense)')).toHaveValue('4');
 });
+
+for (const xmlDeflections of [0, 2]) test(`missing Ukomadu NBA Deflections uses XML ${xmlDeflections} and completes his defensive rating`, async ({ page, context }) => {
+  const backend = await setup(page, context);
+  backend.game.boxScore.home.players[0].jerseyNum = '3';
+  backend.game.boxScore.home.players.push({ personId: 1642578, firstName: 'John', familyName: 'Ukomadu', jerseyNum: '14', minutes: 'PT3M11S',
+    reboundsOffensive: 1, reboundsDefensive: 0, assists: 0, turnovers: 0, steals: 0, blocks: 0, secondaryAssists: 0, scoringPasses: 0 });
+  await page.reload();
+  const instance = (code, labels, start = 0) => `<instance><code>${code}</code><start>${start}</start><end>${start + 8}</end>${labels.map(([group, value]) => `<label><group>${group}</group><text>${value}</text></label>`).join('')}</instance>`;
+  const document = `<file>${instance('#3 YOUNG', [['Defensive Rebounding', '+ BOX OUT'], ['Create and Keep Advantage', 'SP']])}${instance('UKOMADU', [['Rebounding', 'OREB']])}${Array.from({ length: xmlDeflections }, (_, i) => instance('UKOMADU', [['Disruptions and Ball Pressure', 'DEF + BP']], i * 20 + 20)).join('')}</file>`;
+  await upload(page, document);
+  const table = page.getByRole('table', { name: 'Defensive Activity', exact: true });
+  const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '#14 UKOMADU', exact: true }) });
+  await expect(row.getByRole('button', { name: new RegExp(`Deflections ${xmlDeflections} — view plays`) })).toBeVisible();
+  await page.getByLabel('#14 UKOMADU: Defensive Activity · Poss #').fill('6');
+  await expect(row.getByRole('button', { name: new RegExp(`Total Score ${xmlDeflections} — view plays`) })).toBeVisible();
+  await expect(row.getByRole('button', { name: new RegExp(`Rating / Possession ${(xmlDeflections / 6).toFixed(2)} — view plays`) })).toBeVisible();
+  await expect(table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '#3 YOUNG', exact: true }) })
+    .getByRole('button', { name: /Deflections 1 — view plays/ })).toBeVisible();
+});

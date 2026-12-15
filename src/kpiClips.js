@@ -231,7 +231,9 @@ export function buildKpiClipIndex(report, game) {
             description: `${entry.description} · NBA PBP · ${timing.method}` } : entry;
         });
         if (column.key === 'dreb') nba = nba.filter(e => e.category === 'defensive');
-        buckets[column.key] = scoringPassColumn ? nba : nba.length ? nba : xml;
+        const source = row.statSources?.[column.key];
+        buckets[column.key] = source === 'xml' ? xml : ['omitted-zero', 'unavailable'].includes(source) ? []
+          : scoringPassColumn ? nba : nba.length ? nba : xml;
       }
       for (const column of section.columns.filter(c => c.emphasis)) {
         const keys = dependencies[section.key]?.[column.key] || section.columns.filter(c => !c.emphasis).map(c => c.key);

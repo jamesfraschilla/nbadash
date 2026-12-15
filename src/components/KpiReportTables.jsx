@@ -60,7 +60,7 @@ function ReportTable({ definition, data = {}, seasonGames, clipIndex, select, ed
         <caption className={styles.visuallyHidden}>{definition.title}</caption>
         <thead><tr>
           <th scope="col" className={styles.player} aria-sort={sortDirection("player")}><button type="button" className={styles.sortHeader} onClick={() => toggleSort("player")} title="Sort by player">Player{sortIndicator("player")}</button></th>
-          {columns.map((column) => <th scope="col" key={column.key} className={emphasisClass(column)} aria-sort={sortDirection(column.key)} title={column.key === 'sp' ? column.calculation : Object.hasOwn(NBA_KPI_FIELDS[definition.key] || {}, column.key) ? "Official NBA data only; blank until the exact statistic and player match are available." : column.calculation}>
+          {columns.map((column) => <th scope="col" key={column.key} className={emphasisClass(column)} aria-sort={sortDirection(column.key)} title={column.key === 'sp' ? column.calculation : Object.hasOwn(NBA_KPI_FIELDS[definition.key] || {}, column.key) ? "NBA data takes priority. Individual omissions use XML, then zero when no XML count exists." : column.calculation}>
             <button type="button" className={styles.sortHeader} aria-label={[column.label, column.context, column.weight].filter(Boolean).join(" ")} onClick={() => toggleSort(column.key)} title={`Sort by ${column.label}${column.context ? ` (${column.context})` : ""}`}>
             <span className={column.shortLabel ? styles.hasShortLabel : undefined}>{column.label}</span>
             {column.shortLabel && <span className={styles.shortLabel} aria-hidden="true">{column.shortLabel}</span>}
@@ -136,7 +136,7 @@ export default function KpiReportTables({ gameId, game, report = EMPTY_REPORT, c
     {exportError && <p role="alert">{exportError}</p>}
     {!compact && <>
     <div className={styles.heading}>
-      <div><h2>Game KPI Tables</h2><p>Player rows come from the box score before an XML is uploaded, then use the XML’s player labels. Designated stats use official NBA data; unavailable stats remain blank.</p></div>
+      <div><h2>Game KPI Tables</h2><p>Player rows come from the box score before an XML is uploaded, then use the XML’s player labels. NBA data takes priority; individual omissions use XML, then zero.</p></div>
       <button type="button" className={styles.fullscreenButton} onClick={openFullscreen}>Full Screen</button>
       <button type="button" className={styles.exitFullscreen} onClick={() => { void document.exitFullscreen(); }}>Exit Full Screen</button>
     </div>
