@@ -17,7 +17,7 @@ export async function fetchNbaHustle(game, fetcher = fetch) {
       const team = box[`${side}Team`], official = game.boxScore?.[side];
       const id = String(game[`${side}Team`]?.teamId);
       if (!/^[1-9]\d*$/.test(id) || String(team?.teamId) !== id || String(box[`${side}TeamId`]) !== id || String(official?.teamId) !== id
-          || !count(team.statistics?.deflections) || !count(team.statistics?.points) || team.statistics.points !== official.totals?.points
+          || !count(team.statistics?.deflections) || !count(team.statistics?.points)
           || !count(team.statistics?.contestedShots) || team.statistics.contestedShots <= 0 || !Array.isArray(team.players)) continue;
       const base = new Map((official.players || []).map(p => [String(p.personId), p]));
       const players = {};
@@ -29,9 +29,14 @@ export async function fetchNbaHustle(game, fetcher = fetch) {
         players[key] = stats.deflections;
         sum += stats.deflections; points += stats.points; contested += stats.contestedShots;
       }
+      const missing = [...base].filter(([key, p]) => !Object.hasOwn(players, key) && !(zeroMinutes(p.minutes) && p.points === 0));
+      const missingPoints = missing.reduce((n, [, p]) => n + (count(p.points) ? p.points : NaN), 0);
+      // A published row can be valid while a newly added participant is absent.
+      // Retain verified individuals; a complete team total still requires every
+      // participant. Require the omitted players to explain the entire score gap.
       if (valid && sum === team.statistics.deflections && points === team.statistics.points && contested === team.statistics.contestedShots
-          && [...base].every(([key, p]) => Object.hasOwn(players, key) || (zeroMinutes(p.minutes) && p.points === 0))) {
-        result[side] = { players, deflections: sum };
+          && points + missingPoints === official.totals?.points) {
+        result[side] = { players, ...(missing.length ? { complete: false, missingPlayerIds: missing.map(([id]) => id) } : { deflections: sum }) };
       }
     }
     return Object.keys(result).length ? result : null;
@@ -43,8 +48,8 @@ export function applyNbaHustle(game, hustle) {
   for (const side of ['home', 'away']) {
     if (!hustle[side] || !boxScore[side]) continue;
     const { players, deflections } = hustle[side];
-    boxScore[side] = { ...boxScore[side], totals: { ...boxScore[side].totals, deflections }, players: boxScore[side].players.map(p => count(players[String(p.personId)]) ? { ...p, deflections: players[String(p.personId)] } : p) };
-    teamStats[side] = { ...teamStats[side], advancedStats: { ...teamStats[side]?.advancedStats, deflections } };
+    boxScore[side] = { ...boxScore[side], totals: { ...boxScore[side].totals, ...(count(deflections) ? { deflections } : {}) }, players: boxScore[side].players.map(p => count(players[String(p.personId)]) ? { ...p, deflections: players[String(p.personId)] } : p) };
+    if (count(deflections)) teamStats[side] = { ...teamStats[side], advancedStats: { ...teamStats[side]?.advancedStats, deflections } };
   }
   return { ...game, boxScore, teamStats };
 }

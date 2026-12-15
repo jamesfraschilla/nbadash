@@ -282,3 +282,24 @@ test('Habits player row code overrides copied player labels and keeps legitimate
   assert.equal(report.finishingPossessions.rows[1].values.oreb, 1);
   assert.equal(report.finishingPossessions.totals.boxOut, 1);
 });
+
+test('unnumbered Habits player rows use a unique exact game-roster identity, including blank Player labels', () => {
+  const game = { homeTeam: { teamId: 1610612764 }, boxScore: { home: { players: [
+    { personId: 1642578, firstName: 'John', familyName: 'Ukomadu', jerseyNum: '14', minutes: 'PT3M11S' },
+    { personId: 1, firstName: 'First', familyName: 'Williams' },
+    { personId: 2, firstName: 'Second', familyName: 'Williams' },
+  ] } } };
+  const upload = { playerField: 'Player', metricField: '@habits', parsed: { instances: [
+    { id: 'named', fields: { code: ['UKOMADU'], Rebounding: ['OREB'] } },
+    { id: 'ambiguous', fields: { code: ['WILLIAMS'], Rebounding: ['OREB'] } },
+    { id: 'timeline', fields: { code: ['#14 UKOMADU MINUTES'], Player: ['#14 UKOMADU'], Rebounding: ['OREB'] } },
+    { id: 'team', fields: { code: ['Washington Wizards'], Player: ['#14 UKOMADU'], Rebounding: ['OREB'] } },
+  ] } };
+  const report = buildXmlKpiReport(upload, game);
+  for (const key of ['finishingPossessions', 'creatingAdvantages', 'defensiveActivity', 'totals']) {
+    assert.deepEqual(report[key].rows.map(row => [row.player, row.nbaPlayerId]), [['#14 UKOMADU', '1642578']]);
+  }
+  assert.equal(report.finishingPossessions.rows[0].values.oreb, 1);
+  assert.equal(report.finishingPossessions.totals.oreb, 1);
+  assert.equal(report.xmlEvents.length, 1);
+});

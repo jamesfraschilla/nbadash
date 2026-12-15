@@ -24,8 +24,8 @@ export default function KpiXmlUploader({ gameId, game, upload, onChange, onFile,
     } catch (e) { if (current === revision.current) setError(e.message || 'The XML could not be read.'); }
     finally { if (current === revision.current) setBusy(false); }
   };
-  const tags = upload ? [...new Set(kpiImportInstances(upload).flatMap(i => kpiInstanceTags(i, upload.metricField)))] : [];
-  const names = upload ? kpiImportNames(upload) : [];
+  const tags = upload ? [...new Set(kpiImportInstances(upload, roster).flatMap(i => kpiInstanceTags(i, upload.metricField)))] : [];
+  const names = upload ? kpiImportNames(upload, roster) : [];
   const update = change => { void onChange({ ...upload, ...change }); };
   const disabled = busy || saving || !ready;
   const remove = async () => {
@@ -40,9 +40,9 @@ export default function KpiXmlUploader({ gameId, game, upload, onChange, onFile,
       <button type="button" disabled={disabled || !upload} onClick={remove}>Delete XML</button>
       <span role="status">{upload ? `Current XML: ${upload.fileName}` : ready ? "No XML uploaded" : "Loading XML…"}{busy ? " · Reading XML…" : ""}</span>
     </div>
-    {upload?.metricField === '@habits' && <p>Habits export recognized: {kpiImportInstances(upload).length} player instances · {upload.parsed.instances.length - kpiImportInstances(upload).length} team/timeline copies excluded. All KPI label groups are read together. Enter Poss # and Shot Att # manually in the tables.</p>}
+    {upload?.metricField === '@habits' && <p>Habits export recognized: {kpiImportInstances(upload, roster).length} player instances · {upload.parsed.instances.length - kpiImportInstances(upload, roster).length} team/timeline copies excluded. All KPI label groups are read together. Enter Poss # and Shot Att # manually in the tables.</p>}
     {error && <p role="alert">{error}</p>}
-    {upload && kpiImportInstances(upload).some(i => !i.timing) && <p>{kpiImportInstances(upload).filter(i => !i.timing).length} instances have missing or invalid Period/GameTime. They can populate counts, but their clips will be unavailable.</p>}
+    {upload && kpiImportInstances(upload, roster).some(i => !i.timing) && <p>{kpiImportInstances(upload, roster).filter(i => !i.timing).length} instances have missing or invalid Period/GameTime. They can populate counts, but their clips will be unavailable.</p>}
     {upload && <details open={!upload.playerField || !upload.metricField || tags.some(t => !(upload.mappings[t] ?? suggestKpiMetric(t))) || names.some(n => !(upload.playerMappings[n] ?? matchKpiPlayer(n, roster)))}>
       <summary>XML fields and player matches</summary>
       <fieldset className={styles.mappingGrid} disabled={disabled}>

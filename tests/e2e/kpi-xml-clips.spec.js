@@ -526,3 +526,24 @@ test('player X removes the player from every KPI table, persists across browsers
   await expect(other.getByLabel('Trae Young: Creating Advantages · Poss #')).toHaveValue('85');
   await second.close();
 });
+
+test('unnumbered UKOMADU with empty Player labels appears in all tables and maps to the game roster', async ({ page, context }) => {
+  const backend = await setup(page, context);
+  const game = structuredClone(backend.game);
+  game.boxScore.home.players.push({ personId: 1642578, firstName: 'John', familyName: 'Ukomadu', name: 'John Ukomadu', jerseyNum: '14', minutes: 'PT3M11S',
+    reboundsOffensive: 1, reboundsDefensive: 0, assists: 0, turnovers: 0, steals: 0, blocks: 0, secondaryAssists: 0, assistOpportunities: 0, deflections: 0 });
+  await page.unroute('**/game-metadata');
+  await page.route('**/game-metadata', route => route.fulfill({ json: { game } }));
+  await page.reload();
+  const instance = (code, labels) => `<instance><code>${code}</code><label><group>Player</group><text></text></label>${labels.map(([group, value]) => `<label><group>${group}</group><text>${value}</text></label>`).join('')}</instance>`;
+  const document = `<file>${instance('#3 YOUNG', [['Defensive Rebounding', '+ BOX OUT'], ['Create and Keep Advantage', 'SP']])}${instance('UKOMADU', [['Rebounding', 'OREB']])}${instance('UKOMADU', [['Result', 'Shooting Foul']])}${instance('UKOMADU', [['Result', 'FTA']])}${instance('UKOMADU', [['Result', 'FTA']])}</file>`;
+  await upload(page, document, 'boston-named-player.xml');
+  for (const title of ['Finishing Possessions', 'Creating Advantages', 'Defensive Activity', 'Totals']) {
+    await expect(page.getByRole('table', { name: title, exact: true }).getByRole('rowheader', { name: '#14 UKOMADU', exact: true })).toBeVisible();
+  }
+  await expect(page.getByLabel('NBA player for #14 UKOMADU')).toHaveValue('1642578');
+  await page.getByLabel('#14 UKOMADU: Finishing Possessions · Shot Att # (Defense)').fill('4');
+  await expect.poll(() => backend.store.get('0022601218').manual_entries['NBA:1642578']?.['finishingPossessions.defShotAttempts']).toBe(4);
+  await page.reload();
+  await expect(page.getByLabel('#14 UKOMADU: Finishing Possessions · Shot Att # (Defense)')).toHaveValue('4');
+});

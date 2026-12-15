@@ -358,7 +358,7 @@
     {
       "name": "game-metadata",
       "entrypoint": "supabase/functions/game-metadata/index.ts",
-      "sha256": "a07cd74a93bd237c66b3745b09a337621ccb641bb2ddc6bf05f21a2ac583baf0",
+      "sha256": "5f2b3314fcba6ce82c17096371656ad2c42cc323e49abe92fb5e7717c3a2d0db",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",

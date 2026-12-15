@@ -32,14 +32,27 @@ export function decodeKpiXml(buffer) {
   try { return new TextDecoder(encoding, { fatal: true }).decode(bytes); }
   catch { throw new Error('The XML encoding could not be read. Export UTF-8 or UTF-16 XML.'); }
 }
-// Habits player-row codes identify the athlete; copied Player labels can name
-// an opponent or a different teammate. Generic XML keeps its configured field.
-export const kpiImportInstances = upload => (upload?.metricField === HABITS_FIELD ? upload.parsed.instances.filter(isHabitsPlayerInstance) : upload?.parsed.instances || [])
-  .map(instance => ({ ...instance, fields: { ...instance.fields, [upload.playerField]: upload.metricField === HABITS_FIELD
-    ? [instanceCode(instance)] : (instance.fields[upload.playerField] || []).filter(name => normalizeKpiTag(name) !== 'charlottehornetsplayer') } }))
+// Habits codes identify the athlete. Unnumbered codes require an exact,
+// unique name/surname match in this game's team roster; timeline/team codes
+// are never admitted just because they contain KPI labels or a Player field.
+function namedHabitsPlayer(instance, roster) {
+  const code = normalizeKpiTag(instanceCode(instance));
+  if (!code) return undefined;
+  const matches = roster.filter(player => [player.name, player.familyName].filter(Boolean).some(name => normalizeKpiTag(name) === code));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+export const kpiImportInstances = (upload, roster = []) => (upload?.metricField === HABITS_FIELD
+  ? upload.parsed.instances.filter(instance => isHabitsPlayerInstance(instance) || namedHabitsPlayer(instance, roster)) : upload?.parsed.instances || [])
+  .map(instance => {
+    const player = upload.metricField === HABITS_FIELD && !isHabitsPlayerInstance(instance) ? namedHabitsPlayer(instance, roster) : undefined;
+    const label = player ? player.jersey != null && player.jersey !== '' && player.familyName
+      ? `#${player.jersey} ${player.familyName.toUpperCase()}` : player.name : instanceCode(instance);
+    return { ...instance, fields: { ...instance.fields, [upload.playerField]: upload.metricField === HABITS_FIELD
+      ? [label] : (instance.fields[upload.playerField] || []).filter(name => normalizeKpiTag(name) !== 'charlottehornetsplayer') } };
+  })
   .filter(instance => instance.fields[upload.playerField].length);
 export const kpiInstanceTags = (instance, metricField) => metricField === HABITS_FIELD ? habitsTags(instance) : instance.fields[metricField] || [];
-export const kpiImportNames = upload => [...new Set(kpiImportInstances(upload).flatMap(i => i.fields[upload.playerField] || []))];
+export const kpiImportNames = (upload, roster = []) => [...new Set(kpiImportInstances(upload, roster).flatMap(i => i.fields[upload.playerField] || []))];
 
 // Supports flat/attribute-based instances and Sportscode label group/text fields.
 // Parsing is inert: never inject file markup into the page or resolve entities.
@@ -109,8 +122,8 @@ export function buildXmlKpiReport(upload, game) {
   if (!upload) return {};
   const { playerField, metricField, mappings = {}, playerMappings = {} } = upload;
   const roster = kpiRoster(game);
-  const instances = kpiImportInstances(upload);
-  const names = kpiImportNames(upload);
+  const instances = kpiImportInstances(upload, roster);
+  const names = kpiImportNames(upload, roster);
   const report = { xmlEvents: [] };
   for (const section of KPI_REPORT_SECTIONS) report[section.key] = { rows: names.map((player, index) => ({ id: `xml-player-${index}`, player,
     nbaPlayerId: Object.hasOwn(playerMappings, player) ? playerMappings[player] : matchKpiPlayer(player, roster), values: {} })), totals: {} };

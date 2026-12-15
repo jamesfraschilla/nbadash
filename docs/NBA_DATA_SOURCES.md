@@ -435,3 +435,20 @@ opponent; they no longer misattribute those instances. Generic XML retains the
 user-selected player field. This fixes Middleton's Q4 box out in 0022600342
 (instance 1664, whose copied Player label says #5 WATKINS) and retains valid
 player instances that also carry an opponent placeholder.
+
+### December 15: unnumbered Habits rows and partial hustle coverage
+
+Unnumbered Habits codes can identify a player through one exact name/surname
+match in that game's Washington roster. The importer uses the roster's jersey,
+name and NBA ID consistently in tables and uploader mappings; ambiguous names
+remain excluded. This recognizes `UKOMADU` with empty Player labels in the Boston
+XML as #14 John Ukomadu (1642578), who has 3:11 in the official final box score.
+Numbered player rows and generic XML matching retain their established behavior.
+
+A hustle feed may omit a newly added participant while publishing valid counts
+for everyone else. For 0022600358, the source omits Ukomadu and reports 102 player
+points against the final 103; his one point explains the entire gap. Verified
+individual deflections are retained when all source identities, individual
+points, and published count/point/contested-shot sums reconcile, and the omitted
+players explain the score difference exactly. The missing player's count and
+complete team total remain unavailable. Missing players are never assigned zero.

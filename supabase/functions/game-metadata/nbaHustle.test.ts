@@ -54,3 +54,21 @@ Deno.test('unavailable, wrong-game, live and segment hustle leave values unavail
   assertEquals(await fetchNbaHustle({ ...game, segmentDataQuality: {} }, () => { throw Error('No segment fetch'); }), null);
   assertEquals(applyNbaHustle(game, null), game);
 });
+
+Deno.test('a reconciled omitted participant preserves verified individual deflections without inventing a team total', async () => {
+  const { game, box } = fixture();
+  const team = box.homeTeam;
+  const omitted = team.players.pop();
+  team.statistics.points -= omitted.statistics.points;
+  team.statistics.deflections -= omitted.statistics.deflections;
+  team.statistics.contestedShots -= omitted.statistics.contestedShots;
+  const hustle = await fetchNbaHustle(game, () => Promise.resolve(Response.json({ boxScoreHustle: box })));
+  assertEquals(hustle.home.complete, false);
+  assertEquals(hustle.home.missingPlayerIds, [String(omitted.personId)]);
+  assertEquals(hustle.home.deflections, undefined);
+  const result = applyNbaHustle(game, hustle);
+  assertEquals(result.boxScore.home.players[0].deflections, team.players[0].statistics.deflections);
+  assertEquals(result.boxScore.home.players[1].deflections, undefined);
+  assertEquals(result.boxScore.home.totals.deflections, undefined);
+  assertEquals(result.teamStats.home?.advancedStats?.deflections, undefined);
+});
