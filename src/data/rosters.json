@@ -893,6 +893,14 @@
       "position": "F"
     },
     {
+      "personId": "1627884",
+      "firstName": "Derrick",
+      "familyName": "Jones Jr.",
+      "fullName": "Derrick Jones Jr.",
+      "jerseyNum": "5",
+      "position": "F"
+    },
+    {
       "personId": "1626145",
       "firstName": "Tyus",
       "familyName": "Jones",
@@ -907,6 +915,14 @@
       "fullName": "Trevon Brazile",
       "jerseyNum": "7",
       "position": "F"
+    },
+    {
+      "personId": "1627739",
+      "firstName": "Kris",
+      "familyName": "Dunn",
+      "fullName": "Kris Dunn",
+      "jerseyNum": "8",
+      "position": "G"
     },
     {
       "personId": "1642948",
@@ -965,14 +981,6 @@
       "position": "F"
     },
     {
-      "personId": "1630192",
-      "firstName": "Zeke",
-      "familyName": "Nnaji",
-      "fullName": "Zeke Nnaji",
-      "jerseyNum": "22",
-      "position": "F-C"
-    },
-    {
       "personId": "1629661",
       "firstName": "Cameron",
       "familyName": "Johnson",
@@ -989,11 +997,11 @@
       "position": "G"
     },
     {
-      "personId": "203932",
-      "firstName": "Aaron",
-      "familyName": "Gordon",
-      "fullName": "Aaron Gordon",
-      "jerseyNum": "32",
+      "personId": "1629060",
+      "firstName": "Rui",
+      "familyName": "Hachimura",
+      "fullName": "Rui Hachimura",
+      "jerseyNum": "28",
       "position": "F"
     }
   ],
@@ -1307,28 +1315,12 @@
       "position": "G"
     },
     {
-      "personId": "1627884",
-      "firstName": "Derrick",
-      "familyName": "Jones Jr.",
-      "fullName": "Derrick Jones Jr.",
-      "jerseyNum": "5",
-      "position": "F"
-    },
-    {
       "personId": "1627742",
       "firstName": "Brandon",
       "familyName": "Ingram",
       "fullName": "Brandon Ingram",
       "jerseyNum": "7",
       "position": "F"
-    },
-    {
-      "personId": "1627739",
-      "firstName": "Kris",
-      "familyName": "Dunn",
-      "fullName": "Kris Dunn",
-      "jerseyNum": "8",
-      "position": "G"
     },
     {
       "personId": "1641711",
@@ -1395,6 +1387,14 @@
       "position": "G"
     },
     {
+      "personId": "1630192",
+      "firstName": "Zeke",
+      "familyName": "Nnaji",
+      "fullName": "Zeke Nnaji",
+      "jerseyNum": "22",
+      "position": "F-C"
+    },
+    {
       "personId": "1630543",
       "firstName": "Isaiah",
       "familyName": "Jackson",
@@ -1411,20 +1411,20 @@
       "position": "G"
     },
     {
-      "personId": "1629060",
-      "firstName": "Rui",
-      "familyName": "Hachimura",
-      "fullName": "Rui Hachimura",
-      "jerseyNum": "28",
-      "position": "F"
-    },
-    {
       "personId": "1629622",
       "firstName": "Max",
       "familyName": "Strus",
       "fullName": "Max Strus",
       "jerseyNum": "31",
       "position": "G-F"
+    },
+    {
+      "personId": "203932",
+      "firstName": "Aaron",
+      "familyName": "Gordon",
+      "fullName": "Aaron Gordon",
+      "jerseyNum": "32",
+      "position": "F"
     }
   ],
   "1610612747": [
