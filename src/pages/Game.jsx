@@ -19,6 +19,7 @@ import {
 import { useGame, useMinutes } from "../queries.js";
 import { buildCustomPlaycallClipMeta, buildTimedNoteClipMeta } from "../noteClipLinks.js";
 import { eventClipUrl } from "../nbaClipsTrial.js";
+import { rimShootingFouls, shotProfileMetrics, shotProfileRows as buildShotProfileRows } from "../shotProfile.js";
 import { halfCourtPPP, threePointOffensiveReboundPercent, reconcileShotZoneTotals, mergeEventDerivedTotals, mergeSegmentSnapshotTotals as mergeSegmentTotals } from "../customStatRates.js";
 import { PERIOD_SNAPSHOT_CAPTURE_VERSION } from "../periodSnapshotTotals.js";
 import { useAuth } from "../auth/useAuth.js";
@@ -1961,7 +1962,7 @@ export default function Game({ variant = "full" }) {
         finalSnapshotTotals?.[awayTeamId]
       )
       : game?.segmentDataQuality?.source === "nba-period-boxscore"
-        ? { ...computedAwayTotals, ...boxScore.away.totals }
+        ? reconcileShotZoneTotals({ ...computedAwayTotals, ...boxScore.away.totals }, computedAwayTotals)
         : mergeSegmentTotals(computedAwayTotals, segmentSnapshotTotals?.[awayTeamId])
     : {};
   const baseHomeTotals = homeTeamId
@@ -1972,7 +1973,7 @@ export default function Game({ variant = "full" }) {
         finalSnapshotTotals?.[homeTeamId]
       )
       : game?.segmentDataQuality?.source === "nba-period-boxscore"
-        ? { ...computedHomeTotals, ...boxScore.home.totals }
+        ? reconcileShotZoneTotals({ ...computedHomeTotals, ...boxScore.home.totals }, computedHomeTotals)
         : mergeSegmentTotals(computedHomeTotals, segmentSnapshotTotals?.[homeTeamId])
     : {};
   const useSnapshotTotals = snapshotBounds?.endIsLive;
@@ -2182,75 +2183,6 @@ export default function Game({ variant = "full" }) {
     },
   ];
 
-  const totalFgaAway = advancedAwayTotals.fieldGoalsAttempted || 0;
-  const totalFgaHome = advancedHomeTotals.fieldGoalsAttempted || 0;
-
-  const shotProfileRows = [
-    {
-      label: "Rim Rate",
-      awayValue: totalFgaAway ? ((advancedAwayTotals.rimFieldGoalsAttempted || 0) / totalFgaAway) * 100 : 0,
-      homeValue: totalFgaHome ? ((advancedHomeTotals.rimFieldGoalsAttempted || 0) / totalFgaHome) * 100 : 0,
-      format: (v) => `${v.toFixed(1)}%`,
-      awayDetail: `${advancedAwayTotals.rimFieldGoalsMade || 0}/${advancedAwayTotals.rimFieldGoalsAttempted || 0}`,
-      homeDetail: `${advancedHomeTotals.rimFieldGoalsMade || 0}/${advancedHomeTotals.rimFieldGoalsAttempted || 0}`,
-    },
-    {
-      label: "Mid Rate",
-      awayValue: totalFgaAway ? ((advancedAwayTotals.midFieldGoalsAttempted || 0) / totalFgaAway) * 100 : 0,
-      homeValue: totalFgaHome ? ((advancedHomeTotals.midFieldGoalsAttempted || 0) / totalFgaHome) * 100 : 0,
-      format: (v) => `${v.toFixed(1)}%`,
-      awayDetail: `${advancedAwayTotals.midFieldGoalsMade || 0}/${advancedAwayTotals.midFieldGoalsAttempted || 0}`,
-      homeDetail: `${advancedHomeTotals.midFieldGoalsMade || 0}/${advancedHomeTotals.midFieldGoalsAttempted || 0}`,
-    },
-    {
-      label: "3P Rate",
-      awayValue: totalFgaAway ? ((advancedAwayTotals.threePointersAttempted || 0) / totalFgaAway) * 100 : 0,
-      homeValue: totalFgaHome ? ((advancedHomeTotals.threePointersAttempted || 0) / totalFgaHome) * 100 : 0,
-      format: (v) => `${v.toFixed(1)}%`,
-      awayDetail: `${advancedAwayTotals.threePointersMade || 0}/${advancedAwayTotals.threePointersAttempted || 0}`,
-      homeDetail: `${advancedHomeTotals.threePointersMade || 0}/${advancedHomeTotals.threePointersAttempted || 0}`,
-    },
-  ];
-
-  const shotEffRows = [
-    {
-      label: "Rim FG%",
-      awayValue: advancedAwayTotals.rimFieldGoalsAttempted
-        ? (advancedAwayTotals.rimFieldGoalsMade / advancedAwayTotals.rimFieldGoalsAttempted) * 100
-        : 0,
-      homeValue: advancedHomeTotals.rimFieldGoalsAttempted
-        ? (advancedHomeTotals.rimFieldGoalsMade / advancedHomeTotals.rimFieldGoalsAttempted) * 100
-        : 0,
-      format: (v) => `${v.toFixed(1)}%`,
-      awayDetail: `${advancedAwayTotals.rimFieldGoalsMade || 0}/${advancedAwayTotals.rimFieldGoalsAttempted || 0}`,
-      homeDetail: `${advancedHomeTotals.rimFieldGoalsMade || 0}/${advancedHomeTotals.rimFieldGoalsAttempted || 0}`,
-    },
-    {
-      label: "Mid FG%",
-      awayValue: advancedAwayTotals.midFieldGoalsAttempted
-        ? (advancedAwayTotals.midFieldGoalsMade / advancedAwayTotals.midFieldGoalsAttempted) * 100
-        : 0,
-      homeValue: advancedHomeTotals.midFieldGoalsAttempted
-        ? (advancedHomeTotals.midFieldGoalsMade / advancedHomeTotals.midFieldGoalsAttempted) * 100
-        : 0,
-      format: (v) => `${v.toFixed(1)}%`,
-      awayDetail: `${advancedAwayTotals.midFieldGoalsMade || 0}/${advancedAwayTotals.midFieldGoalsAttempted || 0}`,
-      homeDetail: `${advancedHomeTotals.midFieldGoalsMade || 0}/${advancedHomeTotals.midFieldGoalsAttempted || 0}`,
-    },
-    {
-      label: "3P FG%",
-      awayValue: advancedAwayTotals.threePointersAttempted
-        ? (advancedAwayTotals.threePointersMade / advancedAwayTotals.threePointersAttempted) * 100
-        : 0,
-      homeValue: advancedHomeTotals.threePointersAttempted
-        ? (advancedHomeTotals.threePointersMade / advancedHomeTotals.threePointersAttempted) * 100
-        : 0,
-      format: (v) => `${v.toFixed(1)}%`,
-      awayDetail: `${advancedAwayTotals.threePointersMade || 0}/${advancedAwayTotals.threePointersAttempted || 0}`,
-      homeDetail: `${advancedHomeTotals.threePointersMade || 0}/${advancedHomeTotals.threePointersAttempted || 0}`,
-    },
-  ];
-
   const awayDeflections = teamStats?.away?.advancedStats?.deflections;
   const homeDeflections = teamStats?.home?.advancedStats?.deflections;
   const awayDisruptions =
@@ -2287,6 +2219,16 @@ export default function Game({ variant = "full" }) {
   const nbaTracking = segment === "all" ? game?.nbaTracking : null;
   const awayCreating = { ...buildCreatingStats(advancedAwayTotals, teamStats?.away?.advancedStats), ...nbaTracking?.away };
   const homeCreating = { ...buildCreatingStats(advancedHomeTotals, teamStats?.home?.advancedStats), ...nbaTracking?.home };
+
+  const profileActions = (game?.playByPlayActions || []).filter(a => segmentPeriods(segment)(Number(a.period)));
+  const profileFor = (team, totals, creating) => shotProfileMetrics(totals, creating, rimShootingFouls({
+    gameId, actions: profileActions, teamId: team?.teamId, locations: game?.shotProfileFouls?.events || [],
+  }));
+  const awayShotProfile = profileFor(awayTeam, advancedAwayTotals, awayCreating);
+  const homeShotProfile = profileFor(homeTeam, advancedHomeTotals, homeCreating);
+  const { profile: shotProfileRows, efficiency: shotEffRows } = buildShotProfileRows(awayShotProfile, homeShotProfile);
+  const shotProfileNote = "Mid includes all non-rim twos. Rates include additional rim shooting-foul opportunities; C&S overlaps with 3P."
+    + (awayShotProfile.unlocated || homeShotProfile.unlocated ? " Some shooting-foul locations are unavailable; rates include located opportunities only." : "");
 
   const parseClock = (clock) => {
     if (!clock) return 0;
@@ -3426,6 +3368,7 @@ export default function Game({ variant = "full" }) {
 
           <StatBars
             title="Shot Profile"
+            description={shotProfileNote}
             awayTeam={awayTeam}
             homeTeam={homeTeam}
             rows={shotProfileRows}
@@ -3433,6 +3376,7 @@ export default function Game({ variant = "full" }) {
 
           <StatBars
             title="Shot Efficiency"
+            description="Percentages use official field-goal attempts. C&S shows the same makes/attempts as Creating; shooting fouls do not count as missed FGAs."
             awayTeam={awayTeam}
             homeTeam={homeTeam}
             rows={shotEffRows}

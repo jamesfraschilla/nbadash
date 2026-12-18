@@ -191,3 +191,25 @@
     min-width: 22px;
   }
 }
+
+.description { color: var(--muted); font-size: 12px; line-height: 1.4; text-align: center; margin: 0 0 10px; }
+.factor { min-width: 0; }
+.factorLabel { overflow-wrap: anywhere; }
+@media (max-width: 768px) {
+  .wrapper { overflow-x: auto; }
+  .grid { min-width: 440px; }
+  .factorLabel { white-space: normal; min-height: 36px; }
+  .spacer { height: 36px; }
+  .statRow { height: auto; min-height: 32px; flex-wrap: wrap; }
+  .detail { flex-basis: 100%; font-size: 11px; }
+}
+
+.withDetails .statRow { display: grid; grid-template-columns: minmax(40px, 1fr) auto; column-gap: 6px; row-gap: 0; height: 44px; }
+.withDetails .detail { grid-column: 1 / -1; }
+.withDetails .barContainer { width: 100%; }
+.withDetails .factorLabel { min-height: 48px; display: flex; align-items: center; justify-content: center; }
+.withDetails .spacer { height: 48px; }
+.withDetails .teamLabel { height: 44px; }
+@media (max-width: 768px) {
+  .withDetails .factorLabel, .withDetails .spacer { min-height: 36px; height: 36px; }
+}

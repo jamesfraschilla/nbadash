@@ -22,6 +22,7 @@ import { fetchNbaLiveRecovery } from "../_shared/nbaLiveRecovery.ts";
 import { fetchNbaSecondaryAssists, applyNbaSecondaryAssists } from "./nbaPlayerTracking.js";
 import { fetchNbaHustle, applyNbaHustle } from "./nbaHustle.js";
 import { fetchNbaHustleEvents, applyNbaHustleEvents } from "./nbaHustleEvents.ts";
+import { fetchNbaShotProfileFouls } from "./nbaShotProfileFouls.js";
 import { fetchScoringPassReport, applyScoringPassReport } from "../_shared/scoringPasses.js";
 const MAX_GAME_IDS = 200;
 const REQUEST_DEADLINE_MS = 15_000;
@@ -89,12 +90,13 @@ Deno.serve(async (req) => {
       if (!/^\d{10}$/.test(gameId)) return jsonResponse(400, { error: "Invalid game ID" });
       const key = Deno.env.get("NBA_API_KEY") || "";
       let game = await fetchNbaGame(gameId, key);
+      const shotProfileFoulsRequest = fetchNbaShotProfileFouls(game, key);
       await captureTrackedGame(game);
       if (body.segment && Number(game.gameStatus) === 2 && isTrackedSnapshotGame(game)) game = trackedLiveSegment(game, String(body.segment));
       if (body.segment && Number(game.gameStatus) === 3) {
         game = await fetchNbaSegmentBox(game, String(body.segment), key);
       }
-      const [ratedGame, nbaTracking, secondaryAssists, hustle, hustleEvents, scoringPasses] = body.segment ? [game, null, null, null, null, null] : await Promise.all([
+      const enrichmentRequests = body.segment ? Promise.resolve([game, null, null, null, null, null]) : Promise.all([
         addNbaQueryPlayerRatings(game, key),
         fetchNbaGameTracking(game, key),
         fetchNbaSecondaryAssists(game),
@@ -102,7 +104,9 @@ Deno.serve(async (req) => {
         fetchNbaHustleEvents(game, key),
         fetchScoringPassReport(game, Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || ""),
       ]);
+      const [[ratedGame, nbaTracking, secondaryAssists, hustle, hustleEvents, scoringPasses], shotProfileFouls] = await Promise.all([enrichmentRequests, shotProfileFoulsRequest]);
       game = applyScoringPassReport(applyNbaHustleEvents(applyNbaHustle(applyNbaSecondaryAssists(ratedGame, secondaryAssists), hustle), hustleEvents), scoringPasses);
+      if (shotProfileFouls) game = { ...game, shotProfileFouls };
       return new Response(JSON.stringify({ game: nbaTracking ? { ...game, nbaTracking } : game }), { headers: { ...corsHeaders,
         "Content-Type": "application/json", "Cache-Control": "private, max-age=10" } });
     }

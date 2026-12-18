@@ -14,15 +14,16 @@ function BarCell({ value, max, format, detail, variant }) {
   );
 }
 
-export default function StatBars({ title, awayTeam, homeTeam, rows }) {
+export default function StatBars({ title, awayTeam, homeTeam, rows, description }) {
   const awayLogo = awayTeam?.teamId ? teamLogoUrl(awayTeam.teamId) : null;
   const homeLogo = homeTeam?.teamId ? teamLogoUrl(homeTeam.teamId) : null;
   const awayAlt = awayTeam?.teamName || awayTeam?.teamTricode || "Away team";
   const homeAlt = homeTeam?.teamName || homeTeam?.teamTricode || "Home team";
 
   return (
-    <section className={styles.container}>
+    <section className={`${styles.container} ${rows.some(row => row.awayDetail || row.homeDetail) ? styles.withDetails : ""}`}>
       <h3 className={styles.title}>{title}</h3>
+      {description && <p className={styles.description}>{description}</p>}
       <div className={styles.wrapper}>
         <div className={styles.teamLabels}>
           <div className={styles.spacer} />

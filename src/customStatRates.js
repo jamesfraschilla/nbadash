@@ -5,7 +5,7 @@ export function threePointOffensiveReboundPercent(totals = {}) {
   return misses > 0 ? Number(totals.threePointOReb || 0) / misses * 100 : 0;
 }
 
-// Full-game team rows must use the same distance-based zones as player rows,
+// Full-game team rows must use the same shot-type/location zones as player rows,
 // segments and analysis. Only reconcile when the PBP covers the box-score FGs.
 export function reconcileShotZoneTotals(base = {}, derived = {}) {
   if (!Number.isFinite(derived.fieldGoalsAttempted) || derived.fieldGoalsAttempted !== base.fieldGoalsAttempted
