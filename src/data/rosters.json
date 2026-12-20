@@ -129,19 +129,19 @@
       "position": "F"
     },
     {
+      "personId": "1643572",
+      "firstName": "Rafael",
+      "familyName": "Castro",
+      "fullName": "Rafael Castro",
+      "jerseyNum": "30",
+      "position": "C"
+    },
+    {
       "personId": "1629111",
       "firstName": "Jock",
       "familyName": "Landale",
       "fullName": "Jock Landale",
       "jerseyNum": "31",
-      "position": "C"
-    },
-    {
-      "personId": "1643572",
-      "firstName": "Rafael",
-      "familyName": "Castro",
-      "fullName": "Rafael Castro",
-      "jerseyNum": "",
       "position": "C"
     }
   ],
@@ -893,14 +893,6 @@
       "position": "F"
     },
     {
-      "personId": "1627884",
-      "firstName": "Derrick",
-      "familyName": "Jones Jr.",
-      "fullName": "Derrick Jones Jr.",
-      "jerseyNum": "5",
-      "position": "F"
-    },
-    {
       "personId": "1626145",
       "firstName": "Tyus",
       "familyName": "Jones",
@@ -917,12 +909,12 @@
       "position": "F"
     },
     {
-      "personId": "1627739",
-      "firstName": "Kris",
-      "familyName": "Dunn",
-      "fullName": "Kris Dunn",
+      "personId": "1629060",
+      "firstName": "Rui",
+      "familyName": "Hachimura",
+      "fullName": "Rui Hachimura",
       "jerseyNum": "8",
-      "position": "G"
+      "position": "F"
     },
     {
       "personId": "1642948",
@@ -981,11 +973,27 @@
       "position": "F"
     },
     {
+      "personId": "1627739",
+      "firstName": "Kris",
+      "familyName": "Dunn",
+      "fullName": "Kris Dunn",
+      "jerseyNum": "22",
+      "position": "G"
+    },
+    {
       "personId": "1629661",
       "firstName": "Cameron",
       "familyName": "Johnson",
       "fullName": "Cameron Johnson",
       "jerseyNum": "23",
+      "position": "F"
+    },
+    {
+      "personId": "1627884",
+      "firstName": "Derrick",
+      "familyName": "Jones Jr.",
+      "fullName": "Derrick Jones Jr.",
+      "jerseyNum": "24",
       "position": "F"
     },
     {
@@ -995,14 +1003,6 @@
       "fullName": "Jamal Murray",
       "jerseyNum": "27",
       "position": "G"
-    },
-    {
-      "personId": "1629060",
-      "firstName": "Rui",
-      "familyName": "Hachimura",
-      "fullName": "Rui Hachimura",
-      "jerseyNum": "28",
-      "position": "F"
     }
   ],
   "1610612744": [
@@ -3433,27 +3433,11 @@
       "position": "G"
     },
     {
-      "personId": "1641755",
-      "firstName": "Kevin",
-      "familyName": "McCullar Jr.",
-      "fullName": "Kevin McCullar Jr.",
-      "jerseyNum": "9",
-      "position": "G"
-    },
-    {
       "personId": "1629628",
       "firstName": "RJ",
       "familyName": "Barrett",
       "fullName": "RJ Barrett",
       "jerseyNum": "9",
-      "position": "F-G"
-    },
-    {
-      "personId": "203937",
-      "firstName": "Kyle",
-      "familyName": "Anderson",
-      "fullName": "Kyle Anderson",
-      "jerseyNum": "12",
       "position": "F-G"
     },
     {
@@ -3463,6 +3447,14 @@
       "fullName": "Nate Bittle",
       "jerseyNum": "12",
       "position": "C"
+    },
+    {
+      "personId": "203937",
+      "firstName": "Kyle",
+      "familyName": "Anderson",
+      "fullName": "Kyle Anderson",
+      "jerseyNum": "13",
+      "position": "F-G"
     },
     {
       "personId": "1642266",
@@ -3535,6 +3527,14 @@
       "fullName": "Jamison Battle",
       "jerseyNum": "77",
       "position": "F"
+    },
+    {
+      "personId": "1642615",
+      "firstName": "Tyreke",
+      "familyName": "Key",
+      "fullName": "Tyreke Key",
+      "jerseyNum": "",
+      "position": "G"
     }
   ],
   "1610612762": [
