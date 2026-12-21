@@ -2467,6 +2467,14 @@
       "position": "F"
     },
     {
+      "personId": "1631104",
+      "firstName": "Blake",
+      "familyName": "Wesley",
+      "fullName": "Blake Wesley",
+      "jerseyNum": "8",
+      "position": "G"
+    },
+    {
       "personId": "204456",
       "firstName": "T.J.",
       "familyName": "McConnell",
@@ -2731,7 +2739,7 @@
       "firstName": "Dejounte",
       "familyName": "Murray",
       "fullName": "Dejounte Murray",
-      "jerseyNum": "4",
+      "jerseyNum": "5",
       "position": "G"
     },
     {
@@ -3401,6 +3409,14 @@
   ],
   "1610612761": [
     {
+      "personId": "1642347",
+      "firstName": "Jamal",
+      "familyName": "Shead",
+      "fullName": "Jamal Shead",
+      "jerseyNum": "1",
+      "position": "G"
+    },
+    {
       "personId": "202695",
       "firstName": "Kawhi",
       "familyName": "Leonard",
@@ -3441,20 +3457,28 @@
       "position": "F-G"
     },
     {
-      "personId": "1642927",
-      "firstName": "Nate",
-      "familyName": "Bittle",
-      "fullName": "Nate Bittle",
-      "jerseyNum": "12",
-      "position": "C"
+      "personId": "1642615",
+      "firstName": "Tyreke",
+      "familyName": "Key",
+      "fullName": "Tyreke Key",
+      "jerseyNum": "11",
+      "position": "G"
     },
     {
       "personId": "203937",
       "firstName": "Kyle",
       "familyName": "Anderson",
       "fullName": "Kyle Anderson",
-      "jerseyNum": "13",
+      "jerseyNum": "12",
       "position": "F-G"
+    },
+    {
+      "personId": "1642927",
+      "firstName": "Nate",
+      "familyName": "Bittle",
+      "fullName": "Nate Bittle",
+      "jerseyNum": "12",
+      "position": "C"
     },
     {
       "personId": "1642266",
@@ -3489,14 +3513,6 @@
       "position": "F"
     },
     {
-      "personId": "1642347",
-      "firstName": "Jamal",
-      "familyName": "Shead",
-      "fullName": "Jamal Shead",
-      "jerseyNum": "23",
-      "position": "G"
-    },
-    {
       "personId": "1642867",
       "firstName": "Collin",
       "familyName": "Murray-Boyles",
@@ -3527,14 +3543,6 @@
       "fullName": "Jamison Battle",
       "jerseyNum": "77",
       "position": "F"
-    },
-    {
-      "personId": "1642615",
-      "firstName": "Tyreke",
-      "familyName": "Key",
-      "fullName": "Tyreke Key",
-      "jerseyNum": "",
-      "position": "G"
     }
   ],
   "1610612762": [
