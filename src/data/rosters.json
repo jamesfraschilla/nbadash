@@ -188,9 +188,9 @@
     },
     {
       "personId": "1643416",
-      "firstName": "Christopher",
+      "firstName": "Chris",
       "familyName": "Cenac Jr.",
-      "fullName": "Christopher Cenac Jr.",
+      "fullName": "Chris Cenac Jr.",
       "jerseyNum": "12",
       "position": "F"
     },
@@ -3409,14 +3409,6 @@
   ],
   "1610612761": [
     {
-      "personId": "1642347",
-      "firstName": "Jamal",
-      "familyName": "Shead",
-      "fullName": "Jamal Shead",
-      "jerseyNum": "1",
-      "position": "G"
-    },
-    {
       "personId": "202695",
       "firstName": "Kawhi",
       "familyName": "Leonard",
@@ -3465,20 +3457,20 @@
       "position": "G"
     },
     {
-      "personId": "203937",
-      "firstName": "Kyle",
-      "familyName": "Anderson",
-      "fullName": "Kyle Anderson",
-      "jerseyNum": "12",
-      "position": "F-G"
-    },
-    {
       "personId": "1642927",
       "firstName": "Nate",
       "familyName": "Bittle",
       "fullName": "Nate Bittle",
       "jerseyNum": "12",
       "position": "C"
+    },
+    {
+      "personId": "203937",
+      "firstName": "Kyle",
+      "familyName": "Anderson",
+      "fullName": "Kyle Anderson",
+      "jerseyNum": "13",
+      "position": "F-G"
     },
     {
       "personId": "1642266",
@@ -3511,6 +3503,14 @@
       "fullName": "Allen Graves",
       "jerseyNum": "22",
       "position": "F"
+    },
+    {
+      "personId": "1642347",
+      "firstName": "Jamal",
+      "familyName": "Shead",
+      "fullName": "Jamal Shead",
+      "jerseyNum": "23",
+      "position": "G"
     },
     {
       "personId": "1642867",
