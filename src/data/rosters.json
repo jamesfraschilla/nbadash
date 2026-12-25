@@ -633,14 +633,6 @@
       "position": "F-C"
     },
     {
-      "personId": "1641809",
-      "firstName": "Drew",
-      "familyName": "Peterson",
-      "fullName": "Drew Peterson",
-      "jerseyNum": "13",
-      "position": "F"
-    },
-    {
       "personId": "1641824",
       "firstName": "Matas",
       "familyName": "Buzelis",
@@ -2739,7 +2731,7 @@
       "firstName": "Dejounte",
       "familyName": "Murray",
       "fullName": "Dejounte Murray",
-      "jerseyNum": "5",
+      "jerseyNum": "4",
       "position": "G"
     },
     {
