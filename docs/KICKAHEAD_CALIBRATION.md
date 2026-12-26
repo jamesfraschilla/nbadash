@@ -49,6 +49,13 @@ evidence has not arrived. Quarter and half values come from reconciled events.
 Manual KPI inputs, XML uploads, scoring-pass evidence and saved rotations are
 unaffected.
 
+Live support uses the NBA's separate `PassEventLive` stream and the same
+classifier. A read-only December 26 Wizards/Portland halftime check replayed
+285 pass records from offset zero and produced WAS 6 (3/3 by quarter) and
+POR 5 (4/1). These are provisional tracking counts, not film-verified coaching
+totals. The dashboard refreshes them through its existing live polling. Live
+evidence stays in bounded server memory and cannot replace archived final data.
+
 To recalculate a locally downloaded calibration game without writing production:
 
 ```sh

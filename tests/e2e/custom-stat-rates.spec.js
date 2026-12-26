@@ -61,9 +61,13 @@ test('shot profile uses rim foul opportunities and the Creating C&S source', asy
   await expect(profile.getByText('C&S 3P Rate', { exact: true })).toBeVisible();
 });
 
-for (const source of ['nba-querytool-pitch-ahead', 'nba-tracking-kickaheads']) {
-test(`Transition shows plain Kickaheads between PPP and TOV from ${source}`, async ({ page }) => {
-  const game = { gameId: '0022600368', gameStatus: 3, period: 4, gameClock: 'PT00M00.00S',
+for (const { source, gameStatus } of [
+  { source: 'nba-querytool-pitch-ahead', gameStatus: 3 },
+  { source: 'nba-tracking-kickaheads', gameStatus: 3 },
+  { source: 'nba-tracking-kickaheads', gameStatus: 2 },
+]) {
+test(`Transition shows plain Kickaheads between PPP and TOV from ${source} status ${gameStatus}`, async ({ page }) => {
+  const game = { gameId: '0022600368', gameStatus, period: 4, gameClock: 'PT00M00.00S',
     awayTeam: { teamId: 1610612764, teamTricode: 'WAS', teamName: 'Wizards', score: 0 },
     homeTeam: { teamId: 1610612738, teamTricode: 'BOS', teamName: 'Celtics', score: 0 },
     boxScore: { away: { players: [], totals: {} }, home: { players: [], totals: {} } },

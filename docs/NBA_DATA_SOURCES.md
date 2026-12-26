@@ -517,6 +517,17 @@ evidence in the isolated `nba_kickaheads` cache. The scheduled workflow refreshe
 recent finals at 06:15 and 09:15 Eastern; an explicit game ID supports backfill.
 The dashboard validates the version and final-game snapshot before using it.
 
+During play, `game-metadata/liveKickaheads.js` reads the separate NBA
+`PassEventLive` stream with the same rule. Each bounded replay starts at offset
+zero, checks continuous offsets and complete frames, and catches up to the
+available feed before returning provisional counts. It uses a ten-second
+in-memory refresh window and combines concurrent requests. It runs through the
+existing dashboard polling (normally 15 seconds during Wizards play, slower at
+breaks), with additional provider processing delay. Empty or incomplete feeds
+do not become zero totals. Brief failures retain a verified prefix for at most
+one minute. Live reports never write to the final-game cache. A recent final
+can continue using the live stream until verified archived evidence arrives.
+
 When custom evidence is unavailable, the existing `TWH_PASS_PITCH_AHEAD` Query
 Tool count remains the fallback. Its quarter/half counts require an event list
 that reconciles with the total. Missing or incomplete coverage stays unavailable,

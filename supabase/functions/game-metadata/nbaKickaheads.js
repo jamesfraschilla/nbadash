@@ -1,4 +1,5 @@
 import { KICKAHEAD_VERSION, validateKickaheadReport } from '../_shared/kickaheads.js';
+import { fetchLiveKickaheads } from './liveKickaheads.js';
 
 // Prefer verified coaching kickaheads from NBA raw passes. Retain the original
 // provider count when custom tracking evidence is not yet available.
@@ -31,8 +32,9 @@ export function normalizeNbaKickaheads(game, totalsPayload, eventsPayload) {
 }
 
 export async function fetchNbaKickaheads(game, apiKey, fetcher = fetch, cache = {}) {
-  if (!apiKey || !/^00\d{8}$/.test(String(game?.gameId || '')) || Number(game.gameStatus) !== 3
+  if (!apiKey || !/^00\d{8}$/.test(String(game?.gameId || '')) || ![2, 3].includes(Number(game.gameStatus))
       || !['Regular Season', 'Playoffs'].includes(game.seasonType) || !/^\d{4}-\d{2}$/.test(game.seasonYear || '')) return null;
+  if (Number(game.gameStatus) === 2) return fetchLiveKickaheads(game, apiKey, fetcher);
   if (cache.url && cache.key) {
     try {
       const url = new URL('/rest/v1/nba_kickaheads', cache.url);
@@ -42,6 +44,13 @@ export async function fetchNbaKickaheads(game, apiKey, fetcher = fetch, cache = 
       const report = response.ok ? (await response.json())?.[0]?.report : null;
       if (validateKickaheadReport(game, report)) return report;
     } catch { /* Preserve the official NBA fallback while custom evidence arrives. */ }
+  }
+  // Bridge the buzzer-to-archive interval using the same live prefix. Verified
+  // final evidence above always takes precedence; old games never open a stream.
+  const tip = Date.parse(game.gameTimeUTC || '');
+  if (Number.isFinite(tip) && Date.now() >= tip && Date.now() - tip < 6 * 3600000) {
+    const live = await fetchLiveKickaheads(game, apiKey, fetcher);
+    if (live) return live;
   }
   const common = { LeagueId: '00', SeasonYear: game.seasonYear, SeasonType: game.seasonType, Grouping: 'None', GameId: game.gameId };
   const load = async (path, params) => {
