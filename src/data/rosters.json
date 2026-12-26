@@ -1729,14 +1729,6 @@
       "position": "C-F"
     },
     {
-      "personId": "1629018",
-      "firstName": "Gary",
-      "familyName": "Trent Jr.",
-      "fullName": "Gary Trent Jr.",
-      "jerseyNum": "5",
-      "position": "G"
-    },
-    {
       "personId": "1642276",
       "firstName": "Kel'el",
       "familyName": "Ware",
@@ -1915,6 +1907,14 @@
       "position": "F"
     },
     {
+      "personId": "1641780",
+      "firstName": "Johni",
+      "familyName": "Broome",
+      "fullName": "Johni Broome",
+      "jerseyNum": "12",
+      "position": "F"
+    },
+    {
       "personId": "1630245",
       "firstName": "Ayo",
       "familyName": "Dosunmu",
@@ -1936,14 +1936,6 @@
       "familyName": "Beringer",
       "fullName": "Joan Beringer",
       "jerseyNum": "19",
-      "position": "F"
-    },
-    {
-      "personId": "1641780",
-      "firstName": "Johni",
-      "familyName": "Broome",
-      "fullName": "Johni Broome",
-      "jerseyNum": "22",
       "position": "F"
     },
     {
@@ -2870,6 +2862,14 @@
       "familyName": "Tonje",
       "fullName": "John Tonje",
       "jerseyNum": "2",
+      "position": "G"
+    },
+    {
+      "personId": "1629018",
+      "firstName": "Gary",
+      "familyName": "Trent Jr.",
+      "fullName": "Gary Trent Jr.",
+      "jerseyNum": "5",
       "position": "G"
     },
     {
