@@ -1,5 +1,7 @@
-// Use the NBA pitch-ahead classification unchanged. Do not apply our separate
-// first-eight-seconds transition filter or add overlapping outlet passes.
+import { KICKAHEAD_VERSION, validateKickaheadReport } from '../_shared/kickaheads.js';
+
+// Prefer verified coaching kickaheads from NBA raw passes. Retain the original
+// provider count when custom tracking evidence is not yet available.
 const count = value => Number.isInteger(value) && value >= 0;
 export function normalizeNbaKickaheads(game, totalsPayload, eventsPayload) {
   if (!Array.isArray(totalsPayload?.teams)) return null;
@@ -28,9 +30,19 @@ export function normalizeNbaKickaheads(game, totalsPayload, eventsPayload) {
   return Object.keys(teams).length ? { gameId: String(game.gameId), source: 'nba-querytool-pitch-ahead', teams } : null;
 }
 
-export async function fetchNbaKickaheads(game, apiKey, fetcher = fetch) {
+export async function fetchNbaKickaheads(game, apiKey, fetcher = fetch, cache = {}) {
   if (!apiKey || !/^00\d{8}$/.test(String(game?.gameId || '')) || Number(game.gameStatus) !== 3
       || !['Regular Season', 'Playoffs'].includes(game.seasonType) || !/^\d{4}-\d{2}$/.test(game.seasonYear || '')) return null;
+  if (cache.url && cache.key) {
+    try {
+      const url = new URL('/rest/v1/nba_kickaheads', cache.url);
+      url.search = new URLSearchParams({ game_id: 'eq.' + game.gameId, source_version: 'eq.' + KICKAHEAD_VERSION, select: 'report', limit: '1' });
+      const response = await fetcher(url, { headers: { apikey: cache.key, Authorization: 'Bearer ' + cache.key },
+        signal: AbortSignal.timeout(1200), redirect: 'error' });
+      const report = response.ok ? (await response.json())?.[0]?.report : null;
+      if (validateKickaheadReport(game, report)) return report;
+    } catch { /* Preserve the official NBA fallback while custom evidence arrives. */ }
+  }
   const common = { LeagueId: '00', SeasonYear: game.seasonYear, SeasonType: game.seasonType, Grouping: 'None', GameId: game.gameId };
   const load = async (path, params) => {
     try {

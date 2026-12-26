@@ -92,7 +92,9 @@ Deno.serve(async (req) => {
       const key = Deno.env.get("NBA_API_KEY") || "";
       let game = await fetchNbaGame(gameId, key);
       const shotProfileFoulsRequest = fetchNbaShotProfileFouls(game, key);
-      const kickaheadsRequest = fetchNbaKickaheads(game, key);
+      const kickaheadsRequest = fetchNbaKickaheads(game, key, fetch, {
+        url: Deno.env.get("SUPABASE_URL") || "", key: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
+      });
       await captureTrackedGame(game);
       if (body.segment && Number(game.gameStatus) === 2 && isTrackedSnapshotGame(game)) game = trackedLiveSegment(game, String(body.segment));
       if (body.segment && Number(game.gameStatus) === 3) {

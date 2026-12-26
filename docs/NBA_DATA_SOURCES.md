@@ -504,10 +504,21 @@ complete team total remain unavailable. Missing players are never assigned zero.
 
 ## Transition Kickaheads
 
-The Transition row labeled Kickaheads uses NBA Query Tool `TWH_PASS_PITCH_AHEAD`
-from `/game/team`, unchanged. It does not add outlets or apply the separate
-24–16 shot-clock transition filter. `/event/player` with `PASS_PITCH_AHEAD`
-provides quarter/half counts only when its complete event list reconciles with
-the team's total. Missing tracking or unreconciled segmented coverage remains
-unavailable, not zero. Like other Query Tool tracking here, this enrichment is
-requested for final NBA regular-season/playoff games. It adds no storage writes.
+The row labeled Kickaheads prefers the versioned coaching calculation from
+NBA processed pass tracking. A completed live-ball pass, excluding inbounds and
+handoffs, counts when it is NBA-tagged as a pitch-ahead **or** it advances at
+least 12 feet upcourt, is released within six seconds of team possession start,
+starts at least 35 feet from the basket, and reaches the attacking half.
+No FGA, assist or scoring result is required. Each physical pass counts once.
+
+`scripts/archive-kickaheads.mjs` verifies full-game pass coverage, handles the
+NBA archive retrieval lifecycle, and stores counts, quarter splits and event
+evidence in the isolated `nba_kickaheads` cache. The scheduled workflow refreshes
+recent finals at 06:15 and 09:15 Eastern; an explicit game ID supports backfill.
+The dashboard validates the version and final-game snapshot before using it.
+
+When custom evidence is unavailable, the existing `TWH_PASS_PITCH_AHEAD` Query
+Tool count remains the fallback. Its quarter/half counts require an event list
+that reconciles with the total. Missing or incomplete coverage stays unavailable,
+not zero. This feature does not change XMLs, manual KPI values, saved charts or
+scoring-pass records.
