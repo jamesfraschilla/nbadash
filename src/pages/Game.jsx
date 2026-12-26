@@ -1,3 +1,4 @@
+import { nbaKickaheadCount } from "../nbaKickaheads.js";
 import StatClipProvider from "../components/StatClipProvider.jsx";
 import { Link, useSearchParams, useParams } from "react-router-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -2144,8 +2145,10 @@ export default function Game({ variant = "full" }) {
       })
       : null,
   });
-  const awayTransition = addHalfCourtPPP(advancedAwayTotals, awayTransitionDerived, awayPossessions);
-  const homeTransition = addHalfCourtPPP(advancedHomeTotals, homeTransitionDerived, homePossessions);
+  const awayTransition = { ...addHalfCourtPPP(advancedAwayTotals, awayTransitionDerived, awayPossessions),
+    kickaheads: nbaKickaheadCount(game?.nbaKickaheads, awayTeamId, segment) };
+  const homeTransition = { ...addHalfCourtPPP(advancedHomeTotals, homeTransitionDerived, homePossessions),
+    kickaheads: nbaKickaheadCount(game?.nbaKickaheads, homeTeamId, segment) };
 
   const awayDefReb = (advancedAwayTotals.reboundsTotal || 0) - (advancedAwayTotals.reboundsOffensive || 0);
   const homeDefReb = (advancedHomeTotals.reboundsTotal || 0) - (advancedHomeTotals.reboundsOffensive || 0);

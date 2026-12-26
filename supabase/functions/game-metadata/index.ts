@@ -22,6 +22,7 @@ import { fetchNbaLiveRecovery } from "../_shared/nbaLiveRecovery.ts";
 import { fetchNbaSecondaryAssists, applyNbaSecondaryAssists } from "./nbaPlayerTracking.js";
 import { fetchNbaHustle, applyNbaHustle } from "./nbaHustle.js";
 import { fetchNbaHustleEvents, applyNbaHustleEvents } from "./nbaHustleEvents.ts";
+import { fetchNbaKickaheads } from "./nbaKickaheads.js";
 import { fetchNbaShotProfileFouls } from "./nbaShotProfileFouls.js";
 import { fetchScoringPassReport, applyScoringPassReport } from "../_shared/scoringPasses.js";
 const MAX_GAME_IDS = 200;
@@ -91,6 +92,7 @@ Deno.serve(async (req) => {
       const key = Deno.env.get("NBA_API_KEY") || "";
       let game = await fetchNbaGame(gameId, key);
       const shotProfileFoulsRequest = fetchNbaShotProfileFouls(game, key);
+      const kickaheadsRequest = fetchNbaKickaheads(game, key);
       await captureTrackedGame(game);
       if (body.segment && Number(game.gameStatus) === 2 && isTrackedSnapshotGame(game)) game = trackedLiveSegment(game, String(body.segment));
       if (body.segment && Number(game.gameStatus) === 3) {
@@ -104,9 +106,10 @@ Deno.serve(async (req) => {
         fetchNbaHustleEvents(game, key),
         fetchScoringPassReport(game, Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || ""),
       ]);
-      const [[ratedGame, nbaTracking, secondaryAssists, hustle, hustleEvents, scoringPasses], shotProfileFouls] = await Promise.all([enrichmentRequests, shotProfileFoulsRequest]);
+      const [[ratedGame, nbaTracking, secondaryAssists, hustle, hustleEvents, scoringPasses], shotProfileFouls, nbaKickaheads] = await Promise.all([enrichmentRequests, shotProfileFoulsRequest, kickaheadsRequest]);
       game = applyScoringPassReport(applyNbaHustleEvents(applyNbaHustle(applyNbaSecondaryAssists(ratedGame, secondaryAssists), hustle), hustleEvents), scoringPasses);
       if (shotProfileFouls) game = { ...game, shotProfileFouls };
+      if (nbaKickaheads) game = { ...game, nbaKickaheads };
       return new Response(JSON.stringify({ game: nbaTracking ? { ...game, nbaTracking } : game }), { headers: { ...corsHeaders,
         "Content-Type": "application/json", "Cache-Control": "private, max-age=10" } });
     }

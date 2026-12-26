@@ -369,7 +369,7 @@
     {
       "name": "game-metadata",
       "entrypoint": "supabase/functions/game-metadata/index.ts",
-      "sha256": "02671a53b2276c5bd5ac8c72076834d821921f3d336000f0776459628581fdde",
+      "sha256": "3a7517cab6bb15abe81b29c63dafe32adb0041ba123b1c26278ba6fc342fdce5",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -396,6 +396,7 @@
         "supabase/functions/game-metadata/index.ts",
         "supabase/functions/game-metadata/nbaHustle.js",
         "supabase/functions/game-metadata/nbaHustleEvents.ts",
+        "supabase/functions/game-metadata/nbaKickaheads.js",
         "supabase/functions/game-metadata/nbaPlayerTracking.js",
         "supabase/functions/game-metadata/nbaQueryTool.js",
         "supabase/functions/game-metadata/nbaShotProfileFouls.js"

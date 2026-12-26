@@ -10,6 +10,7 @@ const columns = [
   },
   { key: "transitionPoints", label: "PTS" },
   { key: "transitionPPP", label: "PPP", format: (v) => (v || 0).toFixed(1) },
+  { key: "kickaheads", label: "Kickaheads", format: (v) => v ?? "—" },
   { key: "transitionTurnovers", label: "TOV" },
 ];
 

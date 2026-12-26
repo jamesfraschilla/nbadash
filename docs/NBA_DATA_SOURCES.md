@@ -501,3 +501,13 @@ individual deflections are retained when all source identities, individual
 points, and published count/point/contested-shot sums reconcile, and the omitted
 players explain the score difference exactly. The missing player's count and
 complete team total remain unavailable. Missing players are never assigned zero.
+
+## Transition Kickaheads
+
+The Transition row labeled Kickaheads uses NBA Query Tool `TWH_PASS_PITCH_AHEAD`
+from `/game/team`, unchanged. It does not add outlets or apply the separate
+24–16 shot-clock transition filter. `/event/player` with `PASS_PITCH_AHEAD`
+provides quarter/half counts only when its complete event list reconciles with
+the team's total. Missing tracking or unreconciled segmented coverage remains
+unavailable, not zero. Like other Query Tool tracking here, this enrichment is
+requested for final NBA regular-season/playoff games. It adds no storage writes.

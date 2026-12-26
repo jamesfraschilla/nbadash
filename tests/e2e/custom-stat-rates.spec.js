@@ -60,3 +60,25 @@ test('shot profile uses rim foul opportunities and the Creating C&S source', asy
   await page.setViewportSize({ width: 820, height: 1180 });
   await expect(profile.getByText('C&S 3P Rate', { exact: true })).toBeVisible();
 });
+
+test('Transition shows plain NBA Kickaheads between PPP and TOV', async ({ page }) => {
+  const game = { gameId: '0022600368', gameStatus: 3, period: 4, gameClock: 'PT00M00.00S',
+    awayTeam: { teamId: 1610612764, teamTricode: 'WAS', teamName: 'Wizards', score: 0 },
+    homeTeam: { teamId: 1610612738, teamTricode: 'BOS', teamName: 'Celtics', score: 0 },
+    boxScore: { away: { players: [], totals: {} }, home: { players: [], totals: {} } },
+    teamStats: { away: {}, home: {} }, officials: [], playByPlayActions: [{ actionNumber: 1, period: 1, clock: 'PT12M00.00S', actionType: 'jumpball', teamId: 1610612764 }],
+    nbaKickaheads: { gameId: '0022600368', source: 'nba-querytool-pitch-ahead', teams: {
+      1610612764: { total: 3, periods: { 1: 1, 2: 1, 3: 1, 4: 0 } },
+      1610612738: { total: 6, periods: { 1: 3, 2: 1, 3: 2, 4: 0 } },
+    } },
+  };
+  await page.route('**/game-metadata', route => route.fulfill({ json: { game } }));
+  await page.route('**/scoreboard', route => route.fulfill({ json: [] }));
+  await page.route('**/boxscore_*.json', route => route.fulfill({ json: {} }));
+  await page.goto('#/g/0022600368');
+  const transition = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Transition - First 8 Seconds', exact: true }) });
+  await expect(transition.getByText('Kickaheads', { exact: true })).toBeVisible();
+  await expect(transition.locator('[class*="statLabel"]')).toHaveText(['%', 'PTS', 'PPP', 'Kickaheads', 'TOV']);
+  const row = transition.locator('[class*="row"]').filter({ has: page.getByText('Kickaheads', { exact: true }) });
+  await expect(row.locator('[class*="statValue"]')).toHaveText(['3', '6']);
+});
