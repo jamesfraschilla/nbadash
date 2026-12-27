@@ -1,3 +1,5 @@
+import { useSuperman } from '../useSuperman.js';
+import { SupermanTagButton } from '../components/Superman.jsx';
 import { useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { createNote } from "../accountData.js";
@@ -28,7 +30,7 @@ import { eventClipUrl } from "../nbaClipsTrial.js";
 
 export default function PlayByPlay() {
   const { gameId } = useParams();
-  const { user } = useAuth();
+  const { user, accountsEnabled } = useAuth();
   const [params] = useSearchParams();
   const dateParam = params.get("d");
   const [period, setPeriod] = useState(null);
@@ -56,6 +58,7 @@ export default function PlayByPlay() {
     refetchIntervalInBackground: routeShouldTrackPolling,
   });
 
+  const superman = useSuperman(game, gameId);
   const actions = game?.playByPlayActions || [];
   const killHighlights = useMemo(() => buildWashingtonKillHighlights(game), [game]);
   const isWizardsGame = [game?.homeTeam?.teamId, game?.awayTeam?.teamId]
@@ -285,6 +288,8 @@ export default function PlayByPlay() {
             <div
               key={rowKey}
               className={`${styles.eventRow} ${isTimeout ? styles.timeout : ""} ${killClass}`}
+              data-superman-event={action.actionNumber}
+              data-superman-possession={superman.tagged(action) ? "true" : undefined}
               data-kill-highlight={killHighlight || undefined}
               title={killHighlight === "completed" ? "Washington Kill: third consecutive scoreless defensive possession"
                 : killHighlight === "missed" ? "Missed Washington Kill: opponent scored after two consecutive defensive stops" : undefined}
@@ -371,6 +376,8 @@ export default function PlayByPlay() {
             aria-modal="true"
           >
             <h3>Add Note From Play</h3>
+            <SupermanTagButton state={superman} action={noteSourceAction} canEdit={Boolean(user?.id) || !accountsEnabled}
+              onSaved={() => { if (JSON.stringify(noteForm) === JSON.stringify(buildNoteFormFromAction(noteSourceAction))) closeAddNote(); }} />
             <div className={styles.noteTimeRow}>
               <div className={styles.noteTimeLabel}>Time left</div>
               <div className={styles.noteTimeControls}>

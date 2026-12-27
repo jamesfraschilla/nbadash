@@ -190,6 +190,11 @@
       "order": 38,
       "path": "supabase/nba_hustle_reports.sql",
       "sha256": "38333bb56c5a1b7f8339a29cdffe12024b8d2d818b112557d0c589dfe097dbf9"
+    },
+    {
+      "order": 39,
+      "path": "supabase/game_superman_tags.sql",
+      "sha256": "9d7fa787ee6e85ed70fcb47029408dfbffb8c8e97a114649970793c86dc386ae"
     }
   ],
   "edgeConfigSha256": "f5f4eef1384d0866a93728c5052d5819605f7d6a7e0dde3bcf12e9618e369364",

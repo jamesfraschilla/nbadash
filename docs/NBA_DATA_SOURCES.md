@@ -527,6 +527,14 @@ points, and published count/point/contested-shot sums reconcile, and the omitted
 players explain the score difference exactly. The missing player's count and
 complete team total remain unavailable. Missing players are never assigned zero.
 
+## Superman zone possessions
+
+The independently tagged **Superman** section is documented in
+[Superman possession tags](SUPERMAN.md). It uses the complete keyed play-by-play
+to group manually tagged opponent possessions; it does not infer zone defense
+from NBA counts. Shared tags live in their own authenticated table and do not
+write personal notes, manual KPI inputs or rotation charts.
+
 ## Transition Kickaheads
 
 The row labeled Kickaheads prefers the versioned coaching calculation from

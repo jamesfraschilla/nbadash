@@ -1,3 +1,5 @@
+import { useSuperman } from '../useSuperman.js';
+import Superman, { SupermanTagButton } from '../components/Superman.jsx';
 import { nbaKickaheadCount } from "../nbaKickaheads.js";
 import StatClipProvider from "../components/StatClipProvider.jsx";
 import { Link, useSearchParams, useParams } from "react-router-dom";
@@ -770,6 +772,7 @@ export default function Game({ variant = "full" }) {
     ? (game?.playByPlayActions || []).filter((action) => action.actionType === '2pt') : [];
   const hasNbaShotLocations = nbaTwoPointShots.length > 0
     && nbaTwoPointShots.filter((action) => action.shotDistance != null && Number.isFinite(Number(action.shotDistance))).length / nbaTwoPointShots.length >= 0.95;
+  const superman = useSuperman(game, gameId, segment);
   const showEventSections = !game?.feedAvailability?.limited || hasKeyedNbaEvents;
   const showAdvancedLayout = !game?.feedAvailability?.limited || hasNbaShotLocations;
   const shouldShowFreshness = Number(game?.gameStatus || 0) === 2 || isGameDayPollingGame(game || gameId);
@@ -3246,6 +3249,8 @@ export default function Game({ variant = "full" }) {
                   <div
                     key={action.actionNumber || `${action.period}-${action.clock}-${descriptor}`}
                     className={`${styles.pbpCard} ${isHome ? styles.pbpCardHome : ""} ${isTimeout ? styles.pbpCardTimeout : ""} ${killClass}`}
+                    data-superman-event={action.actionNumber}
+                    data-superman-possession={superman.tagged(action) ? "true" : undefined}
                     data-kill-highlight={killHighlight || undefined}
                     onMouseDown={handleHoldStart(action)}
                     onMouseUp={handleHoldEnd}
@@ -3415,6 +3420,7 @@ export default function Game({ variant = "full" }) {
               awayForcedTurnovers={awayForcedTurnovers}
               homeForcedTurnovers={homeForcedTurnovers}
             />
+            <Superman state={superman} />
           </div>
           </>)} /> : game.feedAvailability?.source === "nba-api" && Number(game.gameStatus) >= 2 ? (
             <SectionErrorBoundary name="Shooting and rebounding" key={`box-indicators:${gameId}`}>
@@ -3786,6 +3792,8 @@ export default function Game({ variant = "full" }) {
                 View Notes
               </Link>
             </div>
+            {noteSourceAction && <SupermanTagButton state={superman} action={noteSourceAction} canEdit={Boolean(user?.id) || !accountsEnabled}
+              onSaved={() => { if (JSON.stringify(noteForm) === JSON.stringify(buildNoteFormFromAction(noteSourceAction))) closeAddNote(); }} />}
             <div className={styles.noteTimeRow}>
               <div className={styles.noteTimeLabel}>Time left</div>
               <div className={styles.noteTimeControls}>

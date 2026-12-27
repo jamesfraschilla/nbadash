@@ -536,3 +536,5 @@
     min-width: 80px;
   }
 }
+
+.eventRow[data-superman-possession="true"] { box-shadow: inset 3px 0 0 #468fd5; }
