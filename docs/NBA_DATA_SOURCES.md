@@ -294,6 +294,11 @@ are best-effort; the operations monitor checks the job's success/heartbeat.
 The Node worker re-fetches the game hustle box, daily rollups and keyed events,
 checks all six traditional KPI counts against PBP, verifies HA, and refreshes
 custom SP when needed. It saves an audit artifact with per-player counts.
+If the hosted worker cannot reach public Stats directly, it retries through the
+existing NBA server adapter with a service-role-only forced upstream recheck.
+The adapter's game/score/roster snapshot must match; the worker still independently
+reconciles keyed hustle events before retaining results. An ordinary viewer
+cannot request a forced refresh. The audit records when this relay was needed.
 Only hustle counts independently matching every keyed player/team event count
 are written to the isolated `nba_hustle_reports` cache, with verified readback.
 The dashboard validates final score/roster snapshots before using that cache;

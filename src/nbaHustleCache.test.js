@@ -35,3 +35,14 @@ test('older reconciled data survives public source failure; invalid snapshots an
   assert.equal(await fetchHustleReport(game, 'https://cache.example', 'test', async () => Response.json([{ report: { ...report, snapshot: 'wrong' } }])), null);
   assert.equal(await fetchHustleReport(game, 'https://cache.example', 'test', async () => { throw Error('source unavailable'); }), null);
 });
+
+test('an authenticated morning refresh rechecks the postgame box even when the verified cache is fresh', async () => {
+  const report = createHustleReport(game, hustle, events); let publicRequests = 0;
+  const result = await fetchNbaHustle(game, async url => {
+    if (url.origin === 'https://cache.example') return Response.json([{ report }]);
+    assert.equal(url.origin, 'https://stats.nba.com'); publicRequests++;
+    return new Response('', { status: 503 });
+  }, { url: 'https://cache.example', key: 'test-only', force: true });
+  assert.equal(publicRequests, 1); // This synthetic fixture has no daily date scope.
+  assert.equal(result.home.deflections, 1);
+});

@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { relayPostgameKpis } from './lib/postgameKpiRelay.mjs';
 import { DOMParser } from '@xmldom/xmldom';
 import { parseHustleEventXml } from '../supabase/functions/game-metadata/nbaHustleParser.js';
 // Scheduled source verification and derived-SP refresh. Does not write XML,
@@ -40,7 +41,14 @@ for (const id of ids) {
     const game = await fetchNbaGame(id, apiKey);
     if (Number(game.gameStatus) !== 3) throw Error('Game is not final');
     const audit = auditTraditionalKpiCounts(game);
-    const [hustle, assists, events] = await Promise.all([fetchNbaHustle(game), fetchNbaSecondaryAssists(game), fetchNbaHustleEvents(game, apiKey)]);
+    let [hustle, assists, events] = await Promise.all([fetchNbaHustle(game), fetchNbaSecondaryAssists(game), fetchNbaHustleEvents(game, apiKey)]);
+    let relayUsed = false;
+    if (!createHustleReport(game, hustle, events) || !assists?.home || !assists?.away) {
+      const relayed = await relayPostgameKpis(game, root, key);
+      if (relayed) {
+        hustle = { ...hustle, ...relayed.hustle }; assists = { ...assists, ...relayed.assists }; relayUsed = true;
+      }
+    }
     let current = applyNbaHustle(applyNbaSecondaryAssists(game, assists), hustle);
     const verifiedHustle = createHustleReport(game, hustle, events);
     let hustleStored = false, hustleStorageError = null;
@@ -84,7 +92,7 @@ for (const id of ids) {
           deflections: p.deflections ?? null, ha: p.secondaryAssists ?? null, sp: p.scoringPasses ?? null })),
         omittedHustlePlayers: hustle?.[side]?.missingPlayerIds || [] };
     }
-    const row = { gameId: id, hustleStored, traditionalChecks: audit?.checks, traditionalMismatches: audit?.mismatches,
+    const row = { gameId: id, hustleStored, relayUsed, traditionalChecks: audit?.checks, traditionalMismatches: audit?.mismatches,
       hustleEvents: events?.length, teams, spCoverage: current.nbaScoringPasses?.coverage, problems };
     report.games.push(row);
     if (problems.length) report.failed.push({ gameId: id, problems });

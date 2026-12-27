@@ -48,7 +48,7 @@ async function fetchNbaHustleBox(game, fetcher = fetch) {
 export async function fetchNbaHustle(game, fetcher = fetch, cache = {}) {
   if (!/^00\d{8}$/.test(game?.gameId || '') || Number(game.gameStatus) !== 3 || game.segmentDataQuality) return null;
   const saved = await fetchHustleReport(game, cache.url, cache.key, fetcher);
-  if (saved && Date.now() - Date.parse(saved.checkedAt) < 3 * 3600000) return saved.hustle;
+  if (saved && cache.force !== true && Date.now() - Date.parse(saved.checkedAt) < 3 * 3600000) return saved.hustle;
   const [box, daily] = await Promise.all([fetchNbaHustleBox(game, fetcher), fetchDailyHustle(game, fetcher)]);
   const result = { ...box, ...saved?.hustle, ...daily };
   return Object.keys(result).length ? result : null;

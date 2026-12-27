@@ -89,6 +89,9 @@ Deno.serve(async (req) => {
     if (body.primaryGameId != null) {
       const gameId = String(body.primaryGameId);
       if (!/^\d{10}$/.test(gameId)) return jsonResponse(400, { error: "Invalid game ID" });
+      const forceNbaKpis = body.refreshNbaKpis === true;
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+      if (forceNbaKpis && (!serviceKey || req.headers.get("authorization") !== `Bearer ${serviceKey}`)) return jsonResponse(401, { error: "Unauthorized postgame refresh" });
       const key = Deno.env.get("NBA_API_KEY") || "";
       let game = await fetchNbaGame(gameId, key);
       const shotProfileFoulsRequest = fetchNbaShotProfileFouls(game, key);
@@ -104,7 +107,7 @@ Deno.serve(async (req) => {
         addNbaQueryPlayerRatings(game, key),
         fetchNbaGameTracking(game, key),
         fetchNbaSecondaryAssists(game),
-        fetchNbaHustle(game, fetch, { url: Deno.env.get("SUPABASE_URL") || "", key: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "" }),
+        fetchNbaHustle(game, fetch, { url: Deno.env.get("SUPABASE_URL") || "", key: serviceKey, force: forceNbaKpis }),
         fetchNbaHustleEvents(game, key),
         fetchScoringPassReport(game, Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || ""),
       ]);
