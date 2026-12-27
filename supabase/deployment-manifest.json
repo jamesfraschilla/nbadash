@@ -185,6 +185,11 @@
       "order": 37,
       "path": "supabase/nba_kickaheads.sql",
       "sha256": "f35ad8ee64442b560a9444f9925b5cf275bcd32fd10c6179414d713698134dde"
+    },
+    {
+      "order": 38,
+      "path": "supabase/nba_hustle_reports.sql",
+      "sha256": "38333bb56c5a1b7f8339a29cdffe12024b8d2d818b112557d0c589dfe097dbf9"
     }
   ],
   "edgeConfigSha256": "f5f4eef1384d0866a93728c5052d5819605f7d6a7e0dde3bcf12e9618e369364",
@@ -380,7 +385,7 @@
     {
       "name": "game-metadata",
       "entrypoint": "supabase/functions/game-metadata/index.ts",
-      "sha256": "db5603112c311519f92e94c8cc36af83450544d5baa5a72717baae14ecd0fde7",
+      "sha256": "89d6cc2e2c266d8041bb2dfc8e9fa276afe178d747d6a60a3cd3f86683da5917",
       "sourceFiles": [
         "src/periodSnapshotTotals.js",
         "src/segmentStats.js",
@@ -408,7 +413,10 @@
         "supabase/functions/game-metadata/index.ts",
         "supabase/functions/game-metadata/liveKickaheads.js",
         "supabase/functions/game-metadata/nbaHustle.js",
+        "supabase/functions/game-metadata/nbaHustleCache.js",
+        "supabase/functions/game-metadata/nbaHustleDaily.js",
         "supabase/functions/game-metadata/nbaHustleEvents.ts",
+        "supabase/functions/game-metadata/nbaHustleParser.js",
         "supabase/functions/game-metadata/nbaKickaheads.js",
         "supabase/functions/game-metadata/nbaPlayerTracking.js",
         "supabase/functions/game-metadata/nbaQueryTool.js",

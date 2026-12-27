@@ -1,0 +1,46 @@
+name: Refresh Postgame NBA KPIs
+on:
+  schedule:
+    - cron: "0 5 * * *"
+      timezone: "America/New_York"
+    - cron: "5 6,9 * * *"
+      timezone: "America/New_York"
+  workflow_dispatch:
+    inputs:
+      game_id:
+        description: Optional single NBA game ID; otherwise verify yesterday's NBA games
+        type: string
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: nba-postgame-kpi-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Re-fetch postgame hustle and verify all NBA KPI categories
+        env:
+          NBA_API_KEY: ${{ secrets.NBA_API_KEY }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GAME_ID: ${{ inputs.game_id }}
+        run: |
+          args=()
+          if [ -n "$GAME_ID" ]; then args+=("--game=$GAME_ID"); fi
+          node scripts/refresh-postgame-kpis.mjs "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: postgame-kpi-verification-${{ github.run_id }}
+          path: |
+            output/postgame-kpis/report.json
+            output/scoring-passes/report.json
+          retention-days: 30

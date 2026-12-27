@@ -32,3 +32,17 @@ Deno.test('count discrepancies isolate the unverified team; missing or unauthori
   assertEquals(await fetchNbaHustleEvents({ ...game, gameStatus: 2 }, 'key', () => { throw Error('No live fetch'); }), null);
   assertEquals(applyNbaHustleEvents(game, null), game);
 });
+
+Deno.test('more official deflection events invalidate incomplete box zeros without changing independent stats', () => {
+  const changed: any = structuredClone(game); changed.boxScore.home.players[0].deflections = 0;
+  changed.boxScore.home.totals.deflections = 0; changed.boxScore.home.players[0].steals = 3;
+  changed.teamStats = { home: { advancedStats: { deflections: 0 }, offensiveRating: 110 } };
+  const result = applyNbaHustleEvents(changed, parseNbaHustleEvents(xml, game));
+  assertEquals(result.boxScore.home.players[0].deflections, undefined);
+  assertEquals(result.boxScore.home.players[0].steals, 3);
+  assertEquals(result.teamStats.home.advancedStats.deflections, undefined);
+  assertEquals(result.teamStats.home.offensiveRating, 110);
+  assertEquals(result.nbaHustle.conflicts, ['home']);
+  assertEquals(result.nbaHustleEvents.deflections.map((e: any) => e.personId), [21]);
+  assertEquals(changed.boxScore.home.players[0].deflections, 0);
+});

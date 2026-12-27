@@ -4,6 +4,7 @@ export const MONITORED_WORKFLOWS = [
   { file:"referee-assignment-scan.yml", name:"Scan Referee Assignments", maxAgeHours:36 },
   { file:"update-rosters.yml", name:"Update Rosters", maxAgeHours:36 },
   { file:"capture-period-snapshots.yml", name:"Capture Period Snapshots", maxAgeHours:4 },
+  { file:"refresh-postgame-kpis.yml", name:"Refresh Postgame NBA KPIs", maxAgeHours:36 },
   { file:"deploy-supabase.yml", name:"Deploy Supabase" },
   { file:"deploy.yml", name:"Deploy to GitHub Pages" },
 ];

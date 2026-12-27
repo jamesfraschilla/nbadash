@@ -1,8 +1,10 @@
+import { fetchDailyHustle } from './nbaHustleDaily.js';
+import { fetchHustleReport } from './nbaHustleCache.js';
 const count = value => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 const zeroMinutes = value => /^(?:0+:)*0+(?:\.0+)?$/.test(String(value || '0')) || /^PT(?:0+H)?(?:0+M)?(?:0+(?:\.0+)?S)?$/.test(String(value));
 
 // Optional, published postgame hustle counts. A missing feed is not zero.
-export async function fetchNbaHustle(game, fetcher = fetch) {
+async function fetchNbaHustleBox(game, fetcher = fetch) {
   if (!/^00\d{8}$/.test(game?.gameId || '') || Number(game.gameStatus) !== 3 || game.segmentDataQuality) return null;
   try {
     const response = await fetcher(new URL(`https://stats.nba.com/stats/boxscorehustlev2?GameID=${game.gameId}`), {
@@ -42,6 +44,15 @@ export async function fetchNbaHustle(game, fetcher = fetch) {
     return Object.keys(result).length ? result : null;
   } catch { return null; }
 }
+/** @returns {Promise<Record<string, any> | null>} */
+export async function fetchNbaHustle(game, fetcher = fetch, cache = {}) {
+  if (!/^00\d{8}$/.test(game?.gameId || '') || Number(game.gameStatus) !== 3 || game.segmentDataQuality) return null;
+  const saved = await fetchHustleReport(game, cache.url, cache.key, fetcher);
+  if (saved && Date.now() - Date.parse(saved.checkedAt) < 3 * 3600000) return saved.hustle;
+  const [box, daily] = await Promise.all([fetchNbaHustleBox(game, fetcher), fetchDailyHustle(game, fetcher)]);
+  const result = { ...box, ...saved?.hustle, ...daily };
+  return Object.keys(result).length ? result : null;
+}
 export function applyNbaHustle(game, hustle) {
   if (!hustle) return game;
   const boxScore = { ...game.boxScore }, teamStats = { ...game.teamStats };
@@ -51,5 +62,6 @@ export function applyNbaHustle(game, hustle) {
     boxScore[side] = { ...boxScore[side], totals: { ...boxScore[side].totals, ...(count(deflections) ? { deflections } : {}) }, players: boxScore[side].players.map(p => count(players[String(p.personId)]) ? { ...p, deflections: players[String(p.personId)] } : p) };
     if (count(deflections)) teamStats[side] = { ...teamStats[side], advancedStats: { ...teamStats[side]?.advancedStats, deflections } };
   }
-  return { ...game, boxScore, teamStats };
+  return { ...game, boxScore, teamStats, nbaHustle: { gameId: game.gameId,
+    sources: Object.fromEntries(['home', 'away'].filter(side => hustle[side]).map(side => [side, hustle[side].source || 'nba-hustle-box'])) } };
 }

@@ -278,13 +278,33 @@ tracking remains blank without blocking the box score. Verified for `0022601218`
 Washington HA 6, including Trae Young 3. Valid individual zeros remain zero.
 Individual assist attribution can differ between the tracking and traditional
 feeds; HA is a separate official tracking statistic and does not replace AST.
-Official Deflections come from the optional postgame NBA Stats endpoint
-`https://stats.nba.com/stats/boxscorehustlev2?GameID=<gameId>`, fetched through
-`game-metadata` in parallel with the other enrichments (four-second timeout).
-Game/team/player identities, final team/player points and hustle player sums
-must reconcile, with positive contested-shot coverage. No zero-filled or partial
-tracking is treated as a known zero. Verified for `0022601218`: both teams have
-21 deflections; Washington includes George 6, Davis 5 and Young 2. The NBA-only
+Official Deflections are postgame statistics. The game-specific endpoint
+`https://stats.nba.com/stats/boxscorehustlev2?GameID=<gameId>` can remain an
+internally consistent partial upload after final. December 27 audit of
+`0022600438`: it reported WAS 8 and Trae Young 0, while the NBA's date-filtered
+`leaguehustlestatsplayer`/`leaguehustlestatsteam` tables and keyed hustle events
+independently agreed on WAS 25 and Young 5. The daily tables now take priority
+when their exact NBA/Eastern date, season, final duration, participant minutes,
+IDs and player/team sums validate. Missing zero-point participants remain
+individual omissions for the established XML/zero fallback policy.
+
+`Refresh Postgame NBA KPIs` runs at **05:00 America/New_York** for the previous
+NBA calendar day's final games, with 06:05 and 09:05 retries. GitHub schedules
+are best-effort; the operations monitor checks the job's success/heartbeat.
+The Node worker re-fetches the game hustle box, daily rollups and keyed events,
+checks all six traditional KPI counts against PBP, verifies HA, and refreshes
+custom SP when needed. It saves an audit artifact with per-player counts.
+Only hustle counts independently matching every keyed player/team event count
+are written to the isolated `nba_hustle_reports` cache, with verified readback.
+The dashboard validates final score/roster snapshots before using that cache;
+fresh results avoid public Stats requests, and a failed source refresh preserves
+verified data. No XML, manual denominator, player visibility or saved chart is
+written. If the NBA event list disproves a smaller game-box count, that
+conflicting box count is withdrawn rather than published as an official zero.
+
+The legacy game-box fallback still checks identities, points and player sums,
+with positive contested-shot coverage. Its four-second request is optional and
+parallel with the daily rollups. The NBA-only
 KPI column is labelled Deflections; the stored `deflectionBallPressure` key and
 older XML aliases remain compatible for event provenance. Team counts populate
 `teamStats.*.advancedStats.deflections`, completing the existing dashboard

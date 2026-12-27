@@ -104,7 +104,7 @@ Deno.serve(async (req) => {
         addNbaQueryPlayerRatings(game, key),
         fetchNbaGameTracking(game, key),
         fetchNbaSecondaryAssists(game),
-        fetchNbaHustle(game),
+        fetchNbaHustle(game, fetch, { url: Deno.env.get("SUPABASE_URL") || "", key: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "" }),
         fetchNbaHustleEvents(game, key),
         fetchScoringPassReport(game, Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || ""),
       ]);
