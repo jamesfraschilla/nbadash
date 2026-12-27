@@ -3406,6 +3406,7 @@ export default function Game({ variant = "full" }) {
             />
 
             <CreatingDisruption
+              disruptionFooter={superman.team ? <Superman state={superman} /> : null}
               awayTeam={awayTeam}
               homeTeam={homeTeam}
               awayStats={awayCreating}
@@ -3420,7 +3421,6 @@ export default function Game({ variant = "full" }) {
               awayForcedTurnovers={awayForcedTurnovers}
               homeForcedTurnovers={homeForcedTurnovers}
             />
-            <Superman state={superman} />
           </div>
           </>)} /> : game.feedAvailability?.source === "nba-api" && Number(game.gameStatus) >= 2 ? (
             <SectionErrorBoundary name="Shooting and rebounding" key={`box-indicators:${gameId}`}>

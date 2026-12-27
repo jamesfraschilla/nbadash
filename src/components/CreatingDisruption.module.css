@@ -132,3 +132,7 @@ html:not([data-theme="dark"]) .section {
     font-size: 13px;
   }
 }
+
+.pairedSection { align-self: start; }
+.disruptionColumn { width: 100%; max-width: var(--stats-card-width); display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 10px 0; align-self: start; }
+.disruptionColumn > section { margin: 0; }

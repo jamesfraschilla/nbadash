@@ -40,25 +40,25 @@ test('shared tags work from wheel and page, deduplicate full possessions, and re
  const store={rows:[]};await setup(context,store);await page.goto('#/g/'+ID);
  await expect(card(page).locator('thead th')).toHaveText(['Possessions','PPP','3P','DREB%','TOV%']);
  await expect(card(page).locator('tbody td')).toHaveText(['0','—','0/0','—','—']);
- await hold(page,10,true);await page.getByRole('button',{name:'“Superman” possession',exact:true}).click();
+ await hold(page,10,true);await page.getByRole('button',{name:'Superman',exact:true}).click();
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await expect(card(page).locator('tbody td')).toHaveText(['1','0.00','0/1','100.0%','0.0%']);
  const other=await browser.newContext();await setup(other,store);const list=await other.newPage();await list.goto('#/g/'+ID+'/events');
- await hold(list,2);await list.getByRole('button',{name:'“Superman” possession',exact:true}).click();
+ await hold(list,2);await list.getByRole('button',{name:'Superman',exact:true}).click();
  await page.reload();await expect(card(page).locator('tbody td')).toHaveText(['2','1.00','0/2','50.0%','0.0%']);
- await hold(list,1);await list.getByRole('button',{name:'Remove Superman possession'}).click();
+ await hold(list,1);await list.getByRole('button',{name:'Remove Superman'}).click();
  await page.reload();await expect(card(page).locator('tbody td')).toHaveText(['1','0.00','0/1','100.0%','0.0%']);
  await other.close();
 });
 
 test('weighted fouls, turnovers and period filters update the single stat row; failed saves preserve totals',async({page,context})=>{
  const store={rows:[]};await setup(context,store);await page.goto('#/g/'+ID);
- for(const n of[5,12,14]){await hold(page,n,true);await page.getByRole('button',{name:'“Superman” possession',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);}
+ for(const n of[5,12,14]){await hold(page,n,true);await page.getByRole('button',{name:'Superman',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);}
  await expect(card(page).locator('tbody td')).toHaveText(['3','1.50','1/1','—','33.3%']);
  await page.getByRole('combobox').filter({has:page.getByRole('option',{name:'All Segments',exact:true})}).first().selectOption('q2');
  await expect(card(page).locator('tbody td')).toHaveText(['1','3.00','1/1','—','0.0%']);
  await page.getByRole('combobox').filter({has:page.getByRole('option',{name:'All Segments',exact:true})}).first().selectOption('all');
- store.fail=true;await hold(page,9,true);await page.getByRole('button',{name:'“Superman” possession',exact:true}).click();
+ store.fail=true;await hold(page,9,true);await page.getByRole('button',{name:'Superman',exact:true}).click();
  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Test save unavailable');
  await expect(card(page).locator('tbody td').first()).toHaveText('3');
 });

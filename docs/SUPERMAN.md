@@ -1,8 +1,8 @@
 # Superman defensive possession tags
 
 The dashboard shows one row with Possessions, PPP, 3P, DREB% and TOV% below
-Disruption. Long-press an event in the dashboard wheel or play-by-play page and
-choose **“Superman” possession**. The same action removes an existing tag.
+Disruption, within the same column. Long-press an event in the dashboard wheel or play-by-play page and
+choose **Superman**. The same action removes an existing tag.
 Tags are shared across viewers of the game; edits require sign-in. Personal
 notes and other saved game data are independent.
 

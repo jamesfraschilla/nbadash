@@ -1,11 +1,11 @@
-.section { grid-column: 1 / -1; width: 100%; margin: 6px 0 10px; padding: 14px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel-strong); color: var(--text); }
+.section { width: 100%; margin: 0; padding: 14px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel-strong); color: var(--text); }
 .section h3 { margin: 0 0 10px; text-align: center; font-size: 22px; }
 .section table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; }
 .section th { font-size: 15px; font-weight: 600; padding: 4px 2px; overflow-wrap: anywhere; }
 .section td { font-size: 22px; font-weight: 600; padding: 6px 2px; font-variant-numeric: tabular-nums; }
 .section p { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .tagAction { margin: 10px 0; display: flex; flex-direction: column; gap: 5px; }
-.tagAction button { border: 1px solid var(--border); background: var(--panel-strong); color: var(--text); padding: 10px; border-radius: 8px; cursor: pointer; font: inherit; }
+.tagAction button { border: 1px solid var(--border); background: var(--panel-strong); color: var(--text); align-self: flex-start; width: auto; padding: 6px 12px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 14px; }
 .tagAction button[aria-pressed="true"] { border-color: #4288cd; color: #69adef; }
 .tagAction button:disabled { opacity: .6; cursor: default; }
 .tagAction span { font-size: 13px; }

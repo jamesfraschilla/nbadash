@@ -69,6 +69,7 @@ export default function CreatingDisruption({
   awayForcedTurnovers,
   homeForcedTurnovers,
   disruptionsMissingDeflections = false,
+  disruptionFooter,
 }) {
   if (!awayStats || !homeStats) return null;
 
@@ -84,7 +85,7 @@ export default function CreatingDisruption({
   };
 
   const renderSection = (title, columns) => (
-    <section className={styles.section}>
+    <section className={`${styles.section} ${disruptionFooter ? styles.pairedSection : ""}`}>
       <h3 className={styles.title}>{title}</h3>
       <div className={styles.table}>
         <div className={styles.corner} />
@@ -134,7 +135,10 @@ export default function CreatingDisruption({
       {renderSection("Creating", hasNbaTracking
         ? [...creatingColumns, { key: "drives", label: "NBA Drives" }]
         : creatingColumns)}
-      {renderSection("Disruption", disruptionColumns)}
+      {disruptionFooter ? <div className={styles.disruptionColumn}>
+        {renderSection("Disruption", disruptionColumns)}
+        {disruptionFooter}
+      </div> : renderSection("Disruption", disruptionColumns)}
     </>
   );
 }

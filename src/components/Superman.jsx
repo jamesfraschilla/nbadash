@@ -4,7 +4,7 @@ export function SupermanTagButton({ state, action, canEdit = true, onSaved }) {
   if (!p) return null;
   return <div className={styles.tagAction}>
     <button type="button" disabled={!canEdit || !state.ready || state.busy} onClick={async () => { if (await state.toggle(action)) onSaved?.(); }} aria-pressed={state.tagged(action)}>
-      {state.busy ? 'Saving…' : state.tagged(action) ? 'Remove Superman possession' : '“Superman” possession'}
+      {state.busy ? 'Saving…' : state.tagged(action) ? 'Remove Superman' : 'Superman'}
     </button>
     {!canEdit && <span>Sign in to tag possessions.</span>}
     {state.error && <span role="alert">{state.error}</span>}
