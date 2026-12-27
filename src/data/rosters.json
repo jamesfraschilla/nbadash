@@ -2857,19 +2857,19 @@
       "position": "G"
     },
     {
-      "personId": "1642910",
-      "firstName": "John",
-      "familyName": "Tonje",
-      "fullName": "John Tonje",
-      "jerseyNum": "2",
-      "position": "G"
-    },
-    {
       "personId": "1629018",
       "firstName": "Gary",
       "familyName": "Trent Jr.",
       "fullName": "Gary Trent Jr.",
-      "jerseyNum": "5",
+      "jerseyNum": "2",
+      "position": "G"
+    },
+    {
+      "personId": "1642910",
+      "firstName": "John",
+      "familyName": "Tonje",
+      "fullName": "John Tonje",
+      "jerseyNum": "4",
       "position": "G"
     },
     {
@@ -3401,6 +3401,14 @@
   ],
   "1610612761": [
     {
+      "personId": "1642347",
+      "firstName": "Jamal",
+      "familyName": "Shead",
+      "fullName": "Jamal Shead",
+      "jerseyNum": "1",
+      "position": "G"
+    },
+    {
       "personId": "202695",
       "firstName": "Kawhi",
       "familyName": "Leonard",
@@ -3449,20 +3457,20 @@
       "position": "G"
     },
     {
+      "personId": "203937",
+      "firstName": "Kyle",
+      "familyName": "Anderson",
+      "fullName": "Kyle Anderson",
+      "jerseyNum": "12",
+      "position": "F-G"
+    },
+    {
       "personId": "1642927",
       "firstName": "Nate",
       "familyName": "Bittle",
       "fullName": "Nate Bittle",
       "jerseyNum": "12",
       "position": "C"
-    },
-    {
-      "personId": "203937",
-      "firstName": "Kyle",
-      "familyName": "Anderson",
-      "fullName": "Kyle Anderson",
-      "jerseyNum": "13",
-      "position": "F-G"
     },
     {
       "personId": "1642266",
@@ -3495,14 +3503,6 @@
       "fullName": "Allen Graves",
       "jerseyNum": "22",
       "position": "F"
-    },
-    {
-      "personId": "1642347",
-      "firstName": "Jamal",
-      "familyName": "Shead",
-      "fullName": "Jamal Shead",
-      "jerseyNum": "23",
-      "position": "G"
     },
     {
       "personId": "1642867",
@@ -3545,14 +3545,6 @@
       "fullName": "Harrison Ingram",
       "jerseyNum": "00",
       "position": "F"
-    },
-    {
-      "personId": "1641723",
-      "firstName": "Kobe",
-      "familyName": "Bufkin",
-      "fullName": "Kobe Bufkin",
-      "jerseyNum": "0",
-      "position": "G"
     },
     {
       "personId": "1642271",
@@ -3655,6 +3647,14 @@
       "firstName": "Cam",
       "familyName": "Thomas",
       "fullName": "Cam Thomas",
+      "jerseyNum": "24",
+      "position": "G"
+    },
+    {
+      "personId": "1642935",
+      "firstName": "Chucky",
+      "familyName": "Hepburn",
+      "fullName": "Chucky Hepburn",
       "jerseyNum": "24",
       "position": "G"
     },
