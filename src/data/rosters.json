@@ -917,14 +917,6 @@
       "position": "G"
     },
     {
-      "personId": "201942",
-      "firstName": "DeMar",
-      "familyName": "DeRozan",
-      "fullName": "DeMar DeRozan",
-      "jerseyNum": "10",
-      "position": "G-F"
-    },
-    {
       "personId": "1643813",
       "firstName": "Alpha",
       "familyName": "Diallo",
@@ -3457,20 +3449,20 @@
       "position": "G"
     },
     {
-      "personId": "203937",
-      "firstName": "Kyle",
-      "familyName": "Anderson",
-      "fullName": "Kyle Anderson",
-      "jerseyNum": "12",
-      "position": "F-G"
-    },
-    {
       "personId": "1642927",
       "firstName": "Nate",
       "familyName": "Bittle",
       "fullName": "Nate Bittle",
       "jerseyNum": "12",
       "position": "C"
+    },
+    {
+      "personId": "203937",
+      "firstName": "Kyle",
+      "familyName": "Anderson",
+      "fullName": "Kyle Anderson",
+      "jerseyNum": "13",
+      "position": "F-G"
     },
     {
       "personId": "1642266",
