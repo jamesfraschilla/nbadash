@@ -1355,6 +1355,14 @@
       "position": "F"
     },
     {
+      "personId": "1630192",
+      "firstName": "Zeke",
+      "familyName": "Nnaji",
+      "fullName": "Zeke Nnaji",
+      "jerseyNum": "20",
+      "position": "F-C"
+    },
+    {
       "personId": "1629618",
       "firstName": "Jalen",
       "familyName": "Pickett",
@@ -1369,14 +1377,6 @@
       "fullName": "Jordan Miller",
       "jerseyNum": "22",
       "position": "G"
-    },
-    {
-      "personId": "1630192",
-      "firstName": "Zeke",
-      "familyName": "Nnaji",
-      "fullName": "Zeke Nnaji",
-      "jerseyNum": "22",
-      "position": "F-C"
     },
     {
       "personId": "1630543",
@@ -3393,14 +3393,6 @@
   ],
   "1610612761": [
     {
-      "personId": "1642347",
-      "firstName": "Jamal",
-      "familyName": "Shead",
-      "fullName": "Jamal Shead",
-      "jerseyNum": "1",
-      "position": "G"
-    },
-    {
       "personId": "202695",
       "firstName": "Kawhi",
       "familyName": "Leonard",
@@ -3449,20 +3441,20 @@
       "position": "G"
     },
     {
+      "personId": "203937",
+      "firstName": "Kyle",
+      "familyName": "Anderson",
+      "fullName": "Kyle Anderson",
+      "jerseyNum": "12",
+      "position": "F-G"
+    },
+    {
       "personId": "1642927",
       "firstName": "Nate",
       "familyName": "Bittle",
       "fullName": "Nate Bittle",
       "jerseyNum": "12",
       "position": "C"
-    },
-    {
-      "personId": "203937",
-      "firstName": "Kyle",
-      "familyName": "Anderson",
-      "fullName": "Kyle Anderson",
-      "jerseyNum": "13",
-      "position": "F-G"
     },
     {
       "personId": "1642266",
@@ -3495,6 +3487,14 @@
       "fullName": "Allen Graves",
       "jerseyNum": "22",
       "position": "F"
+    },
+    {
+      "personId": "1642347",
+      "firstName": "Jamal",
+      "familyName": "Shead",
+      "fullName": "Jamal Shead",
+      "jerseyNum": "23",
+      "position": "G"
     },
     {
       "personId": "1642867",
@@ -3847,6 +3847,14 @@
       "position": "G"
     },
     {
+      "personId": "203076",
+      "firstName": "Anthony",
+      "familyName": "Davis",
+      "fullName": "Anthony Davis",
+      "jerseyNum": "3",
+      "position": "F-C"
+    },
+    {
       "personId": "1629027",
       "firstName": "Trae",
       "familyName": "Young",
@@ -3941,14 +3949,6 @@
       "fullName": "Khris Middleton",
       "jerseyNum": "22",
       "position": "F"
-    },
-    {
-      "personId": "203076",
-      "firstName": "Anthony",
-      "familyName": "Davis",
-      "fullName": "Anthony Davis",
-      "jerseyNum": "23",
-      "position": "F-C"
     },
     {
       "personId": "1642860",
