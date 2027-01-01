@@ -1015,28 +1015,20 @@
       "position": "G"
     },
     {
+      "personId": "203076",
+      "firstName": "Anthony",
+      "familyName": "Davis",
+      "fullName": "Anthony Davis",
+      "jerseyNum": "3",
+      "position": "F-C"
+    },
+    {
       "personId": "1642954",
       "firstName": "Will",
       "familyName": "Richard",
       "fullName": "Will Richard",
       "jerseyNum": "3",
       "position": "G"
-    },
-    {
-      "personId": "1630541",
-      "firstName": "Moses",
-      "familyName": "Moody",
-      "fullName": "Moses Moody",
-      "jerseyNum": "4",
-      "position": "G"
-    },
-    {
-      "personId": "204001",
-      "firstName": "Kristaps",
-      "familyName": "Porziņģis",
-      "fullName": "Kristaps Porziņģis",
-      "jerseyNum": "7",
-      "position": "F-C"
     },
     {
       "personId": "1629001",
@@ -1085,14 +1077,6 @@
       "fullName": "Al Horford",
       "jerseyNum": "20",
       "position": "C"
-    },
-    {
-      "personId": "203110",
-      "firstName": "Draymond",
-      "familyName": "Green",
-      "fullName": "Draymond Green",
-      "jerseyNum": "23",
-      "position": "F-C"
     },
     {
       "personId": "1629646",
@@ -3847,14 +3831,6 @@
       "position": "G"
     },
     {
-      "personId": "203076",
-      "firstName": "Anthony",
-      "familyName": "Davis",
-      "fullName": "Anthony Davis",
-      "jerseyNum": "3",
-      "position": "F-C"
-    },
-    {
       "personId": "1629027",
       "firstName": "Trae",
       "familyName": "Young",
@@ -3871,6 +3847,14 @@
       "position": "F"
     },
     {
+      "personId": "1630541",
+      "firstName": "Moses",
+      "familyName": "Moody",
+      "fullName": "Moses Moody",
+      "jerseyNum": "4",
+      "position": "G"
+    },
+    {
       "personId": "1642364",
       "firstName": "Jamir",
       "familyName": "Watkins",
@@ -3885,6 +3869,14 @@
       "fullName": "Bub Carrington",
       "jerseyNum": "7",
       "position": "G"
+    },
+    {
+      "personId": "204001",
+      "firstName": "Kristaps",
+      "familyName": "Porziņģis",
+      "fullName": "Kristaps Porziņģis",
+      "jerseyNum": "7",
+      "position": "F-C"
     },
     {
       "personId": "1629028",
@@ -3949,6 +3941,14 @@
       "fullName": "Khris Middleton",
       "jerseyNum": "22",
       "position": "F"
+    },
+    {
+      "personId": "203110",
+      "firstName": "Draymond",
+      "familyName": "Green",
+      "fullName": "Draymond Green",
+      "jerseyNum": "23",
+      "position": "F-C"
     },
     {
       "personId": "1642860",
