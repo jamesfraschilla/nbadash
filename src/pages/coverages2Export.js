@@ -1,3 +1,4 @@
+import smokeUrl from "../assets/coverage/smoke.png";
 import fullRotateUrl from "../assets/coverage/full-rotate.png";
 import wizardsLogoUrl from "../assets/WWizards_Primary_Icon.png";
 import { teamLogoUrl } from "../api.js";
@@ -12,6 +13,7 @@ export const COVERAGE_BADGES = [
   ...COVERAGE_ICON_OPTIONS,
   { key: "late-red", label: "Late Red" },
   { key: "big-blitz", label: "Big Blitz" },
+  { key: "smoke", label: "SMOKE", url: smokeUrl },
   { key: "full-rotate", label: "Full Rotate", url: fullRotateUrl },
 ];
 export const ROSTER_LOGO = "roster";
@@ -35,7 +37,51 @@ function line(context, x, y, endX, endY, width = 2) {
   context.stroke();
 }
 
+function drawSmokeLabel(context, x, y, diameter) {
+  context.save();
+  context.font = `700 ${diameter * 0.27}px ${EXPORT_FONT_FAMILIES.header}`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.strokeStyle = "#333";
+  context.lineWidth = Math.max(2, diameter * 0.018);
+  context.lineJoin = "round";
+  context.strokeText("SMOKE", x, y + diameter * 0.27, diameter * 0.72);
+  label(context, "SMOKE", x, y + diameter * 0.27, diameter * 0.72, diameter * 0.27,
+    "#fff", EXPORT_FONT_FAMILIES.header);
+  context.restore();
+}
+
 function drawBadge(context, key, image, x, y, diameter) {
+  if (key === "smoke" && image) {
+    const radius = diameter / 2;
+    context.save();
+    context.beginPath();
+    context.moveTo(x, y - radius);
+    context.lineTo(x + radius, y + radius);
+    context.lineTo(x - radius, y + radius);
+    context.closePath();
+    context.clip();
+    context.fillStyle = "#808080";
+    context.fillRect(x - radius, y - radius, diameter, diameter);
+    // Map the artwork's triangle bounds to the badge; clip all exterior glow.
+    const width = image.naturalWidth, height = image.naturalHeight;
+    context.globalAlpha = 0.22;
+    context.drawImage(image, width * 0.006, height * 0.062, width * 0.983, height * 0.863,
+      x - radius, y - radius, diameter, diameter);
+    context.restore();
+    context.save();
+    context.beginPath();
+    context.moveTo(x, y - radius);
+    context.lineTo(x + radius, y + radius);
+    context.lineTo(x - radius, y + radius);
+    context.closePath();
+    context.strokeStyle = "#fff";
+    context.lineWidth = 2;
+    context.stroke();
+    context.restore();
+    drawSmokeLabel(context, x, y, diameter);
+    return;
+  }
   if (image) {
     drawContain(context, image, x - diameter / 2, y - diameter / 2, diameter, diameter);
     return;
@@ -45,7 +91,7 @@ function drawBadge(context, key, image, x, y, diameter) {
     return;
   }
   const radius = diameter / 2;
-  const triangle = key === "big-blitz";
+  const triangle = key === "big-blitz" || key === "smoke";
   context.beginPath();
   if (triangle) {
     context.moveTo(x, y - radius);
@@ -55,12 +101,16 @@ function drawBadge(context, key, image, x, y, diameter) {
   } else {
     context.arc(x, y, radius - 1, 0, 2 * Math.PI);
   }
-  context.fillStyle = triangle ? "#ffbf00" : "#20242b";
+  context.fillStyle = key === "smoke" ? "#808080" : triangle ? "#ffbf00" : "#20242b";
   context.fill();
   context.strokeStyle = "#fff";
   context.lineWidth = 2;
   context.stroke();
 
+  if (key === "smoke") {
+    drawSmokeLabel(context, x, y, diameter);
+    return;
+  }
   const words = triangle ? ["BIG", "BLITZ"] : [
     COVERAGE_BADGES.find((badge) => badge.key === key)?.label.toUpperCase() || "",
   ];
