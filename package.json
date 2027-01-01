@@ -67,7 +67,7 @@
   },
   "overrides": {
     "@capacitor/cli": {
-      "tar": "^8.0.5"
+      "tar": "^8.2.4"
     }
   }
 }
